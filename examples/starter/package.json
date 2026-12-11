@@ -1,0 +1,33 @@
+{
+  "name": "@flagstone-engine/example-starter",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The reference game used by acceptance tests: a town and a cave with placeholder art, rats and a cave lurker, using every M4 module.",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@flagstone-engine/audio": "workspace:*",
+    "@flagstone-engine/chat": "workspace:*",
+    "@flagstone-engine/combat": "workspace:*",
+    "@flagstone-engine/dialogue": "workspace:*",
+    "@flagstone-engine/flags": "workspace:*",
+    "@flagstone-engine/inventory": "workspace:*",
+    "@flagstone-engine/kit-rpg": "workspace:*",
+    "@flagstone-engine/lighting": "workspace:*",
+    "@flagstone-engine/particles": "workspace:*",
+    "@flagstone-engine/npc": "workspace:*",
+    "@flagstone-engine/quests": "workspace:*",
+    "@flagstone-engine/schema": "workspace:*",
+    "@flagstone-engine/shops": "workspace:*",
+    "@flagstone-engine/sim": "workspace:*",
+    "@flagstone-engine/skills": "workspace:*",
+    "@flagstone-engine/stats": "workspace:*",
+    "@flagstone-engine/trade": "workspace:*",
+    "@flagstone-engine/weather": "workspace:*"
+  },
+  "devDependencies": {
+    "@flagstone-engine/bots": "workspace:*",
+    "@flagstone-engine/testkit": "workspace:*",
+    "vitest": "5.1.2"
+  }
+}

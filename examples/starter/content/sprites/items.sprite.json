@@ -1,0 +1,59 @@
+{
+  "image": "placeholder-items.png",
+  "frameWidth": 32,
+  "frameHeight": 32,
+  "animations": {
+    "idle": {
+      "frames": [0],
+      "ms": 1000
+    },
+    "coin": {
+      "frames": [0],
+      "ms": 1000
+    },
+    "tail": {
+      "frames": [1],
+      "ms": 1000
+    },
+    "fang": {
+      "frames": [2],
+      "ms": 1000
+    },
+    "potion": {
+      "frames": [3],
+      "ms": 1000
+    },
+    "sword": {
+      "frames": [4],
+      "ms": 1000
+    },
+    "helmet": {
+      "frames": [5],
+      "ms": 1000
+    },
+    "shield": {
+      "frames": [6],
+      "ms": 1000
+    },
+    "ring": {
+      "frames": [7],
+      "ms": 1000
+    },
+    "bolt": {
+      "frames": [8],
+      "ms": 1000
+    },
+    "frost": {
+      "frames": [9],
+      "ms": 1000
+    },
+    "heal": {
+      "frames": [10],
+      "ms": 1000
+    },
+    "venom": {
+      "frames": [11],
+      "ms": 1000
+    }
+  }
+}

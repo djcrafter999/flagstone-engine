@@ -1,0 +1,43 @@
+# The game behind Caddy, which gets and renews the TLS certificate.
+# From the game folder: put DOMAIN=play.example.com in deploy/.env, then
+#   docker compose -f deploy/compose.yaml up -d --build
+# docs/deploy.md in the Flagstone repository explains each part.
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in deploy/.env to the domain name players will use}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  game:
+    build: ..
+    restart: unless-stopped
+    # Shares Caddy's network, so Caddy reaches the game on 127.0.0.1 and the
+    # game trusts X-Forwarded-For from it (--trust-proxy). Port 3000 stays private.
+    network_mode: service:caddy
+    command:
+      - node
+      - node_modules/@flagstone-engine/cli/dist/bin.js
+      - start
+      - --host
+      - 127.0.0.1
+      - --port
+      - "3000"
+      - --trust-proxy
+      - --json
+    volumes:
+      - game_data:/game/data
+    stop_grace_period: 30s
+
+volumes:
+  caddy_data:
+  caddy_config:
+  game_data:

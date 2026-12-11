@@ -1,0 +1,52 @@
+[
+  { "id": "to_town", "type": "portal", "x": 2, "y": 2, "props": { "to": { "map": "starter:town", "x": 27, "y": 2 } } },
+  {
+    "id": "to_warren",
+    "type": "portal",
+    "x": 13,
+    "y": 9,
+    "props": { "to": { "map": "starter:warren", "x": 3, "y": 2 } }
+  },
+  {
+    "id": "lurker",
+    "type": "npc_spawner",
+    "x": 12,
+    "y": 4,
+    "props": { "npc": "starter:lurker", "radius": 1, "respawnMs": 60000 }
+  },
+  {
+    "id": "torch_entry",
+    "type": "light",
+    "x": 1,
+    "y": 1,
+    "props": { "radius": 3.5, "color": "#ffa050", "flicker": 0.3 }
+  },
+  {
+    "id": "torch_ne",
+    "type": "light",
+    "x": 14,
+    "y": 1,
+    "props": { "radius": 3.5, "color": "#ffa050", "flicker": 0.3 }
+  },
+  {
+    "id": "torch_pillar",
+    "type": "light",
+    "x": 10,
+    "y": 5,
+    "props": { "radius": 3.5, "color": "#ffa050", "flicker": 0.3 }
+  },
+  {
+    "id": "torch_sw",
+    "type": "light",
+    "x": 1,
+    "y": 10,
+    "props": { "radius": 3.5, "color": "#ffa050", "flicker": 0.3 }
+  },
+  {
+    "id": "torch_exit",
+    "type": "light",
+    "x": 14,
+    "y": 9,
+    "props": { "radius": 3.5, "color": "#ffa050", "flicker": 0.3 }
+  }
+]

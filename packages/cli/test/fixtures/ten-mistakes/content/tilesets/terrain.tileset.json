@@ -1,0 +1,11 @@
+{
+  "image": "terrain.png",
+  "columns": 2,
+  "count": 4,
+  "tiles": {
+    "1": {
+      "blocksMove": true,
+      "blocksSight": true
+    }
+  }
+}

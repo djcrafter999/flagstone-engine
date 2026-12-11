@@ -1,0 +1,7 @@
+{
+  "name": "Burning",
+  "icon": { "sprite": "mygame:items", "animation": "bolt" },
+  "durationMs": 3000,
+  "stacking": "refresh",
+  "periodic": { "everyMs": 1000, "damage": 2 }
+}

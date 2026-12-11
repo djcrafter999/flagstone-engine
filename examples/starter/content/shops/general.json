@@ -1,0 +1,12 @@
+{
+  "name": "Bram's Goods",
+  "stock": [
+    { "item": "starter:potion", "price": 8 },
+    { "item": "starter:plank", "price": 3 },
+    { "item": "starter:leather_cap" },
+    { "item": "starter:wooden_shield" },
+    { "item": "starter:short_sword", "price": 40, "count": 1, "restockMs": 60000 }
+  ],
+  "buys": "all",
+  "sellRate": 0.5
+}

@@ -1,0 +1,12 @@
+{
+  "name": "A Rat Problem",
+  "description": "Mayor Hilde wants the meadow rats thinned out, with tails as proof.",
+  "stages": [
+    { "text": "Hunt rats in the meadows south of town.", "objectives": [{ "kill": "starter:rat", "count": 2 }] },
+    {
+      "text": "Bring two rat tails to Mayor Hilde.",
+      "objectives": [{ "collect": "starter:rat_tail", "count": 2 }]
+    }
+  ],
+  "rewards": { "xp": 40, "currency": 15, "items": [{ "item": "starter:potion", "count": 2 }] }
+}

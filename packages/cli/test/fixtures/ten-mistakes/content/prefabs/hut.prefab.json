@@ -1,0 +1,22 @@
+{
+  "width": "three",
+  "height": 2,
+  "tilesets": [
+    "demo:terrain"
+  ],
+  "layers": {
+    "ground": [
+      [
+        2,
+        2,
+        2
+      ],
+      [
+        2,
+        1,
+        2
+      ]
+    ]
+  },
+  "entities": []
+}

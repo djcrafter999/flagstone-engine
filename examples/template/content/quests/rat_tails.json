@@ -1,0 +1,24 @@
+{
+  "name": "Rat Tails",
+  "description": "The elder wants proof that the forest rats are being dealt with.",
+  "stages": [
+    {
+      "text": "Bring the elder three rat tails from the forest east of town.",
+      "objectives": [
+        {
+          "collect": "mygame:rat_tail",
+          "count": 3
+        }
+      ]
+    }
+  ],
+  "rewards": {
+    "currency": 25,
+    "items": [
+      {
+        "item": "mygame:potion",
+        "count": 1
+      }
+    ]
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "extends": "../../config/tsconfig.node.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "include": ["src"],
+  "references": [
+    {
+      "path": "../schema"
+    },
+    {
+      "path": "../protocol"
+    },
+    {
+      "path": "../sim"
+    },
+    {
+      "path": "../server"
+    },
+    {
+      "path": "../bots"
+    }
+  ]
+}

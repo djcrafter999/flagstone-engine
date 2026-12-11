@@ -1,0 +1,13 @@
+{
+  "name": "Wall",
+  "tile": {
+    "tileset": "starter:placeholder",
+    "index": 4
+  },
+  "cost": [
+    {
+      "item": "starter:plank",
+      "count": 3
+    }
+  ]
+}

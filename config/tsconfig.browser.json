@@ -1,0 +1,8 @@
+{
+  "$comment": "Packages that run only in browsers (client, renderer-pixi, ui, editor).",
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "types": []
+  }
+}

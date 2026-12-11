@@ -1,0 +1,9 @@
+{
+  "name": "Fog",
+  "fog": {
+    "color": "#c8d0d8",
+    "alpha": 0.35,
+    "drift": 0.3
+  },
+  "ambient": "#d0d4d8"
+}

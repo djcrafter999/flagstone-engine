@@ -1,0 +1,13 @@
+{
+  "file": "pickup.wav",
+  "volume": 0.6,
+  "pitchSpread": 0.05,
+  "positional": true,
+  "channel": "effects",
+  "on": [
+    {
+      "event": "inventory:pickedUp",
+      "at": "entity"
+    }
+  ]
+}

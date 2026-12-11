@@ -1,0 +1,31 @@
+[
+  {
+    "id": "rat_tail",
+    "name": "Rat Tail",
+    "description": "Proof of a rat problem solved.",
+    "sprite": "starter:items",
+    "animation": "tail",
+    "stackable": true,
+    "value": 1
+  },
+  {
+    "id": "lurker_fang",
+    "name": "Lurker Fang",
+    "description": "Long, sharp, and still a little warm.",
+    "sprite": "starter:items",
+    "animation": "fang",
+    "stackable": true,
+    "value": 8
+  },
+  {
+    "id": "potion",
+    "name": "Healing Potion",
+    "description": "Restores 30 health.",
+    "sprite": "starter:items",
+    "animation": "potion",
+    "stackable": true,
+    "maxStack": 10,
+    "onUse": "starter:drink_potion",
+    "value": 5
+  }
+]

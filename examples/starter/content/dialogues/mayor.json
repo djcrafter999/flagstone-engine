@@ -1,0 +1,34 @@
+{
+  "npc": "starter:mayor",
+  "start": [
+    { "if": [{ "quest": "starter:rat_problem", "is": "ready" }], "to": "turn_in" },
+    { "if": [{ "quest": "starter:rat_problem", "is": "active" }], "to": "waiting" },
+    { "if": [{ "quest": "starter:rat_problem", "is": "done" }], "to": "thanks" },
+    { "to": "hello" }
+  ],
+  "nodes": {
+    "hello": {
+      "text": "Welcome to town, {player}. I am {speaker}, and I have a rat problem.",
+      "choices": [
+        { "text": "I can help with rats.", "do": [{ "startQuest": "starter:rat_problem" }], "to": "accepted" },
+        { "text": "Not today." }
+      ]
+    },
+    "accepted": {
+      "text": "Splendid! They live in the meadows south of here. Kill a couple and bring me two tails as proof."
+    },
+    "waiting": {
+      "text": "The rats are still about. Two tails, {player}, that is all I ask."
+    },
+    "turn_in": {
+      "text": "Are those rat tails I see?",
+      "choices": [
+        { "text": "Here you are.", "do": [{ "completeQuest": "starter:rat_problem" }], "to": "thanks" },
+        { "text": "Not yet." }
+      ]
+    },
+    "thanks": {
+      "text": "The town owes you one. Take care out there."
+    }
+  }
+}

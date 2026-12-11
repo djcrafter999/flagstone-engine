@@ -1,0 +1,8 @@
+{
+  "name": "Guildmaster Orla",
+  "sprite": "starter:character",
+  "faction": "town",
+  "attackable": false,
+  "level": 8,
+  "behaviour": { "wander": 0, "fightsBack": false }
+}

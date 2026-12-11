@@ -1,0 +1,17 @@
+[
+  { "id": "to_town", "type": "portal", "x": 1, "y": 12, "props": { "to": { "map": "mygame:town", "x": 21, "y": 9 } } },
+  {
+    "id": "rats_north",
+    "type": "npc_spawner",
+    "x": 14,
+    "y": 6,
+    "props": { "npc": "mygame:rat", "count": 3, "radius": 3, "respawnMs": 20000 }
+  },
+  {
+    "id": "rats_south",
+    "type": "npc_spawner",
+    "x": 20,
+    "y": 17,
+    "props": { "npc": "mygame:rat", "count": 3, "radius": 3, "respawnMs": 20000 }
+  }
+]

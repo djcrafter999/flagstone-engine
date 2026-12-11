@@ -1,0 +1,12 @@
+{
+  "name": "@flagstone-engine/tool-release",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Packs the engine's npm packages and checks them on a clean folder: install, new, test, build, start, a bot over the real socket (decision 0054).",
+  "license": "MIT",
+  "type": "module",
+  "devDependencies": {
+    "@flagstone-engine/bots": "workspace:*",
+    "vitest": "5.1.2"
+  }
+}

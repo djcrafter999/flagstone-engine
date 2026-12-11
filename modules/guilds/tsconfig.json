@@ -1,0 +1,22 @@
+{
+  "extends": "../../config/tsconfig.module.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "include": ["src"],
+  "references": [
+    {
+      "path": "../../packages/sim"
+    },
+    {
+      "path": "../../packages/server"
+    },
+    {
+      "path": "../../packages/client"
+    },
+    {
+      "path": "../chat"
+    }
+  ]
+}

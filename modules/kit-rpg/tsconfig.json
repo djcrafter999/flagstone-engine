@@ -1,0 +1,58 @@
+{
+  "extends": "../../config/tsconfig.module.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "include": ["src"],
+  "references": [
+    {
+      "path": "../stats"
+    },
+    {
+      "path": "../flags"
+    },
+    {
+      "path": "../inventory"
+    },
+    {
+      "path": "../combat"
+    },
+    {
+      "path": "../npc"
+    },
+    {
+      "path": "../chat"
+    },
+    {
+      "path": "../quests"
+    },
+    {
+      "path": "../shops"
+    },
+    {
+      "path": "../dialogue"
+    },
+    {
+      "path": "../skills"
+    },
+    {
+      "path": "../trade"
+    },
+    {
+      "path": "../parties"
+    },
+    {
+      "path": "../guilds"
+    },
+    {
+      "path": "../pvp"
+    },
+    {
+      "path": "../instances"
+    },
+    {
+      "path": "../building"
+    }
+  ]
+}

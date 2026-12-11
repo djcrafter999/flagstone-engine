@@ -1,0 +1,12 @@
+{
+  "width": 24,
+  "height": 18,
+  "floors": [0],
+  "tilesets": ["mygame:placeholder"],
+  "layers": [
+    {
+      "id": "ground",
+      "pass": "ground"
+    }
+  ]
+}

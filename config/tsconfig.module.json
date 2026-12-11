@@ -1,0 +1,8 @@
+{
+  "$comment": "Optional modules (modules/*): shared and server parts run in Node, shared and client parts in browsers. The boundary checker keeps Node APIs out of shared and client code.",
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "types": ["node"]
+  }
+}

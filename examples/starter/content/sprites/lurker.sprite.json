@@ -1,0 +1,15 @@
+{
+  "image": "placeholder-creatures.png",
+  "frameWidth": 32,
+  "frameHeight": 32,
+  "animations": {
+    "idle": {
+      "frames": [3],
+      "ms": 1000
+    },
+    "walk": {
+      "frames": [4, 5],
+      "ms": 150
+    }
+  }
+}

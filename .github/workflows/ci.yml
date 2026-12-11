@@ -1,0 +1,131 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: pnpm check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Dependency audit (decision 0053)
+        run: pnpm audit --prod --audit-level moderate && pnpm audit --audit-level high
+      - run: pnpm check
+      - name: Documentation site (decision 0057)
+        run: pnpm docs:site
+      - uses: actions/upload-artifact@v7
+        with:
+          name: docs-site
+          path: build/site
+          retention-days: 14
+
+  e2e:
+    name: Browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @flagstone-engine/e2e exec playwright install --with-deps chromium
+      - run: pnpm build
+      - run: pnpm test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: e2e/playwright-report
+          retention-days: 7
+
+  load:
+    name: Load and soak tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm test:load
+
+  fuzz:
+    name: Fuzzing (10 minutes)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm test:fuzz
+
+  deploy:
+    # Follows docs/deploy.md on the packed packages (decisions 0054, 0055).
+    name: Install and deployment guide (Docker, Caddy, TLS)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GAME: ${{ github.workspace }}/../mygame
+      DOMAIN: localhost
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Install from tarballs, new, validate, test, build, start
+        run: pnpm test:install --keep "$GAME"
+      - name: Build the image and run it behind Caddy
+        working-directory: ${{ github.workspace }}/../mygame
+        run: |
+          echo "DOMAIN=$DOMAIN" > deploy/.env
+          docker compose -f deploy/compose.yaml up -d --build --wait --wait-timeout 180
+      - name: A bot plays over wss://
+        run: |
+          for i in $(seq 1 30); do
+            docker compose -f "$GAME/deploy/compose.yaml" cp caddy:/data/caddy/pki/authorities/local/root.crt "$RUNNER_TEMP/caddy-root.crt" && break
+            sleep 2
+          done
+          NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/caddy-root.crt" node tools/release/src/bot-check.ts https://localhost deploycheck
+      - name: Back up the database while it runs
+        run: docker compose -f "$GAME/deploy/compose.yaml" exec -T game node node_modules/@flagstone-engine/cli/dist/bin.js db backup --json
+      - name: Restart keeps the account
+        run: |
+          docker compose -f "$GAME/deploy/compose.yaml" restart game
+          sleep 5
+          NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/caddy-root.crt" node tools/release/src/bot-check.ts https://localhost deploycheck
+      - name: Logs
+        if: always()
+        run: docker compose -f "$GAME/deploy/compose.yaml" logs --no-color || true

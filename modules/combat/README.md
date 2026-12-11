@@ -1,0 +1,59 @@
+# combat
+
+Click a target, auto-attack on a per-attacker swing timer (D11): melee and
+ranged basic attacks with range and line of sight, a replaceable damage
+formula, a threat table per entity, death, player respawn, and in/out of
+combat. Hard dependency: **stats** (health, `attack`, `defense`).
+
+```ts
+import { stats } from '@flagstone-engine/stats';
+import { combat } from '@flagstone-engine/combat';
+
+modules: [[stats, {}], [combat, { swingMs: 1500 }]]
+```
+
+Definitions come from `@flagstone-engine/combat/shared`.
+
+## Config
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `swingMs` | 1500 | Time between basic attacks (attackers may override). |
+| `range` | 1 | Reach in tiles; above 1 needs line of sight. |
+| `combatMs` | 6000 | In combat this long after the last hit dealt or taken. |
+| `regenInCombat` | false | Whether health regenerates in combat. |
+| `damage` | `max(1, attack - defense / 2 + 0..2)` | `({ attacker, target, attack, defense, rng }) => number`. |
+| `respawn` | start position, 3 s, full | `{ delayMs, map?, x?, y?, floor, restore }`. |
+| `deadMayUse` | `['chat:']` | Intent prefixes the dead may still send; others are rejected with `dead`. |
+
+## Rules
+
+Players cannot attack players (a pvp module will add rules). `addRule((a,
+t) => boolean | undefined)` adds more: any `false` forbids. Dead entities
+and entities without stats cannot be attacked.
+
+## Intents
+
+`combat:target { entity | null }` (rejects `cannot_attack`,
+`not_attackable`).
+
+## Server API: `ctx.use('combat')`
+
+`arm(entity, { range?, swingMs? })` (players are armed on entering),
+`setTarget`, `target`, `canAttack`, `addRule`, `damage(attacker | null,
+target, amount)`, `isDead`, `inCombat`, `threat(entity)` (damage per
+attacker, most first), `clearThreat`.
+
+## Components and events
+
+`combat:target` (owner), `combat:attacker` (server only),
+`combat:state { inCombat, dead }` (observers). Events (broadcast):
+`combat:hit { attacker, target, damage, ranged }`, `combat:died { entity,
+killer, attackers, x, y, floor }`, `combat:respawned`. NPC deaths are left
+to the npc module (loot, despawn, respawn).
+
+## UI
+
+Click an entity with health to target it (walks into range); Escape clears
+the target. A target frame (top right) with name, level and health; a red
+ring under the target; floating damage numbers; grey name tags on the dead.

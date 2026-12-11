@@ -1,0 +1,60 @@
+# Changelog
+
+All engine and module packages share one version (`docs/versioning.md`).
+Each entry lists user-visible changes; breaking changes and deprecations
+come with upgrade notes.
+
+## 1.0.0 - unreleased
+
+The first public release. Flagstone is an open-source TypeScript engine
+for top-down, tile-based, multiplayer browser RPGs: an authoritative Node
+server, a PixiJS browser client, SQLite storage and optional RPG modules,
+made to be driven by an AI agent from the command line.
+
+### Engine
+
+- Deterministic simulation (`@flagstone-engine/sim`): entities and components,
+  grid movement with move costs, pathfinding, line of sight, floors,
+  map instances and transfers, scripts, a seeded RNG.
+- Authoritative server (`@flagstone-engine/server`): accounts with scrypt
+  passwords, sessions, characters, interest management by chunks,
+  persistence of characters and opt-in world state, admin commands and an
+  audit log, reconnect with linger.
+- Browser client (`@flagstone-engine/client`, `@flagstone-engine/renderer-pixi`,
+  `@flagstone-engine/ui`): interpolation, optimistic movement for the local
+  player, roofs and floors, HTML panels, a client-module API with effect
+  layers.
+- Network protocol 4 with a compact binary codec (JSON for debugging),
+  rate limits for intents and for every message, per-IP connection
+  limits.
+
+### Authoring
+
+- Game project format: `flagstone.config.ts`, content JSON, maps in
+  chunks, ASCII maps, Tiled import, map scripts; JSON Schemas for all of
+  them.
+- The `flagstone` CLI: `new`, `dev` (hot reload, live editor), `validate`
+  with coded problems and fixes, `map` tools, `content`, `art`, `docs`,
+  `schema`, `screenshot`, `test` (scenario tests with bots on simulated
+  time), `inspect`, `admin`, `db`, and `build` / `start` for production.
+  Every command takes `--json`.
+- The editor: offline map and content editing, then live editing of the
+  running world with presence, and an admin panel.
+
+### Modules
+
+stats, flags, inventory, combat, npc, chat, quests, shops, dialogue,
+skills, trade, parties, guilds, pvp, instances, building, lighting,
+particles, weather and audio, plus `kit-rpg` to enable the RPG set at
+once. Each works alone or with the others.
+
+### Operations
+
+- `flagstone build` and `flagstone start`: a production server without
+  file watching, with JSON logs and a clean save on SIGTERM.
+- New games include a `Dockerfile` and `deploy/` files for Docker Compose
+  with Caddy (automatic TLS) or systemd, with daily backups
+  (`docs/deploy.md`).
+- Security review (`docs/10-security.md`), fuzzing of the decoders and the
+  live server, load and soak tests: 100 players and 1,000 NPCs keep the
+  tick p99 near half the 50 ms budget on two cores.

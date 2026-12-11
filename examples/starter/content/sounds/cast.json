@@ -1,0 +1,13 @@
+{
+  "file": "cast.wav",
+  "volume": 0.7,
+  "pitchSpread": 0.1,
+  "positional": true,
+  "channel": "effects",
+  "on": [
+    {
+      "event": "skills:castStarted",
+      "at": "caster"
+    }
+  ]
+}

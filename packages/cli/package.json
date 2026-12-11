@@ -1,0 +1,73 @@
+{
+  "name": "@flagstone-engine/cli",
+  "version": "1.0.0",
+  "description": "The `flagstone` command.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/djcrafter999/flagstone-engine.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://github.com/djcrafter999/flagstone-engine#readme",
+  "bugs": "https://github.com/djcrafter999/flagstone-engine/issues",
+  "keywords": [
+    "flagstone",
+    "game-engine",
+    "tile-based",
+    "multiplayer"
+  ],
+  "engines": {
+    "node": ">=26.14.0"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "dist-web",
+    "dist-editor",
+    "web",
+    "web-editor",
+    "template"
+  ],
+  "dependencies": {
+    "@flagstone-engine/schema": "workspace:*",
+    "@flagstone-engine/server": "workspace:*",
+    "@flagstone-engine/client": "workspace:*",
+    "@flagstone-engine/renderer-pixi": "workspace:*",
+    "pngjs": "7.0.0",
+    "@flagstone-engine/tiled-import": "workspace:*",
+    "zod": "4.6.7",
+    "@flagstone-engine/ui": "workspace:*",
+    "vite": "8.4.1",
+    "@flagstone-engine/sim": "workspace:*",
+    "playwright": "1.65.2",
+    "vitest": "5.1.2",
+    "@flagstone-engine/editor": "workspace:*",
+    "@flagstone-engine/testkit": "workspace:*",
+    "@flagstone-engine/protocol": "workspace:*"
+  },
+  "bin": {
+    "flagstone": "./dist/bin.js"
+  },
+  "devDependencies": {
+    "@types/pngjs": "6.0.5",
+    "@flagstone-engine/testkit": "workspace:*",
+    "@flagstone-engine/bots": "workspace:*",
+    "@flagstone-engine/lighting": "workspace:*",
+    "@flagstone-engine/particles": "workspace:*",
+    "@flagstone-engine/weather": "workspace:*"
+  },
+  "scripts": {
+    "build:web": "vite build --config web/vite.config.ts --logLevel warn && vite build --config web-editor/vite.config.ts --logLevel warn && node scripts/copy-template.ts"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

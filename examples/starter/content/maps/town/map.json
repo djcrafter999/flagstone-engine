@@ -1,0 +1,36 @@
+{
+  "width": 32,
+  "height": 32,
+  "floors": [0, 1, 2],
+  "tilesets": ["starter:placeholder"],
+  "layers": [
+    {
+      "id": "ground",
+      "pass": "ground"
+    }
+  ],
+  "persistence": {
+    "entities": true,
+    "tiles": true
+  },
+  "properties": {
+    "weather": {
+      "kinds": [
+        {
+          "id": "clear",
+          "weight": 3
+        },
+        {
+          "id": "starter:rain",
+          "weight": 1
+        },
+        {
+          "id": "starter:fog",
+          "weight": 1
+        }
+      ],
+      "changeEveryMs": 300000
+    },
+    "music": "starter:music-town"
+  }
+}

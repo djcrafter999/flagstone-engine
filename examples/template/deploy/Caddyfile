@@ -1,0 +1,7 @@
+# Caddy gets a certificate for $DOMAIN from Let's Encrypt and renews it.
+# WebSockets (/ws) pass through reverse_proxy as they are.
+{$DOMAIN} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy 127.0.0.1:3000
+}

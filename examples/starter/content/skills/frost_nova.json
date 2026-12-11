@@ -1,0 +1,11 @@
+{
+  "name": "Frost Nova",
+  "description": "A burst of cold around you that chills every enemy within two tiles.",
+  "icon": { "sprite": "starter:items", "animation": "frost" },
+  "cost": { "mana": 12 },
+  "cooldownMs": 8000,
+  "targeting": "self",
+  "shape": { "type": "circle", "radius": 2 },
+  "effects": [{ "damage": 4 }, { "status": "starter:chilled" }],
+  "learnAtLevel": 2
+}

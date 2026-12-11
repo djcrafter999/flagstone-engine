@@ -1,0 +1,9 @@
+packages:
+  - packages/*
+  - modules/*
+  - tools/*
+  - examples/*
+  - e2e
+permissions:
+  pixi.js:
+    skills: false

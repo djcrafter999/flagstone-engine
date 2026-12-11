@@ -1,0 +1,173 @@
+# Deploying a Flagstone game
+
+From an empty machine to a public game at `https://play.example.com`.
+The steps below are what the `deploy` CI job runs on every change
+(decision 0055), except that it uses `localhost` as the domain.
+
+You need:
+
+- **Your machine:** Node.js 26.14 or newer, to make and test the game.
+- **A server:** any Linux machine with a public IP address. One or two
+  CPU cores and 1 GB of memory serve about 100 players. Ports 80 and 443
+  must be open to the internet.
+- **A domain name** whose `A` (and `AAAA` if the server has IPv6) record
+  points at the server, for example `play.example.com`.
+
+## 1. Make the game
+
+On your machine:
+
+```sh
+npx @flagstone-engine/cli new mygame
+cd mygame
+npm install
+npx flagstone dev          # open the printed URL; edit content, maps, scripts
+npx flagstone test         # the game's scenario tests
+```
+
+The new folder has everything the steps below use: a `Dockerfile`, and in
+`deploy/` a Docker Compose file, a Caddy configuration and systemd units.
+Keep the game in git (its `.gitignore` already leaves out `node_modules/`,
+`data/` and `dist/`).
+
+## 2. Try the production server locally
+
+```sh
+npm run build               # flagstone build: the browser client into dist/client
+npm start                   # flagstone start: http://127.0.0.1:3000
+```
+
+`flagstone start` is the production server (decision 0050): no file
+watching, no `?name=` logins, logs to the terminal, saves the world when
+stopped with Ctrl+C or SIGTERM. Players register on the start page.
+
+## 3. Run it on the server with Docker (recommended)
+
+Install Docker Engine with the Compose plugin on the server
+(https://docs.docker.com/engine/install/), then copy the game there, for
+example with `git clone`, and from the game folder:
+
+```sh
+echo "DOMAIN=play.example.com" > deploy/.env
+docker compose -f deploy/compose.yaml up -d --build
+```
+
+This builds the game's image (`Dockerfile`: `npm ci`, `flagstone build`,
+then a small image that runs `flagstone start` as an unprivileged user)
+and starts two containers:
+
+- **caddy** listens on ports 80 and 443, gets a TLS certificate for
+  `DOMAIN` from Let's Encrypt, renews it, redirects HTTP to HTTPS and
+  passes requests and WebSockets to the game.
+- **game** shares Caddy's network, so only Caddy can reach port 3000. It
+  runs with `--trust-proxy`, so login limits, per-IP connection limits
+  and bans see each player's address rather than Caddy's
+  (`docs/10-security.md`).
+
+Open `https://play.example.com`. Useful commands, from the game folder:
+
+```sh
+docker compose -f deploy/compose.yaml ps                  # both running, game "healthy"
+docker compose -f deploy/compose.yaml logs -f game        # one JSON object per line
+docker compose -f deploy/compose.yaml exec game npx flagstone admin setrole ann admin
+docker compose -f deploy/compose.yaml exec game npx flagstone inspect players
+docker compose -f deploy/compose.yaml down                # stop (saves first); data stays
+```
+
+The database lives in the `game_data` volume (`/game/data` in the
+container), and Caddy's certificates in `caddy_data`. Both survive
+`down`, rebuilds and upgrades; `down -v` deletes them.
+
+To make yourself an admin, register in the game, then run the `setrole`
+line above with your account name. Admins and moderators open the
+admin panel and live editor at `/editor/`.
+
+## 3b. Or run it with systemd, without Docker
+
+Install Node.js 26.14 or newer and Caddy (https://caddyserver.com/docs/install)
+on the server. Then, as root:
+
+```sh
+useradd --system --create-home flagstone
+git clone <your game repository> /srv/mygame     # the unit files expect /srv/<game id>
+cd /srv/mygame
+npm ci && npx flagstone build && npm prune --omit=dev
+chown -R flagstone:flagstone /srv/mygame
+cp deploy/mygame.service deploy/mygame-backup.* /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now mygame mygame-backup.timer
+```
+
+Put this in `/etc/caddy/Caddyfile` and run `systemctl reload caddy`:
+
+```
+play.example.com {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy 127.0.0.1:3000
+}
+```
+
+`journalctl -u mygame -f` shows the logs; `sudo -u flagstone npx
+flagstone admin ...` in `/srv/mygame` runs admin commands.
+
+## 4. Backups
+
+`flagstone db backup` copies the database while the server runs (SQLite
+online backup) to `data/backups/<id>-<time>.db`.
+
+- **Docker:** add a daily cron job on the server (`crontab -e`):
+
+  ```
+  17 4 * * * cd /path/to/mygame && docker compose -f deploy/compose.yaml exec -T game npx flagstone db backup --json >> backup.log 2>&1
+  ```
+
+  and keep 14 days with a second line:
+
+  ```
+  47 4 * * * cd /path/to/mygame && docker compose -f deploy/compose.yaml exec -T game find data/backups -name '*.db' -mtime +14 -delete
+  ```
+
+- **systemd:** `mygame-backup.timer` (enabled above) runs the backup daily
+  and keeps 14 days.
+
+Copy backups off the server too (for example `docker compose cp
+game:/game/data/backups ./backups` and then `rsync` or your provider's
+storage): a backup on the same disk does not survive losing the disk.
+
+**Restore:** stop the game, put the backup in place of the database, start
+it again.
+
+```sh
+docker compose -f deploy/compose.yaml stop game
+docker compose -f deploy/compose.yaml cp ./mygame-2026-12-11T04-17-00Z.db game:/game/data/mygame.db
+docker compose -f deploy/compose.yaml start game
+```
+
+(systemd: `systemctl stop mygame`, copy the file to
+`/srv/mygame/data/mygame.db`, `systemctl start mygame`.)
+
+## 5. Updates and upgrades
+
+- **Game changes** (content, maps, scripts): pull them on the server and
+  rebuild: `docker compose -f deploy/compose.yaml up -d --build`. Players
+  are disconnected for a few seconds; the world is saved first and their
+  characters are where they left them.
+- **Flagstone upgrades:** on your machine, `npm install
+  @flagstone-engine/cli@^1 <the other @flagstone-engine packages>@^1` (all engine
+  packages share one version), run `npx flagstone validate` and `npx
+  flagstone test`, commit, then deploy as above. Take a backup first:
+  the server applies database migrations when it starts
+  (`flagstone db migrate --dry-run` lists them). Minor and patch
+  versions never break a game; a new major version comes with upgrade
+  notes in `CHANGELOG.md` (`docs/versioning.md`).
+
+## Troubleshooting
+
+| Symptom | Check |
+|---------|-------|
+| Browser shows a certificate error | DNS for `DOMAIN` points at this server, ports 80 and 443 are open; `docker compose logs caddy` |
+| `game` stays "starting" or restarts | `docker compose logs game`; problem codes are explained by `npx flagstone docs errors <code>` |
+| Players are disconnected with `flooding` | A client sends over 100 messages a second; a modified client or a bot |
+| Every player counts as one address | `--trust-proxy` is missing, or the proxy is not on the same machine |
+| `TWC042` at start | The client was not built: run `flagstone build` (the Docker image does) |

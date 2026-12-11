@@ -1,0 +1,76 @@
+import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
+import { expect, type Page, test } from '@playwright/test';
+
+/**
+ * M8: the build window. A player on the starter's south-east plot claims
+ * it, picks the wooden floor, sees the ghost and clicks a tile; the floor
+ * is in the world. Right-click removes it again. Runs on the editor tests'
+ * server (its own copy of the starter): the main one lets an address
+ * register only ten accounts an hour, and the smoke tests use them.
+ */
+const root = join(import.meta.dirname, '../..');
+test.use({ baseURL: 'http://127.0.0.1:5198' });
+const cli = (...args: string[]): unknown =>
+  JSON.parse(
+    execFileSync('node', ['packages/cli/dist/bin.js', ...args, '--dir', 'e2e/.tmp/editor-game', '--json'], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }),
+  );
+const groundAt = (x: number, y: number): number => {
+  const r = cli('inspect', 'at', String(x), String(y)) as { result: { tiles: { layer: string; tile: number }[] } };
+  return r.result.tiles.find((t) => t.layer === 'ground')?.tile ?? -1;
+};
+const app = (page: Page) => page.locator('#app');
+
+async function pointAt(page: Page, cell: { x: number; y: number }): Promise<{ x: number; y: number }> {
+  const box = await page.locator('#app > canvas').boundingBox();
+  if (box === null) throw new Error('no canvas');
+  let px = box.x + box.width / 2;
+  let py = box.y + box.height / 2;
+  let size = 32;
+  for (let i = 0; i < 6; i++) {
+    await page.mouse.move(px, py);
+    const [cx = 0, cy = 0] = ((await app(page).getAttribute('data-pointer')) ?? '0,0').split(',').map(Number);
+    if (cx === cell.x && cy === cell.y) return { x: px, y: py };
+    if (i === 0) {
+      // Measure the tile size on screen: one tile to the right.
+      await page.mouse.move(px + 16, py);
+      const [nx = cx] = ((await app(page).getAttribute('data-pointer')) ?? '0,0').split(',').map(Number);
+      if (nx === cx) size = 48;
+    }
+    px += (cell.x - cx) * size;
+    py += (cell.y - cy) * size;
+  }
+  throw new Error(`could not point at ${cell.x},${cell.y}`);
+}
+
+test('the build window claims a plot, shows a ghost and builds where the player clicks (M8)', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/?name=builder');
+  await expect(app(page)).toHaveAttribute('data-state', 'playing');
+  expect(cli('admin', 'teleport', 'builder', '28', '29')).toMatchObject({ ok: true });
+  expect(cli('admin', 'inventory:give', 'builder', 'starter:plank', '3')).toMatchObject({ ok: true });
+  await expect(app(page)).toHaveAttribute('data-self', '28,29');
+
+  await page.keyboard.press('KeyU');
+  const panel = page.locator('[data-panel="building"]');
+  await expect(panel.locator('[data-plot]')).toContainText('South-east plot: unclaimed');
+  await panel.locator('[data-action="claim"]').click();
+  await expect(panel.locator('[data-plot]')).toContainText('South-east plot: yours');
+  await panel.locator('[data-buildable="starter:wood_floor"]').click();
+
+  const target = { x: 30, y: 30 };
+  const at = await pointAt(page, target);
+  expect(groundAt(target.x, target.y)).not.toBe(4);
+  await page.mouse.click(at.x, at.y);
+  await expect.poll(() => groundAt(target.x, target.y)).toBe(4);
+  await page.mouse.click(at.x, at.y, { button: 'right' });
+  await expect.poll(() => groundAt(target.x, target.y)).not.toBe(4);
+  // The player did not walk off to the clicked tile.
+  await expect(app(page)).toHaveAttribute('data-self', '28,29');
+  expect(errors).toEqual([]);
+});

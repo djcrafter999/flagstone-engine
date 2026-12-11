@@ -1,0 +1,34 @@
+{
+  "name": "flagstone-monorepo",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=26.14.0"
+  },
+  "scripts": {
+    "build": "tsc -b && pnpm --filter @flagstone-engine/cli build:web",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "lint": "biome check . && node tools/boundaries/src/cli.ts",
+    "lint:fix": "biome check --write .",
+    "test": "vitest run",
+    "test:e2e": "pnpm --filter @flagstone-engine/e2e test",
+    "test:load": "vitest run --config vitest.load.config.ts",
+    "check": "pnpm build && pnpm typecheck && pnpm lint && pnpm test",
+    "clean": "tsc -b --clean",
+    "art:placeholder": "node tools/placeholder-art/src/cli.ts",
+    "dev": "node packages/cli/dist/bin.js dev examples/starter",
+    "test:fuzz": "FUZZ_MS=600000 vitest run tools/fuzz",
+    "test:install": "node tools/release/src/install-test.ts",
+    "pack:all": "node tools/release/src/pack.ts",
+    "api:update": "UPDATE_API=1 vitest run tools/release/test/api.test.ts",
+    "docs:site": "node tools/docs-site/src/site.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@types/node": "^26.6.11",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

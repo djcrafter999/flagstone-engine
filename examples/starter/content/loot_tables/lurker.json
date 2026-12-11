@@ -1,0 +1,11 @@
+{
+  "rolls": 2,
+  "entries": [
+    { "item": "starter:potion", "weight": 3, "min": 1, "max": 2 },
+    { "item": "starter:wooden_shield", "weight": 2 },
+    { "item": "starter:short_sword", "weight": 1 },
+    { "item": "starter:lurker_ring", "weight": 1 }
+  ],
+  "always": [{ "item": "starter:lurker_fang", "chance": 1, "min": 1, "max": 2 }],
+  "currency": { "min": 8, "max": 15 }
+}

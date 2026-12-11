@@ -1,0 +1,8 @@
+{
+  "name": "Poisoned",
+  "icon": { "sprite": "starter:items", "animation": "venom" },
+  "durationMs": 6000,
+  "stacking": "stack",
+  "maxStacks": 3,
+  "periodic": { "everyMs": 1000, "damage": 2 }
+}

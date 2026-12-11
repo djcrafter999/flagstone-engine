@@ -1,0 +1,13 @@
+{
+  "name": "Wooden floor",
+  "tile": {
+    "tileset": "starter:placeholder",
+    "index": 3
+  },
+  "cost": [
+    {
+      "item": "starter:plank",
+      "count": 1
+    }
+  ]
+}

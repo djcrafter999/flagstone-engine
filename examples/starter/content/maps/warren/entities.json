@@ -1,0 +1,24 @@
+[
+  { "id": "to_cave", "type": "portal", "x": 2, "y": 2, "props": { "to": { "map": "starter:cave", "x": 12, "y": 9 } } },
+  {
+    "id": "warren_rats",
+    "type": "npc_spawner",
+    "x": 8,
+    "y": 4,
+    "props": { "npc": "starter:rat", "count": 2, "radius": 2, "respawnMs": 30000 }
+  },
+  {
+    "id": "torch_entry",
+    "type": "light",
+    "x": 1,
+    "y": 1,
+    "props": { "radius": 3.5, "color": "#ffa050", "flicker": 0.3 }
+  },
+  {
+    "id": "torch_far",
+    "type": "light",
+    "x": 10,
+    "y": 6,
+    "props": { "radius": 3.5, "color": "#ffa050", "flicker": 0.3 }
+  }
+]

@@ -1,0 +1,11 @@
+[
+  { "id": "start", "type": "spawn_point", "x": 6, "y": 9 },
+  { "id": "elder", "type": "npc_spawner", "x": 11, "y": 5, "props": { "npc": "mygame:elder" } },
+  {
+    "id": "to_forest",
+    "type": "portal",
+    "x": 22,
+    "y": 9,
+    "props": { "to": { "map": "mygame:forest", "x": 2, "y": 12 } }
+  }
+]

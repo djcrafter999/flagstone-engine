@@ -1,0 +1,47 @@
+{
+  "image": "placeholder-character.png",
+  "frameWidth": 32,
+  "frameHeight": 32,
+  "animations": {
+    "idle": {
+      "frames": [0],
+      "ms": 1000
+    },
+    "walk": {
+      "frames": [1, 2],
+      "ms": 150
+    },
+    "idle_south": {
+      "frames": [0],
+      "ms": 1000
+    },
+    "walk_south": {
+      "frames": [1, 2],
+      "ms": 150
+    },
+    "idle_west": {
+      "frames": [3],
+      "ms": 1000
+    },
+    "walk_west": {
+      "frames": [4, 5],
+      "ms": 150
+    },
+    "idle_east": {
+      "frames": [6],
+      "ms": 1000
+    },
+    "walk_east": {
+      "frames": [7, 8],
+      "ms": 150
+    },
+    "idle_north": {
+      "frames": [9],
+      "ms": 1000
+    },
+    "walk_north": {
+      "frames": [10, 11],
+      "ms": 150
+    }
+  }
+}

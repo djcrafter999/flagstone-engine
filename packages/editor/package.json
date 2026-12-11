@@ -1,0 +1,44 @@
+{
+  "name": "@flagstone-engine/editor",
+  "version": "1.0.0",
+  "description": "Browser map and content editor and admin panel: live mode over the game socket (M7, M8).",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/djcrafter999/flagstone-engine.git",
+    "directory": "packages/editor"
+  },
+  "homepage": "https://github.com/djcrafter999/flagstone-engine#readme",
+  "bugs": "https://github.com/djcrafter999/flagstone-engine/issues",
+  "keywords": [
+    "flagstone",
+    "game-engine",
+    "tile-based",
+    "multiplayer"
+  ],
+  "engines": {
+    "node": ">=26.14.0"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "dependencies": {
+    "@flagstone-engine/schema": "workspace:*",
+    "@flagstone-engine/protocol": "workspace:*",
+    "@flagstone-engine/client": "workspace:*",
+    "@preact/signals": "2.11.4",
+    "preact": "11.3.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

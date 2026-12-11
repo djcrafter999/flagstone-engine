@@ -1,0 +1,17 @@
+{
+  "$comment": "Type-checks the game's scripts, map scripts, tests and modules. `flagstone test` runs this check first.",
+  "compilerOptions": {
+    "target": "es2024",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "lib": ["es2024", "dom"],
+    "types": ["node"],
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true
+  },
+  "include": ["flagstone.config.ts", "scripts", "map-scripts", "tests", "modules"],
+  "exclude": ["node_modules", "data"]
+}

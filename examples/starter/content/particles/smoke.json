@@ -1,0 +1,17 @@
+{
+  "rate": 6,
+  "lifetimeMs": 2600,
+  "speed": 0.5,
+  "speedSpread": 0.3,
+  "direction": 10,
+  "spread": 25,
+  "gravity": -0.1,
+  "size": [0.15, 0.5],
+  "colors": ["#808080", "#5a5a5a"],
+  "alpha": [0.45, 0],
+  "soft": true,
+  "offset": {
+    "x": 0,
+    "y": -0.3
+  }
+}

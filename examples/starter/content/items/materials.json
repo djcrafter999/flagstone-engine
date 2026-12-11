@@ -1,0 +1,12 @@
+[
+  {
+    "id": "plank",
+    "name": "Plank",
+    "description": "For building: floors and walls on a plot you own.",
+    "sprite": "starter:items",
+    "animation": "idle",
+    "stackable": true,
+    "maxStack": 50,
+    "value": 2
+  }
+]

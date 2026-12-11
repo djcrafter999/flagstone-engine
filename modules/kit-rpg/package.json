@@ -1,0 +1,58 @@
+{
+  "name": "@flagstone-engine/kit-rpg",
+  "version": "1.0.0",
+  "description": "Preset: every RPG module with default configs, each overridable: modules: kitRpg({ ... }).",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/djcrafter999/flagstone-engine.git",
+    "directory": "modules/kit-rpg"
+  },
+  "homepage": "https://github.com/djcrafter999/flagstone-engine#readme",
+  "bugs": "https://github.com/djcrafter999/flagstone-engine/issues",
+  "keywords": [
+    "flagstone",
+    "flagstone-module"
+  ],
+  "engines": {
+    "node": ">=26.14.0"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "dependencies": {
+    "@flagstone-engine/schema": "workspace:*",
+    "zod": "4.6.7",
+    "@flagstone-engine/stats": "workspace:*",
+    "@flagstone-engine/flags": "workspace:*",
+    "@flagstone-engine/inventory": "workspace:*",
+    "@flagstone-engine/combat": "workspace:*",
+    "@flagstone-engine/npc": "workspace:*",
+    "@flagstone-engine/chat": "workspace:*",
+    "@flagstone-engine/quests": "workspace:*",
+    "@flagstone-engine/shops": "workspace:*",
+    "@flagstone-engine/dialogue": "workspace:*",
+    "@flagstone-engine/skills": "workspace:*",
+    "@flagstone-engine/trade": "workspace:*",
+    "@flagstone-engine/parties": "workspace:*",
+    "@flagstone-engine/guilds": "workspace:*",
+    "@flagstone-engine/pvp": "workspace:*",
+    "@flagstone-engine/instances": "workspace:*",
+    "@flagstone-engine/building": "workspace:*"
+  },
+  "devDependencies": {
+    "@flagstone-engine/testkit": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

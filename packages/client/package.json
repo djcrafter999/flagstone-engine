@@ -1,0 +1,43 @@
+{
+  "name": "@flagstone-engine/client",
+  "version": "1.0.0",
+  "description": "Browser runtime: connection, state mirror, input, camera, UI host.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/djcrafter999/flagstone-engine.git",
+    "directory": "packages/client"
+  },
+  "homepage": "https://github.com/djcrafter999/flagstone-engine#readme",
+  "bugs": "https://github.com/djcrafter999/flagstone-engine/issues",
+  "keywords": [
+    "flagstone",
+    "game-engine",
+    "tile-based",
+    "multiplayer"
+  ],
+  "engines": {
+    "node": ">=26.14.0"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "dependencies": {
+    "@flagstone-engine/schema": "workspace:*",
+    "@flagstone-engine/protocol": "workspace:*",
+    "@flagstone-engine/sim": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

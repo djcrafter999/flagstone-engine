@@ -1,0 +1,14 @@
+{
+  "name": "Rain",
+  "precipitation": {
+    "kind": "rain",
+    "density": 4,
+    "speed": 12,
+    "angle": 10,
+    "color": "#a8c0e0",
+    "alpha": 0.6,
+    "size": 0.5
+  },
+  "ambient": "#b0b8c8",
+  "sound": "starter:rain"
+}

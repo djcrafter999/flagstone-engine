@@ -1,0 +1,39 @@
+{
+  "name": "@flagstone-engine/example-template",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The game `flagstone new` copies: a village, a forest with rats and the elder's rat-tail quest (dialogue), on the kit-rpg modules, with placeholder art.",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@flagstone-engine/audio": "workspace:*",
+    "@flagstone-engine/chat": "workspace:*",
+    "@flagstone-engine/client": "workspace:*",
+    "@flagstone-engine/combat": "workspace:*",
+    "@flagstone-engine/dialogue": "workspace:*",
+    "@flagstone-engine/flags": "workspace:*",
+    "@flagstone-engine/guilds": "workspace:*",
+    "@flagstone-engine/inventory": "workspace:*",
+    "@flagstone-engine/kit-rpg": "workspace:*",
+    "@flagstone-engine/lighting": "workspace:*",
+    "@flagstone-engine/npc": "workspace:*",
+    "@flagstone-engine/particles": "workspace:*",
+    "@flagstone-engine/parties": "workspace:*",
+    "@flagstone-engine/pvp": "workspace:*",
+    "@flagstone-engine/quests": "workspace:*",
+    "@flagstone-engine/schema": "workspace:*",
+    "@flagstone-engine/server": "workspace:*",
+    "@flagstone-engine/shops": "workspace:*",
+    "@flagstone-engine/sim": "workspace:*",
+    "@flagstone-engine/skills": "workspace:*",
+    "@flagstone-engine/stats": "workspace:*",
+    "@flagstone-engine/trade": "workspace:*",
+    "@flagstone-engine/weather": "workspace:*"
+  },
+  "devDependencies": {
+    "@flagstone-engine/testkit": "workspace:*",
+    "@types/node": "^26.6.11",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

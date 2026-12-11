@@ -1,0 +1,10 @@
+{
+  "name": "Rat",
+  "sprite": "mygame:rat",
+  "speedMs": 450,
+  "level": 1,
+  "bonus": { "health": -30 },
+  "xp": 20,
+  "loot": "mygame:rat",
+  "behaviour": { "wander": 3, "wanderChance": 0.15, "leash": 8 }
+}

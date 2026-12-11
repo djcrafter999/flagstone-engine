@@ -1,0 +1,10 @@
+{
+  "name": "Firebolt",
+  "description": "Hurls a bolt of fire at your target; it may set it burning.",
+  "icon": { "sprite": "mygame:items", "animation": "bolt" },
+  "cost": { "mana": 8 },
+  "cooldownMs": 2000,
+  "range": 6,
+  "projectile": { "sprite": "mygame:items", "animation": "bolt", "speedMs": 70 },
+  "effects": [{ "damage": 6, "scale": 0.5 }, { "status": "mygame:burning", "chance": 0.3 }]
+}

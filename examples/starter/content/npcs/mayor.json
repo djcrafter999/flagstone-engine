@@ -1,0 +1,8 @@
+{
+  "name": "Mayor Hilde",
+  "sprite": "starter:character",
+  "faction": "town",
+  "attackable": false,
+  "level": 5,
+  "behaviour": { "wander": 1, "wanderChance": 0.05, "fightsBack": false }
+}

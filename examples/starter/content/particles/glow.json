@@ -1,0 +1,26 @@
+{
+  "rate": 0,
+  "burst": 24,
+  "lifetimeMs": 900,
+  "speed": 0.6,
+  "speedSpread": 0.5,
+  "gravity": -0.6,
+  "size": [0.2, 0.05],
+  "colors": ["#ffe080", "#ff6020"],
+  "alpha": [0.9, 0],
+  "blend": "add",
+  "soft": true,
+  "area": {
+    "w": 0.4,
+    "h": 0.4
+  },
+  "on": [
+    {
+      "event": "skills:castStarted",
+      "at": "caster",
+      "when": {
+        "skill": "starter:firebolt"
+      }
+    }
+  ]
+}

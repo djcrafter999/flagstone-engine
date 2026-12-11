@@ -1,0 +1,12 @@
+{
+  "name": "@flagstone-engine/tool-docs-site",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Builds the documentation site (`pnpm docs:site`): static HTML from docs/, the guides, module READMEs and the generated `flagstone docs` reference (decision 0057).",
+  "license": "MIT",
+  "type": "module",
+  "devDependencies": {
+    "marked": "18.4.0",
+    "vitest": "5.1.2"
+  }
+}

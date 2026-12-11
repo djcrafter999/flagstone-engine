@@ -1,0 +1,34 @@
+{
+  "extends": "../../config/tsconfig.node.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "include": ["src"],
+  "references": [
+    {
+      "path": "../schema"
+    },
+    {
+      "path": "../server"
+    },
+    {
+      "path": "../client"
+    },
+    {
+      "path": "../renderer-pixi"
+    },
+    {
+      "path": "../tiled-import"
+    },
+    {
+      "path": "../ui"
+    },
+    {
+      "path": "../editor"
+    },
+    {
+      "path": "../testkit"
+    }
+  ]
+}

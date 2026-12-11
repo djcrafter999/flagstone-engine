@@ -1,0 +1,40 @@
+{
+  "name": "@flagstone-engine/schema",
+  "version": "1.0.0",
+  "description": "Content and map schemas (zod), IDs, validation, JSON Schema export.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/djcrafter999/flagstone-engine.git",
+    "directory": "packages/schema"
+  },
+  "homepage": "https://github.com/djcrafter999/flagstone-engine#readme",
+  "bugs": "https://github.com/djcrafter999/flagstone-engine/issues",
+  "keywords": [
+    "flagstone",
+    "game-engine",
+    "tile-based",
+    "multiplayer"
+  ],
+  "engines": {
+    "node": ">=26.14.0"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

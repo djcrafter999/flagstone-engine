@@ -1,0 +1,19 @@
+# systemd unit for running the game without Docker (docs/deploy.md).
+# Copy to /etc/systemd/system/mygame.service, then:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now mygame
+[Unit]
+Description=mygame (Flagstone game server)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=flagstone
+WorkingDirectory=/srv/mygame
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node node_modules/@flagstone-engine/cli/dist/bin.js start --port 3000 --trust-proxy --json
+Restart=on-failure
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

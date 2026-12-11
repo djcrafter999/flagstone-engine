@@ -1,0 +1,10 @@
+{
+  "name": "Cave Lurker",
+  "sprite": "starter:lurker",
+  "speedMs": 350,
+  "level": 2,
+  "xp": 80,
+  "attack": { "swingMs": 2500 },
+  "loot": "starter:lurker",
+  "behaviour": { "aggroRadius": 3, "wander": 1, "wanderChance": 0.1, "leash": 6 }
+}

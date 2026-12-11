@@ -1,0 +1,6 @@
+{
+  "name": "Chilled",
+  "icon": { "sprite": "starter:items", "animation": "frost" },
+  "durationMs": 4000,
+  "modifiers": [{ "target": "attack", "add": -2 }]
+}

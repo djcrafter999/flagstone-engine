@@ -1,0 +1,19 @@
+{
+  "extends": "../../config/tsconfig.browser.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "include": ["src"],
+  "references": [
+    {
+      "path": "../schema"
+    },
+    {
+      "path": "../protocol"
+    },
+    {
+      "path": "../sim"
+    }
+  ]
+}

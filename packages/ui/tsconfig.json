@@ -1,0 +1,18 @@
+{
+  "extends": "../../config/tsconfig.browser.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact"
+  },
+  "include": ["src"],
+  "references": [
+    {
+      "path": "../protocol"
+    },
+    {
+      "path": "../client"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "Venom Strike",
+  "description": "Poisons the target; strike again to stack it.",
+  "icon": { "sprite": "starter:items", "animation": "venom" },
+  "cost": { "mana": 6 },
+  "cooldownMs": 1500,
+  "range": 1,
+  "effects": [{ "damage": 2 }, { "status": "starter:poisoned" }],
+  "learnAtLevel": 3
+}

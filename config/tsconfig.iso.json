@@ -1,0 +1,8 @@
+{
+  "$comment": "Packages that run unchanged in Node and browsers (schema, protocol, sim). No DOM lib and no Node types, so using either fails typecheck.",
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2024"],
+    "types": []
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "name": "@flagstone-engine/combat",
+  "version": "1.0.0",
+  "description": "Optional module: targets, auto-attack on a swing timer, melee and ranged, damage hook, threat, death and respawn.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/djcrafter999/flagstone-engine.git",
+    "directory": "modules/combat"
+  },
+  "homepage": "https://github.com/djcrafter999/flagstone-engine#readme",
+  "bugs": "https://github.com/djcrafter999/flagstone-engine/issues",
+  "keywords": [
+    "flagstone",
+    "flagstone-module"
+  ],
+  "engines": {
+    "node": ">=26.14.0"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "browser": {
+        "types": "./dist/client.d.ts",
+        "default": "./dist/client.js"
+      },
+      "default": {
+        "types": "./dist/server.d.ts",
+        "default": "./dist/server.js"
+      }
+    },
+    "./shared": {
+      "types": "./dist/shared.d.ts",
+      "default": "./dist/shared.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "default": "./dist/server.js"
+    },
+    "./client": {
+      "types": "./dist/client.d.ts",
+      "default": "./dist/client.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "dependencies": {
+    "@flagstone-engine/client": "workspace:*",
+    "@flagstone-engine/schema": "workspace:*",
+    "@flagstone-engine/server": "workspace:*",
+    "@flagstone-engine/sim": "workspace:*",
+    "zod": "4.6.7",
+    "@flagstone-engine/stats": "workspace:*"
+  },
+  "devDependencies": {
+    "@flagstone-engine/testkit": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

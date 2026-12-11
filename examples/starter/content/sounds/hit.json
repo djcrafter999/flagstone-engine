@@ -1,0 +1,13 @@
+{
+  "file": "hit.wav",
+  "volume": 0.8,
+  "pitchSpread": 0.15,
+  "positional": true,
+  "channel": "effects",
+  "on": [
+    {
+      "event": "combat:hit",
+      "at": "target"
+    }
+  ]
+}

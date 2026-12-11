@@ -1,0 +1,193 @@
+/**
+ * Storage interface (D8). Everything the server persists goes through it;
+ * `SqliteStorage` is the implementation. Methods are synchronous: SQLite
+ * runs in-process and every save is one short transaction (decision 0020).
+ * Times are milliseconds since the epoch and are passed in by the caller.
+ */
+
+export type Role = 'player' | 'moderator' | 'admin';
+export const ROLES: readonly Role[] = ['player', 'moderator', 'admin'];
+
+export interface Account {
+  readonly id: number;
+  readonly username: string;
+  /** Owned by the auth provider (for the password provider: a scrypt hash). */
+  readonly credential: string;
+  readonly role: Role;
+  readonly createdAt: number;
+  /** Ban end; `PERMANENT_BAN` for a ban without end; null if not banned. */
+  readonly bannedUntil: number | null;
+  readonly banReason: string | null;
+}
+
+export interface Session {
+  /** SHA-256 of the token; the token itself is never stored. */
+  readonly tokenHash: string;
+  readonly accountId: number;
+  readonly createdAt: number;
+  readonly expiresAt: number;
+}
+
+/** Where an entity stands. */
+export interface Place {
+  readonly mapId: string;
+  readonly instance: string;
+  readonly x: number;
+  readonly y: number;
+  readonly floor: number;
+}
+
+/** A persisted component: its data and the schema version it was saved with. */
+export interface SavedComponent {
+  readonly version: number;
+  readonly data: unknown;
+}
+
+export type SavedComponents = Readonly<Record<string, SavedComponent>>;
+
+export interface CharacterRecord extends Place {
+  readonly id: number;
+  readonly accountId: number;
+  readonly name: string;
+  readonly components: SavedComponents;
+  readonly createdAt: number;
+  readonly savedAt: number;
+}
+
+export interface NewCharacter extends Place {
+  readonly accountId: number;
+  readonly name: string;
+  readonly components: SavedComponents;
+}
+
+export interface CharacterSave extends Place {
+  readonly id: number;
+  readonly components: SavedComponents;
+}
+
+export interface SavedEntity {
+  /** Stable key within the instance (e.g. the entity's content ID). */
+  readonly key: string;
+  readonly x: number;
+  readonly y: number;
+  readonly floor: number;
+  readonly components: SavedComponents;
+}
+
+export interface SavedTileOverride {
+  readonly floor: number;
+  readonly layer: string;
+  readonly x: number;
+  readonly y: number;
+  readonly tile: number;
+}
+
+export interface InstanceSave {
+  readonly mapId: string;
+  readonly instance: string;
+  /** Replaces every saved entity of the instance; omit to leave them. */
+  readonly entities?: readonly SavedEntity[];
+  /** Replaces every saved tile override of the instance; omit to leave them. */
+  readonly tiles?: readonly SavedTileOverride[];
+}
+
+export interface InstanceRecord {
+  readonly mapId: string;
+  readonly instance: string;
+  readonly savedAt: number;
+  readonly entities: readonly SavedEntity[];
+  readonly tiles: readonly SavedTileOverride[];
+}
+
+export interface AuditEntry {
+  readonly id: number;
+  readonly at: number;
+  /** Null for the server console and the local admin endpoint. */
+  readonly accountId: number | null;
+  /** Who ran it, as shown in logs: a username, `console` or `cli`. */
+  readonly actor: string;
+  readonly command: string;
+  readonly args: readonly string[];
+  readonly ok: boolean;
+  readonly result: string;
+}
+
+export type NewAuditEntry = Omit<AuditEntry, 'id'>;
+
+/** One applied live edit (06-editor.md): who, when, which instance (null: the template) and the operations. */
+export interface EditLogEntry {
+  readonly id: number;
+  readonly at: number;
+  readonly accountId: number | null;
+  readonly actor: string;
+  /** What the editor called the step (`Brush`, `Undo: Brush`, ...). */
+  readonly label: string;
+  /** `<map>#<instance>` for an instance edit; null for the template. */
+  readonly target: string | null;
+  readonly ops: readonly unknown[];
+}
+
+export type NewEditLogEntry = Omit<EditLogEntry, 'id'>;
+
+/** One batch written in a single transaction: a save loses all or nothing. */
+export interface SaveBatch {
+  readonly characters?: readonly CharacterSave[];
+  readonly instances?: readonly InstanceSave[];
+}
+
+export interface Storage {
+  // accounts
+  createAccount(a: { username: string; credential: string; role: Role; now: number }): Account | 'name_taken';
+  accountById(id: number): Account | undefined;
+  accountByName(username: string): Account | undefined;
+  setRole(accountId: number, role: Role): void;
+  setCredential(accountId: number, credential: string): void;
+  /** `until` null lifts the ban. */
+  setBan(accountId: number, until: number | null, reason: string | null): void;
+  accountCount(): number;
+
+  // sessions
+  createSession(s: Session): void;
+  sessionByHash(tokenHash: string): Session | undefined;
+  deleteSession(tokenHash: string): void;
+  deleteAccountSessions(accountId: number): void;
+  /** Removes expired sessions; returns how many. */
+  deleteExpiredSessions(now: number): number;
+
+  // characters
+  listCharacters(accountId: number): readonly CharacterRecord[];
+  characterById(id: number): CharacterRecord | undefined;
+  characterByName(name: string): CharacterRecord | undefined;
+  createCharacter(c: NewCharacter, now: number): CharacterRecord | 'name_taken';
+  deleteCharacter(id: number): void;
+
+  // world saves
+  save(batch: SaveBatch, now: number): void;
+  loadInstance(mapId: string, instance: string): InstanceRecord | undefined;
+  listInstances(): readonly { mapId: string; instance: string; savedAt: number }[];
+  /** Forgets an instance's saved tiles and entities. Returns false if nothing was saved. */
+  deleteInstance(mapId: string, instance: string): boolean;
+
+  // module key-value store
+  kvGet(module: string, key: string): unknown;
+  kvSet(module: string, key: string, value: unknown): void;
+  kvDelete(module: string, key: string): void;
+  kvKeys(module: string, prefix?: string): readonly string[];
+
+  // audit log
+  appendAudit(e: NewAuditEntry): AuditEntry;
+  /** Newest first; `before` (an entry ID) pages back. */
+  listAudit(options?: { limit?: number; command?: string; before?: number }): readonly AuditEntry[];
+
+  // edit log
+  appendEdit(e: NewEditLogEntry): EditLogEntry;
+  /** Newest first; `before` (an entry ID) pages back. */
+  listEdits(options?: { limit?: number; before?: number }): readonly EditLogEntry[];
+
+  /** Copies the database to `path` while it stays usable. */
+  backup(path: string): Promise<void>;
+  close(): void;
+}
+
+/** `bannedUntil` of a ban without an end. */
+export const PERMANENT_BAN = Number.MAX_SAFE_INTEGER;

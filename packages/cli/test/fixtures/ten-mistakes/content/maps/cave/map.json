@@ -1,0 +1,13 @@
+{
+  "width": 10,
+  "height": 10,
+  "tilesets": [
+    "demo:terain"
+  ],
+  "layers": [
+    {
+      "id": "ground",
+      "pass": "ground"
+    }
+  ]
+}

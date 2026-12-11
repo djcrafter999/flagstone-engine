@@ -1,0 +1,22 @@
+{
+  "name": "@flagstone-engine/load",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Load tests (`pnpm test:load`): many bots and NPCs, in simulated time and over real WebSockets, checked against the tick budget; the soak test.",
+  "license": "MIT",
+  "type": "module",
+  "devDependencies": {
+    "@flagstone-engine/bots": "workspace:*",
+    "@flagstone-engine/chat": "workspace:*",
+    "@flagstone-engine/combat": "workspace:*",
+    "@flagstone-engine/instances": "workspace:*",
+    "@flagstone-engine/inventory": "workspace:*",
+    "@flagstone-engine/npc": "workspace:*",
+    "@flagstone-engine/protocol": "workspace:*",
+    "@flagstone-engine/schema": "workspace:*",
+    "@flagstone-engine/server": "workspace:*",
+    "@flagstone-engine/stats": "workspace:*",
+    "@flagstone-engine/testkit": "workspace:*",
+    "vitest": "5.1.2"
+  }
+}

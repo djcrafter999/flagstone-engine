@@ -1,0 +1,29 @@
+{
+  "$comment": "Type-checks tests, configs and e2e specs (`pnpm typecheck`). Emits nothing.",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false,
+    "noEmit": true,
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "types": ["node"],
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact"
+  },
+  "include": [
+    "packages/*/test",
+    "modules/*/test",
+    "tools/*/test",
+    "e2e",
+    "examples/**/*",
+    "packages/cli/web",
+    "packages/cli/scripts",
+    "packages/cli/web-editor",
+    "tools/load/scenarios",
+    "vitest.config.ts",
+    "vitest.load.config.ts"
+  ],
+  "exclude": ["**/fixtures/**", "**/node_modules/**", "**/dist/**", "**/data/**"]
+}

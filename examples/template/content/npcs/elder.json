@@ -1,0 +1,7 @@
+{
+  "name": "Elder",
+  "sprite": "mygame:character",
+  "faction": "town",
+  "attackable": false,
+  "behaviour": { "fightsBack": false }
+}

@@ -1,0 +1,20 @@
+{
+  "image": "hero.png",
+  "frameWidth": 16,
+  "frameHeight": 16,
+  "animations": {
+    "idle": {
+      "frames": [
+        0
+      ],
+      "ms": 500
+    },
+    "walk": {
+      "frames": [
+        1,
+        7
+      ],
+      "ms": 150
+    }
+  }
+}

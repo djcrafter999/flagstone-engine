@@ -1,0 +1,44 @@
+[
+  {
+    "id": "up",
+    "type": "stairs",
+    "x": 3,
+    "y": 3,
+    "props": {
+      "to": {
+        "floor": 3
+      }
+    }
+  },
+  {
+    "id": "to_cave",
+    "type": "portal",
+    "x": 4,
+    "y": 4,
+    "props": {
+      "to": {
+        "map": "demo:cavern",
+        "x": 1,
+        "y": 1
+      }
+    }
+  },
+  {
+    "id": "start",
+    "type": "spawn_point",
+    "x": 2,
+    "y": 2
+  },
+  {
+    "id": "well",
+    "type": "spawnpoint",
+    "x": 6,
+    "y": 2
+  },
+  {
+    "id": "start",
+    "type": "trigger",
+    "x": 8,
+    "y": 8
+  }
+]

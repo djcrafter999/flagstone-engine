@@ -1,0 +1,19 @@
+{
+  "width": 12,
+  "height": 8,
+  "floors": [0],
+  "tilesets": ["starter:placeholder"],
+  "layers": [
+    {
+      "id": "ground",
+      "pass": "ground"
+    }
+  ],
+  "instancePolicy": "perParty",
+  "properties": {
+    "lighting": {
+      "ambient": "#302820"
+    },
+    "music": "starter:music-cave"
+  }
+}

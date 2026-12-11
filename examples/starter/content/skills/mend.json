@@ -1,0 +1,10 @@
+{
+  "name": "Mend",
+  "description": "Stand still and heal your wounds.",
+  "icon": { "sprite": "starter:items", "animation": "heal" },
+  "cost": { "mana": 10 },
+  "castMs": 1500,
+  "targeting": "self",
+  "affects": "allies",
+  "effects": [{ "heal": 25 }]
+}

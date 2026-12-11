@@ -1,0 +1,8 @@
+{
+  "name": "@flagstone-engine/tool-boundaries",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Enforces package dependency boundaries and determinism rules (`pnpm lint`).",
+  "license": "MIT",
+  "type": "module"
+}

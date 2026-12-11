@@ -1,0 +1,13 @@
+# Paths that stay in this private repository and are left out of the public
+# flagstone-engine repository (decision 0060): planning, milestones and the
+# development workflow. `node tools/release/src/public-tree.ts` builds the
+# public commit without them. One path per line; a folder ends with /.
+CLAUDE.md
+PROGRESS.md
+GETTING_STARTED.md
+docs/01-vision-and-decisions.md
+docs/08-roadmap.md
+docs/09-quality.md
+docs/acceptance/
+docs/decisions/
+e2e/scripts/m4-two-tabs.ts

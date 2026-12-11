@@ -1,0 +1,20 @@
+{
+  "name": "@flagstone-engine/tool-placeholder-art",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Generates the labelled placeholder tileset and character sprite shipped with Flagstone, at any tile size.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "pngjs": "7.0.0"
+  },
+  "devDependencies": {
+    "@types/pngjs": "6.0.5"
+  }
+}

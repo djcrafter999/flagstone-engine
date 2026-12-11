@@ -1,0 +1,13 @@
+{
+  "npc": "starter:trader",
+  "start": "hello",
+  "nodes": {
+    "hello": {
+      "text": "Potions, caps, shields, and one fine sword. I buy almost anything too.",
+      "choices": [
+        { "text": "Show me your goods.", "do": [{ "openShop": "starter:general" }] },
+        { "text": "Just looking." }
+      ]
+    }
+  }
+}

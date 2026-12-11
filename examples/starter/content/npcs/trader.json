@@ -1,0 +1,8 @@
+{
+  "name": "Trader Bram",
+  "sprite": "starter:character",
+  "faction": "town",
+  "attackable": false,
+  "level": 3,
+  "behaviour": { "wander": 0, "fightsBack": false }
+}

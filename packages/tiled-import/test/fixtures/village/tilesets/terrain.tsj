@@ -1,0 +1,74 @@
+{
+ "type": "tileset",
+ "version": "1.10",
+ "name": "Terrain",
+ "image": "../terrain.png",
+ "imagewidth": 64,
+ "imageheight": 32,
+ "columns": 4,
+ "tilecount": 8,
+ "tilewidth": 16,
+ "tileheight": 16,
+ "margin": 0,
+ "spacing": 0,
+ "tiles": [
+  {
+   "id": 2,
+   "properties": [
+    {
+     "name": "blocksMove",
+     "type": "bool",
+     "value": true
+    },
+    {
+     "name": "blocksSight",
+     "type": "bool",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "properties": [
+    {
+     "name": "moveCost",
+     "type": "float",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "animation": [
+    {
+     "tileid": 5,
+     "duration": 300
+    },
+    {
+     "tileid": 6,
+     "duration": 200
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "properties": [
+    {
+     "name": "tags",
+     "type": "string",
+     "value": "water, deep"
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "properties": [
+    {
+     "name": "tall",
+     "type": "bool",
+     "value": true
+    }
+   ]
+  }
+ ]
+}

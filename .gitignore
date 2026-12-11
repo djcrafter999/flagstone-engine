@@ -1,0 +1,31 @@
+node_modules/
+dist/
+dist-web/
+dist-editor/
+build/
+coverage/
+.vite/
+*.tsbuildinfo
+
+# purchased or private art: never commit
+assets-private/*
+!assets-private/README.md
+
+# runtime data: databases, logs
+data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.log
+
+# test output
+test-results/
+playwright-report/
+
+.env
+.env.*
+.DS_Store
+.tmp/
+packages/cli/template/
+packages/*/LICENSE
+modules/*/LICENSE

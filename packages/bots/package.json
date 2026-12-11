@@ -1,0 +1,45 @@
+{
+  "name": "@flagstone-engine/bots",
+  "version": "1.0.0",
+  "description": "Headless client that speaks the real protocol.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/djcrafter999/flagstone-engine.git",
+    "directory": "packages/bots"
+  },
+  "homepage": "https://github.com/djcrafter999/flagstone-engine#readme",
+  "bugs": "https://github.com/djcrafter999/flagstone-engine/issues",
+  "keywords": [
+    "flagstone",
+    "game-engine",
+    "tile-based",
+    "multiplayer"
+  ],
+  "engines": {
+    "node": ">=26.14.0"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "dependencies": {
+    "@flagstone-engine/schema": "workspace:*",
+    "@flagstone-engine/protocol": "workspace:*",
+    "@flagstone-engine/sim": "workspace:*"
+  },
+  "devDependencies": {
+    "@flagstone-engine/testkit": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

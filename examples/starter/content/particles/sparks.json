@@ -1,0 +1,18 @@
+{
+  "rate": 0,
+  "burst": 12,
+  "lifetimeMs": 400,
+  "speed": 3,
+  "speedSpread": 0.6,
+  "gravity": 4,
+  "size": [0.08, 0.03],
+  "colors": ["#fff6c0", "#ffb040"],
+  "alpha": [1, 0],
+  "blend": "add",
+  "on": [
+    {
+      "event": "combat:hit",
+      "at": "target"
+    }
+  ]
+}

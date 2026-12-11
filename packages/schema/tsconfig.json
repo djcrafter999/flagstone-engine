@@ -1,0 +1,8 @@
+{
+  "extends": "../../config/tsconfig.iso.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "include": ["src"]
+}

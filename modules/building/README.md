@@ -1,0 +1,85 @@
+# building
+
+Players build tiles (floors, walls) and objects (chests, posts) from
+items in their bag, on maps that save what is built, optionally only on
+plots they claim. Depends on inventory.
+
+```ts
+import { building } from '@flagstone-engine/building';
+
+modules: [[inventory, {}], [building, { requirePlot: true }]]
+```
+
+`kitRpg()` includes it. Definitions come from `@flagstone-engine/building/shared`.
+
+## Where players can build
+
+- Only on maps with `persistence.tiles: true` (objects also need
+  `persistence.entities: true`) in `map.json`: what is built is saved with
+  the map instance (also a private `perPlayer` instance: a house).
+- On open ground only: a walkable tile with nobody on it, no map feature
+  (portal, stairs, trigger) and nothing built yet; within `range` tiles,
+  on the player's floor.
+- Plots: a placed `building_plot` entity is an area (from its tile,
+  `width` east and `height` south). A player standing in an unclaimed plot
+  claims it (`building:claim`); then only they and the players they allow
+  (`building:allow`) build there. With `requirePlot: true` nobody builds
+  outside a plot they may build on.
+
+```json
+{ "id": "lot1", "type": "building_plot", "x": 27, "y": 28, "props": { "width": 4, "height": 3, "name": "Corner lot" } }
+```
+
+## Content: `content/buildables/`
+
+```json
+{ "name": "Wooden floor", "tile": { "tileset": "mygame:terrain", "index": 3, "layer": "ground" },
+  "cost": [{ "item": "mygame:plank", "count": 1 }] }
+{ "name": "Chest", "object": { "sprite": "mygame:props", "animation": "chest", "blocks": true },
+  "cost": [{ "item": "mygame:plank", "count": 4 }] }
+```
+
+Give exactly one of `tile` (the map must use the tileset and have the
+layer) or `object`. `icon` sets the picture in the build window.
+
+## Config
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `range` | 4 | How far (tiles) a player may build or remove. |
+| `requirePlot` | false | Build only on plots one owns or is allowed on. |
+| `refund` | 1 | Part of the cost given back on removal (rounded down). |
+| `maxPlots` | 1 | Most plots one character may own. |
+
+## Intents
+
+| Intent | Data | Rejects |
+|--------|------|---------|
+| `building:place` | `{buildable, x, y, floor}` | `unknown_buildable`, `not_here`, `too_far`, `blocked`, `needs_plot`, `not_your_plot`, `wrong_tileset`, `missing_items` |
+| `building:remove` | `{x, y, floor}` | `too_far`, `nothing_yours` (the builder or the plot owner removes) |
+| `building:claim` | `{}` | `no_plot`, `claimed`, `too_many_plots` |
+| `building:abandon` | `{}` | `no_plot`, `not_your_plot` |
+| `building:allow` | `{name, allow}` | `no_plot`, `not_your_plot`, `not_a_player` |
+
+## Build window (key U)
+
+Pick a buildable; a ghost follows the mouse (green in range, red too
+far). Click a tile to build, right-click to remove your own. The window
+shows the plot you stand in, with Claim, Allow, Disallow and Abandon.
+
+## API (`ctx.use('building')`)
+
+```ts
+interface BuildingApi {
+  place(entity, buildable, {x, y, floor}): {ok: true} | {ok: false, code};
+  remove(entity, {x, y, floor}): {ok: true} | {ok: false, code};
+  plotOwner(instanceKey, plotId): string | null;   // 'char:<n>'
+}
+```
+
+## Components, events, commands
+
+- `building:built {owner, buildable}` on built objects (saved).
+- `building:plotHere` on players (owner only): the plot they stand in.
+- Events `building:placed` and `building:removed` `{entity, buildable, x, y, floor}`.
+- `building:plots` (moderator) lists claims; `building:unclaim <map#instance> <plot>` (admin).

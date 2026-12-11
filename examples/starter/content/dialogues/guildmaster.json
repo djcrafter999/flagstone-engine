@@ -1,0 +1,27 @@
+{
+  "npc": "starter:guildmaster",
+  "start": "hello",
+  "nodes": {
+    "hello": {
+      "text": "Welcome to the guild hall, {player}. Adventurers who band together go further.",
+      "choices": [
+        { "text": "How do I start a guild?", "to": "guilds" },
+        { "text": "What about parties?", "to": "parties" },
+        { "text": "And the arena?", "to": "arena" },
+        { "text": "Goodbye." }
+      ]
+    },
+    "guilds": {
+      "text": "Open your guild book with G and give your guild a name. Invite friends there; ranks decide who may invite and who may kick. Talk with /gu.",
+      "next": "hello"
+    },
+    "parties": {
+      "text": "Press P and invite a companion by name. A party shares the XP of its kills, and the loot. Talk with /p.",
+      "next": "hello"
+    },
+    "arena": {
+      "text": "The sandy arena north of the road is open to all fights. The town square is safe. Anywhere else, challenge someone to a duel with B.",
+      "next": "hello"
+    }
+  }
+}

@@ -1,0 +1,39 @@
+[
+  {
+    "id": "short_sword",
+    "name": "Short Sword",
+    "sprite": "starter:items",
+    "animation": "sword",
+    "slot": "main_hand",
+    "modifiers": [{ "target": "attack", "add": 3 }],
+    "value": 20
+  },
+  {
+    "id": "leather_cap",
+    "name": "Leather Cap",
+    "sprite": "starter:items",
+    "animation": "helmet",
+    "slot": "head",
+    "modifiers": [{ "target": "defense", "add": 1 }],
+    "value": 10
+  },
+  {
+    "id": "wooden_shield",
+    "name": "Wooden Shield",
+    "sprite": "starter:items",
+    "animation": "shield",
+    "slot": "off_hand",
+    "modifiers": [{ "target": "defense", "add": 2 }],
+    "value": 15
+  },
+  {
+    "id": "lurker_ring",
+    "name": "Lurker Eye Ring",
+    "description": "It watches for you.",
+    "sprite": "starter:items",
+    "animation": "ring",
+    "slot": "ring",
+    "modifiers": [{ "target": "health", "add": 15 }, { "target": "strength", "add": 1 }],
+    "value": 60
+  }
+]
