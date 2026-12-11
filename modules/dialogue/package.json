@@ -1,6 +1,6 @@
 {
   "name": "@flagstone-engine/dialogue",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Optional module: dialogue graphs as content (nodes, choices, conditions, actions), talking to NPCs, dialogue window.",
   "license": "MIT",
   "repository": {

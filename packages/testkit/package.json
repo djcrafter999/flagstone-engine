@@ -1,6 +1,6 @@
 {
   "name": "@flagstone-engine/testkit",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Scenario test harness: boots a server in-process and drives bots with simulated time.",
   "license": "MIT",
   "repository": {

@@ -1,6 +1,6 @@
 {
   "name": "@flagstone-engine/guilds",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Optional module: persistent guilds with ranks and permissions, roster with offline members, guild chat channel.",
   "license": "MIT",
   "repository": {

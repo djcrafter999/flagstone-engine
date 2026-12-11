@@ -1,6 +1,6 @@
 {
   "name": "@flagstone-engine/particles",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Optional client-side effect module: particle emitters on placed entities, tiles, entities and events.",
   "license": "MIT",
   "repository": {

@@ -4,7 +4,15 @@ All engine and module packages share one version (`docs/versioning.md`).
 Each entry lists user-visible changes; breaking changes and deprecations
 come with upgrade notes.
 
-## 1.0.0 - unreleased
+## 1.0.1 - 2026-12-11
+
+No changes to the engine or modules.
+
+- Packages are now released through npm trusted publishing and carry
+  provenance statements.
+- Clearer description for `@flagstone-engine/editor`.
+
+## 1.0.0 - 2026-12-11
 
 The first public release. Flagstone is an open-source TypeScript engine
 for top-down, tile-based, multiplayer browser RPGs: an authoritative Node

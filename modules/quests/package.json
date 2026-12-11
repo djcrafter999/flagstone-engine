@@ -1,6 +1,6 @@
 {
   "name": "@flagstone-engine/quests",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Optional module: quests with stages and objectives (kill, collect, talk, reach, flag, custom), prerequisites, rewards, a per-character log and tracker.",
   "license": "MIT",
   "repository": {

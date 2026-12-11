@@ -1,6 +1,6 @@
 {
   "name": "@flagstone-engine/sim",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "The deterministic simulation core. Pure logic, no I/O.",
   "license": "MIT",
   "repository": {

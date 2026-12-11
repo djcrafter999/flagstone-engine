@@ -1,6 +1,6 @@
 {
   "name": "@flagstone-engine/instances",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Optional module: private copies of maps per party or per player (dungeons, housing), released when empty.",
   "license": "MIT",
   "repository": {

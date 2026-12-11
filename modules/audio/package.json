@@ -1,6 +1,6 @@
 {
   "name": "@flagstone-engine/audio",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Optional client-side effect module: sounds on events with positional falloff, per-map music with cross-fade, volume settings.",
   "license": "MIT",
   "repository": {

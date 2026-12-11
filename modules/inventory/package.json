@@ -1,6 +1,6 @@
 {
   "name": "@flagstone-engine/inventory",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Optional module: items, bags, equipment, ground items, loot tables, currency.",
   "license": "MIT",
   "repository": {

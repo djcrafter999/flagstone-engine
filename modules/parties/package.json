@@ -1,6 +1,6 @@
 {
   "name": "@flagstone-engine/parties",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Optional module: parties with invites, a leader, shared XP and loot rules for kills, a party chat channel and member frames.",
   "license": "MIT",
   "repository": {

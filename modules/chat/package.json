@@ -1,6 +1,6 @@
 {
   "name": "@flagstone-engine/chat",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Optional module: chat channels (local, global, whisper), mutes, flood and length limits, word filter hook, chat window.",
   "license": "MIT",
   "repository": {

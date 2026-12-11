@@ -1,6 +1,6 @@
 {
   "name": "@flagstone-engine/tiled-import",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Converts Tiled (.tmj/.tsj) maps to the Flagstone map format.",
   "license": "MIT",
   "repository": {

@@ -1,6 +1,6 @@
 {
   "name": "@flagstone-engine/server",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Node host: sockets, sessions, accounts, storage, interest management, admin.",
   "license": "MIT",
   "repository": {

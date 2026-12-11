@@ -1,6 +1,6 @@
 {
   "name": "@flagstone-engine/building",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Optional module: players build tiles and objects from items, on claimable plots, on maps that save them.",
   "license": "MIT",
   "repository": {

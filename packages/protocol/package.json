@@ -1,6 +1,6 @@
 {
   "name": "@flagstone-engine/protocol",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Network message types and codecs (binary and JSON).",
   "license": "MIT",
   "repository": {

@@ -1,6 +1,6 @@
 {
   "name": "@flagstone-engine/trade",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Optional module: player-to-player trade with offers of items and currency, two-step confirmation and an atomic swap saved in one transaction.",
   "license": "MIT",
   "repository": {

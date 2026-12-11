@@ -1,6 +1,6 @@
 {
   "name": "@flagstone-engine/weather",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Optional client-side effect module: per-instance weather (rain, snow, fog, overcast) chosen by the server, drawn over the view.",
   "license": "MIT",
   "repository": {

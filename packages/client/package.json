@@ -1,6 +1,6 @@
 {
   "name": "@flagstone-engine/client",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Browser runtime: connection, state mirror, input, camera, UI host.",
   "license": "MIT",
   "repository": {

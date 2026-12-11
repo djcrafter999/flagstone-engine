@@ -1,6 +1,6 @@
 {
   "name": "@flagstone-engine/ui",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Default HTML UI kit: login, character select, chat, panel frame.",
   "license": "MIT",
   "repository": {
