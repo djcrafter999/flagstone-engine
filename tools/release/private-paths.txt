@@ -8,6 +8,7 @@ GETTING_STARTED.md
 docs/01-vision-and-decisions.md
 docs/08-roadmap.md
 docs/09-quality.md
+docs/workflow.md
 docs/acceptance/
 docs/decisions/
 e2e/scripts/m4-two-tabs.ts

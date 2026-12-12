@@ -6,6 +6,16 @@ import { describe, expect, it } from 'vitest';
 import { runCli } from '../src/index.ts';
 import { gameIdOf } from '../src/new-command.ts';
 
+const KIT_FILES = [
+  '.github/workflows/ci.yml',
+  '.claude/settings.json',
+  '.nvmrc',
+  '.gitignore',
+  'docs/design.md',
+  'CREDITS.md',
+  'art-source/README.md',
+];
+
 async function run(args: string[]) {
   const out: string[] = [];
   const err: string[] = [];
@@ -33,6 +43,16 @@ describe('flagstone new', () => {
     // The guides, with the game's ID and title.
     expect(readFileSync(join(dir, 'AUTHORING.md'), 'utf8')).toContain('# Making Dark Woods');
     expect(readFileSync(join(dir, 'CLAUDE.md'), 'utf8')).toContain('IDs are `dark_woods:<name>`');
+    // The project kit: CI, Claude Code settings, design notes, credits, a place for art packs.
+    for (const file of KIT_FILES) expect(existsSync(join(dir, file)), file).toBe(true);
+    expect(readFileSync(join(dir, 'docs/design.md'), 'utf8')).toContain('# Dark Woods: design');
+    expect(readFileSync(join(dir, '.gitignore'), 'utf8')).toContain('art-source/*\n!art-source/README.md');
+    expect(readFileSync(join(dir, '.github/workflows/ci.yml'), 'utf8')).toContain('npx flagstone test');
+    const settings = JSON.parse(readFileSync(join(dir, '.claude/settings.json'), 'utf8')) as {
+      hooks: { SessionStart: unknown[] };
+    };
+    expect(settings.hooks.SessionStart).toHaveLength(1);
+    expect(readFileSync(join(dir, 'CLAUDE.md'), 'utf8')).toContain('djcrafter999/flagstone-engine');
     // `npx flagstone` runs this engine's CLI.
     const launcher = readFileSync(join(dir, 'node_modules/.bin/flagstone'), 'utf8');
     expect(launcher).toContain('packages/cli/dist/bin.js');

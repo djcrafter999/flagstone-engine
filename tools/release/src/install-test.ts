@@ -1,5 +1,5 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { connectBot } from '@flagstone-engine/bots';
@@ -68,6 +68,9 @@ step('flagstone new mygame');
 const game = resolve(keep ?? join(work, 'mygame'));
 const created = JSON.parse(run(tool, 'npx', ['flagstone', 'new', game, '--json'])) as { ok: boolean };
 if (!created.ok) throw new Error('new failed');
+// Dotfiles and folders must survive npm pack: the project kit (decision 0063).
+for (const file of ['.github/workflows/ci.yml', '.claude/settings.json', '.nvmrc', 'art-source/README.md'])
+  if (!existsSync(join(game, file))) throw new Error(`flagstone new from npm left out ${file}`);
 
 step('npm install in the game');
 if (keep === undefined) useTarballs(game);

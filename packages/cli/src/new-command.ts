@@ -20,7 +20,9 @@ export const NEW_USAGE = `Usage: flagstone new <folder> [--id <id>] [--name <tit
 Creates a game in <folder> (which must not exist or be empty) from the
 engine's template: a village with an elder who gives a quest by dialogue,
 a forest with rats, items, loot, scenario tests and placeholder art, on
-the kit-rpg modules.
+the kit-rpg modules. It is set up as its own repository and Claude Code
+project: CLAUDE.md, docs/design.md, CREDITS.md, art-source/ for art packs
+(ignored by git), .claude/settings.json, a CI workflow, .nvmrc and deploy/.
 
   --id <id>      game ID (default: the folder name, lowercased, with _ for
                  other characters); it prefixes every content ID
@@ -35,6 +37,8 @@ run npm install in the new folder.
 const TEMPLATE_ID = 'mygame';
 const TEMPLATE_NAME = 'My Game';
 const SKIP = new Set(['node_modules', 'data', 'package.json', '.tmp']);
+/** Art packs stay in art-source/ (only its README is committed). */
+const GITIGNORE = 'node_modules/\ndata/\ndist/\nart-source/*\n!art-source/README.md\n.env\ndeploy/.env\n';
 const TEXT = /(\.(ts|json|md|yaml|service|timer)|^Dockerfile|^Caddyfile)$/;
 
 /** `My Cool-Game!` -> `my_cool-game_`, trimmed to a valid game ID. */
@@ -136,7 +140,7 @@ export async function newCommand(args: readonly string[], io: Io): Promise<numbe
     devDependencies: resolved(template.devDependencies),
   };
   writeFileSync(join(target, 'package.json'), `${JSON.stringify(pkg, null, 2)}\n`);
-  writeFileSync(join(target, '.gitignore'), 'node_modules/\ndata/\ndist/\n');
+  writeFileSync(join(target, '.gitignore'), GITIGNORE);
   const missing: string[] = [];
   if (checkout === null) missing.push(...Object.keys(pkg.dependencies), ...Object.keys(pkg.devDependencies));
   else {
@@ -173,6 +177,7 @@ export async function newCommand(args: readonly string[], io: Io): Promise<numbe
     '  npx flagstone validate',
     '  npx flagstone dev      (open the printed URL)',
     '  read AUTHORING.md       (how to make the game; CLAUDE.md for agents)',
+    '  git init                (then see "Start a game with Claude Code" in the docs)',
   ].join('\n');
   return reportOk(io, json, { dir: target, id, name: title, missing }, text);
 }

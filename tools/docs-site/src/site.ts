@@ -49,10 +49,12 @@ export function collectPages(): Page[] {
   const pages: Page[] = [
     fromFile('Start', 'README.md', 'index.html'),
     fromFile('Start', 'examples/template/AUTHORING.md'),
+    fromFile('Guides', 'docs/game-projects.md'),
     fromFile('Guides', 'docs/deploy.md'),
     fromFile('Guides', 'docs/10-security.md'),
     fromFile('Guides', 'docs/versioning.md'),
     fromFile('Guides', 'CHANGELOG.md'),
+    fromFile('Guides', 'CONTRIBUTING.md'),
   ];
   const isPrivate = privatePaths();
   for (const file of readdirSync(join(ROOT, 'docs')).sort())

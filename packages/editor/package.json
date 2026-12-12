@@ -1,6 +1,6 @@
 {
   "name": "@flagstone-engine/editor",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Browser map and content editor and admin panel, with live editing over the game socket.",
   "license": "MIT",
   "repository": {

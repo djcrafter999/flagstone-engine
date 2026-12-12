@@ -76,13 +76,15 @@ npx flagstone content new loot_tables wolf --from rat
 
 ### Art: tilesets and sprites
 
-Tiles are `tileSize` pixels square (the config). To add art:
+Tiles are `tileSize` pixels square (the config). Keep art packs as you got
+them in `art-source/` (git ignores it), import from there, and add each pack
+to `CREDITS.md`:
 
 ```
-npx flagstone art inspect art/forest.png      # grid, palette, and a contact sheet
-npx flagstone art tileset art/forest.png --name forest --blocking 4-7 --opaque 8
-npx flagstone art inspect art/wolf.png --frame 32x32
-npx flagstone art sprite art/wolf.png --name wolf --frame 32x32 --anims 'idle=0;walk=0-2@150'
+npx flagstone art inspect art-source/forest.png      # grid, palette, and a contact sheet
+npx flagstone art tileset art-source/forest.png --name forest --blocking 4-7 --opaque 8
+npx flagstone art inspect art-source/wolf.png --frame 32x32
+npx flagstone art sprite art-source/wolf.png --name wolf --frame 32x32 --anims 'idle=0;walk=0-2@150'
 ```
 
 Art packs that ship one PNG per animation can be joined into one sprite:

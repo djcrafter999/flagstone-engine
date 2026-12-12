@@ -4,6 +4,20 @@ All engine and module packages share one version (`docs/versioning.md`).
 Each entry lists user-visible changes; breaking changes and deprecations
 come with upgrade notes.
 
+## Unreleased
+
+## 1.1.0 - 2026-12-12
+
+- A contributing guide (`CONTRIBUTING.md`), also on the docs site.
+- `flagstone new` sets the game up as its own repository and Claude Code
+  project: a CI workflow (`.github/workflows/ci.yml`), `.nvmrc`,
+  `.claude/settings.json` (installs packages when a session starts
+  without them), `docs/design.md`, `CREDITS.md`, and `art-source/` for art
+  packs, which the new `.gitignore` leaves out. The game's `CLAUDE.md`
+  says how to report engine issues and upgrade the engine.
+- A guide, "Start a game with Claude Code" (`docs/game-projects.md`), also
+  on the docs site.
+
 ## 1.0.1 - 2026-12-11
 
 No changes to the engine or modules.

@@ -3,3 +3,5 @@ data
 dist
 deploy/.env
 .git
+art-source
+.claude
