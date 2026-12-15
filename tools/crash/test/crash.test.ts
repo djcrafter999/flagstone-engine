@@ -97,10 +97,12 @@ function survived(name: string, lines: readonly JournalLine[], before: WorldStat
   // the process from outside may or may not have committed.
   let committed = ready.state;
   let pending: { state: WorldState; tick: number; dies: boolean } | null = null;
+  let lastSave: { tick: number; state: WorldState } | null = null;
   for (const l of lines) {
     if (l.type === 'saving') pending = l;
     if (l.type === 'saved' && pending !== null) {
       committed = applySave(committed, pending.state);
+      lastSave = { tick: pending.tick, state: committed };
       pending = null;
     }
   }
@@ -120,7 +122,10 @@ function survived(name: string, lines: readonly JournalLine[], before: WorldStat
   // it was at the end of a tick no more than SAVE_TICKS before the last one.
   const ticks = lines.flatMap((l) => (l.type === 'tick' ? [l] : []));
   const last = ticks.at(-1)?.tick ?? 0;
-  const same = [{ tick: 0, state: ready.state }, ...ticks].filter((t) => holds(t.state));
+  // A save at the end of a tick that died before the tick's journal line
+  // (#69): the database is the world at that tick, which no tick line shows.
+  const unjournaled = lastSave !== null && lastSave.tick > last ? [lastSave] : [];
+  const same = [{ tick: 0, state: ready.state }, ...ticks, ...unjournaled].filter((t) => holds(t.state));
   // A save that committed as the process died: its tick may not have ended.
   const at = pending?.tick ?? same.at(-1)?.tick;
   expect(at, `${name}: the database matches the world at some tick`).toBeDefined();
