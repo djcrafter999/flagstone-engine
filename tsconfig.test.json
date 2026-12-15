@@ -22,6 +22,7 @@
     "packages/cli/scripts",
     "packages/cli/web-editor",
     "tools/load/scenarios",
+    "tools/crash/src",
     "vitest.config.ts",
     "vitest.load.config.ts"
   ],

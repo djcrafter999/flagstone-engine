@@ -5,6 +5,8 @@ The `flagstone` command.
 Part of [Flagstone](https://github.com/djcrafter999/flagstone-engine), an open-source TypeScript engine for
 top-down, tile-based, multiplayer browser RPGs.
 
+![The starter game's town at night in the rain](https://raw.githubusercontent.com/djcrafter999/flagstone-engine/main/docs/images/town-night-rain.png)
+
 Install it in a game folder, or start a new game:
 
 ```sh

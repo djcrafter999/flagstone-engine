@@ -8,7 +8,8 @@ import { DEFAULT_CLIENT_DIR } from '../src/dev.ts';
 const here = dirname(fileURLToPath(import.meta.url));
 const starter = join(here, '../../../examples/starter');
 // Inside the package so the game's imports of @flagstone-engine/* resolve through cli's node_modules.
-const tmp = join(here, '.tmp');
+// Own folder: test files run in parallel and afterAll removes only this one (#63).
+const tmp = join(here, '.tmp', 'client-bundle');
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
 function io() {

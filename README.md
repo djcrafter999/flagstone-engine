@@ -13,9 +13,20 @@ the browser.
   strict validation with helpful errors, headless bot players and scenario
   tests.
 
+## Screenshots
+
+The starter game (`examples/starter`) with its placeholder art: the
+town by day, the town at night in the rain, and the torch-lit cave.
+
+| Town by day | Night and rain | Cave |
+| --- | --- | --- |
+| ![The starter town by day](docs/images/town-day.png) | ![The starter town at night in the rain, lit by lamps and a campfire](docs/images/town-night-rain.png) | ![The starter cave, lit by torches](docs/images/cave.png) |
+
+`pnpm docs:screenshots` takes them again with `flagstone screenshot`.
+
 ## Quick start
 
-Needs Node.js 26.14 or newer.
+Needs Node.js 24.11 or newer.
 
 ```sh
 npx @flagstone-engine/cli new mygame
@@ -29,7 +40,9 @@ takes it to a public server with Docker and TLS.
 
 ## Documentation
 
-- [Deploying a game](docs/deploy.md), [security](docs/10-security.md),
+- [Deploying a game](docs/deploy.md),
+  [performance and load tests](docs/performance.md),
+  [security](docs/10-security.md),
   [versioning and the public API](docs/versioning.md),
   [changelog](CHANGELOG.md).
 - Design documents are in `docs/`, starting with

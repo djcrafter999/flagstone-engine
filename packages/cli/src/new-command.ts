@@ -135,7 +135,7 @@ export async function newCommand(args: readonly string[], io: Io): Promise<numbe
     private: true,
     type: 'module',
     scripts: { dev: 'flagstone dev', test: 'flagstone test', build: 'flagstone build', start: 'flagstone start' },
-    engines: { node: '>=26.14.0' },
+    engines: { node: '>=24.11.0' },
     dependencies: Object.fromEntries(Object.entries(dependencies).sort(([a], [b]) => (a < b ? -1 : 1))),
     devDependencies: resolved(template.devDependencies),
   };

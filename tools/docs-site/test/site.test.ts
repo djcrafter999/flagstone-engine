@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { buildSite, type Page, rewriteLink } from '../src/site.ts';
+import { buildSite, type Page, rewriteImage, rewriteLink } from '../src/site.ts';
 
 describe('docs site', () => {
   it('turns links to other pages into page links and the rest into GitHub links', () => {
@@ -14,6 +14,14 @@ describe('docs site', () => {
     );
     expect(rewriteLink('https://caddyserver.com', page, bySource)).toBe('https://caddyserver.com');
     expect(rewriteLink('#top', page, bySource)).toBe('#top');
+  });
+
+  it('shows images from the public repository', () => {
+    const page: Page = { slug: 'index.html', title: 'x', section: 's', source: 'README.md', markdown: '' };
+    expect(rewriteImage('docs/images/cave.png', page)).toBe(
+      'https://raw.githubusercontent.com/djcrafter999/flagstone-engine/main/docs/images/cave.png',
+    );
+    expect(rewriteImage('https://example.com/a.png', page)).toBe('https://example.com/a.png');
   });
 
   it('builds every page, the search index, and no link to a missing page', () => {

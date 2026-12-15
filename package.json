@@ -5,7 +5,7 @@
   "license": "MIT",
   "packageManager": "pnpm@12.26.0",
   "engines": {
-    "node": ">=26.14.0"
+    "node": ">=24.11.0"
   },
   "scripts": {
     "build": "tsc -b && pnpm --filter @flagstone-engine/cli build:web",
@@ -16,6 +16,7 @@
     "test:e2e": "pnpm --filter @flagstone-engine/e2e test",
     "test:load": "vitest run --config vitest.load.config.ts",
     "check": "pnpm build && pnpm typecheck && pnpm lint && pnpm test",
+    "ci:local": "node tools/release/src/ci-local.ts",
     "clean": "tsc -b --clean",
     "art:placeholder": "node tools/placeholder-art/src/cli.ts",
     "dev": "node packages/cli/dist/bin.js dev examples/starter",
@@ -23,7 +24,8 @@
     "test:install": "node tools/release/src/install-test.ts",
     "pack:all": "node tools/release/src/pack.ts",
     "api:update": "UPDATE_API=1 vitest run tools/release/test/api.test.ts",
-    "docs:site": "node tools/docs-site/src/site.ts"
+    "docs:site": "node tools/docs-site/src/site.ts",
+    "docs:screenshots": "node tools/docs-site/src/screenshots.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

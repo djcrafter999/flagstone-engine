@@ -1,0 +1,20 @@
+{
+  "name": "@flagstone-engine/crash",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Crash test (part of `pnpm check`): a game server in its own process is killed with SIGKILL between saves and inside them, restarted on the same database, and checked for what survived.",
+  "license": "MIT",
+  "type": "module",
+  "devDependencies": {
+    "@flagstone-engine/bots": "workspace:*",
+    "@flagstone-engine/combat": "workspace:*",
+    "@flagstone-engine/inventory": "workspace:*",
+    "@flagstone-engine/schema": "workspace:*",
+    "@flagstone-engine/server": "workspace:*",
+    "@flagstone-engine/sim": "workspace:*",
+    "@flagstone-engine/stats": "workspace:*",
+    "@flagstone-engine/testkit": "workspace:*",
+    "@flagstone-engine/trade": "workspace:*",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,6 +1,6 @@
 {
   "name": "@flagstone-engine/pvp",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Optional module: player-versus-player rules per map and zone, consensual duels, party and guild protection, death penalties.",
   "license": "MIT",
   "repository": {
@@ -15,7 +15,7 @@
     "flagstone-module"
   ],
   "engines": {
-    "node": ">=26.14.0"
+    "node": ">=24.11.0"
   },
   "type": "module",
   "exports": {

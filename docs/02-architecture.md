@@ -187,8 +187,10 @@ progress}`, `Sprite {spriteId, animation}`, `Blocker {movement, sight}`,
   (client caches by content hash).
 - **Persistence**: `Storage` interface, SQLite implementation in WAL mode.
   Dirty characters and instances are flushed every `saveIntervalMs`
-  (default 10 s), on logout and on shutdown. All writes for one flush happen
-  in one transaction. Persisted components carry their version and migrate
+  (default 10 s), on logout, after a trade and on shutdown. All writes for
+  one flush happen in one transaction, and every flush writes all dirty
+  records, so a crash loses at most one interval and never half of an item
+  move (decision 0066, `docs/deploy.md`). Persisted components carry their version and migrate
   on load (decision 0022).
 - **Admin**: roles, command registry (modules add commands), audit log
   table, server console (decision 0023).

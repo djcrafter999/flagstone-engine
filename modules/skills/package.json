@@ -1,6 +1,6 @@
 {
   "name": "@flagstone-engine/skills",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Optional module: skills with costs, cooldowns, cast times, targeting, area shapes, projectiles and status effects; hotbar.",
   "license": "MIT",
   "repository": {
@@ -15,7 +15,7 @@
     "flagstone-module"
   ],
   "engines": {
-    "node": ">=26.14.0"
+    "node": ">=24.11.0"
   },
   "type": "module",
   "exports": {

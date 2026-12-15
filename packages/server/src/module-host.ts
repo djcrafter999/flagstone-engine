@@ -131,9 +131,12 @@ export interface ServerContext<M extends ModuleDef> extends ModuleAccess {
   /** Runs a game script by ID in an instance (a content field named it) and returns its result. Unknown IDs throw. */
   runScript(id: string, instance: MapInstance, args: unknown): unknown;
   /**
-   * Saves these players' characters now, in one transaction: all of them
-   * or none (a trade). Returns false if the save failed (it is logged and
-   * retried at the next interval). Entities that are not players are skipped.
+   * Saves these players' characters soon, in one transaction with every
+   * other unsaved change: all of it or none (a trade). During a tick the
+   * save runs at its end, when every change of the tick is known; between
+   * ticks it runs now. Returns false if a save between ticks failed (it is
+   * logged and retried at the next interval). Entities that are not players
+   * are skipped.
    */
   saveNow(entities: readonly EntityId[]): boolean;
 }

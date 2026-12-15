@@ -1,14 +1,15 @@
 # Deploying a Flagstone game
 
 From an empty machine to a public game at `https://play.example.com`.
-The steps below are what the `deploy` CI job runs on every change
+The steps below are what the `deploy` CI job runs for every release
 (decision 0055), except that it uses `localhost` as the domain.
 
 You need:
 
-- **Your machine:** Node.js 26.14 or newer, to make and test the game.
+- **Your machine:** Node.js 24.11 or newer, to make and test the game.
 - **A server:** any Linux machine with a public IP address. One or two
-  CPU cores and 1 GB of memory serve about 100 players. Ports 80 and 443
+  CPU cores and 1 GB of memory serve about 100 players
+  ([Performance](performance.md) has the measurements). Ports 80 and 443
   must be open to the internet.
 - **A domain name** whose `A` (and `AAAA` if the server has IPv6) record
   points at the server, for example `play.example.com`.
@@ -84,7 +85,7 @@ admin panel and live editor at `/editor/`.
 
 ## 3b. Or run it with systemd, without Docker
 
-Install Node.js 26.14 or newer and Caddy (https://caddyserver.com/docs/install)
+Install Node.js 24.11 or newer and Caddy (https://caddyserver.com/docs/install)
 on the server. Then, as root:
 
 ```sh
@@ -146,6 +147,33 @@ docker compose -f deploy/compose.yaml start game
 
 (systemd: `systemctl stop mygame`, copy the file to
 `/srv/mygame/data/mygame.db`, `systemctl start mygame`.)
+
+### What a crash loses
+
+A normal stop (Ctrl+C, SIGTERM, `docker compose stop`, a restart for an
+update) saves everything first. If the server dies without stopping (a
+power cut, the kernel's out-of-memory killer, `kill -9`), start it again
+on the same database, as Docker and systemd do on their own. Then:
+
+- **The database opens** and needs no repair: SQLite runs in WAL mode and
+  every save is one transaction, which is either all on disk or not at
+  all.
+- **At most one save interval is lost**: the world comes back as it was
+  at the last save, at most `server.saveIntervalMs` (default 10 seconds)
+  before the crash. Players may find themselves a few steps back.
+- **Nothing is duplicated or half-written.** Every save writes all
+  unsaved changes together, so an item that moved between two players
+  (a trade) or between a player and the map (dropped, picked up) is
+  saved on both sides or on neither. Trades and logouts save at once,
+  so a finished trade or a player who logged out is never lost.
+
+Module data kept in `ctx.store` (a module's key-value store) is
+written when the module writes it, not with the saves.
+
+A crash test (`tools/crash`, part of `pnpm check`) checks this on every
+change to the engine: it kills a server between saves, inside saves and
+at random moments while players walk, trade, drop and pick up items,
+and restarts it on the same database each time.
 
 ## 5. Updates and upgrades
 

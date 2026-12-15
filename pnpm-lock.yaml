@@ -1086,9 +1086,6 @@ importers:
 
   packages/editor:
     dependencies:
-      '@preact/signals':
-        specifier: 2.11.4
-        version: 2.11.4(preact@11.3.0)
       '@flagstone-engine/client':
         specifier: workspace:*
         version: link:../client
@@ -1098,6 +1095,9 @@ importers:
       '@flagstone-engine/schema':
         specifier: workspace:*
         version: link:../schema
+      '@preact/signals':
+        specifier: 2.11.4
+        version: 2.11.4(preact@11.3.0)
       preact:
         specifier: 11.3.0
         version: 11.3.0
@@ -1199,20 +1199,53 @@ importers:
 
   packages/ui:
     dependencies:
-      '@preact/signals':
-        specifier: 2.11.4
-        version: 2.11.4(preact@11.3.0)
       '@flagstone-engine/client':
         specifier: workspace:*
         version: link:../client
       '@flagstone-engine/protocol':
         specifier: workspace:*
         version: link:../protocol
+      '@preact/signals':
+        specifier: 2.11.4
+        version: 2.11.4(preact@11.3.0)
       preact:
         specifier: 11.3.0
         version: 11.3.0
 
   tools/boundaries: {}
+
+  tools/crash:
+    devDependencies:
+      '@flagstone-engine/bots':
+        specifier: workspace:*
+        version: link:../../packages/bots
+      '@flagstone-engine/combat':
+        specifier: workspace:*
+        version: link:../../modules/combat
+      '@flagstone-engine/inventory':
+        specifier: workspace:*
+        version: link:../../modules/inventory
+      '@flagstone-engine/schema':
+        specifier: workspace:*
+        version: link:../../packages/schema
+      '@flagstone-engine/server':
+        specifier: workspace:*
+        version: link:../../packages/server
+      '@flagstone-engine/sim':
+        specifier: workspace:*
+        version: link:../../packages/sim
+      '@flagstone-engine/stats':
+        specifier: workspace:*
+        version: link:../../modules/stats
+      '@flagstone-engine/testkit':
+        specifier: workspace:*
+        version: link:../../packages/testkit
+      '@flagstone-engine/trade':
+        specifier: workspace:*
+        version: link:../../modules/trade
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11))
 
   tools/docs-site:
     devDependencies:

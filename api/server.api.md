@@ -271,6 +271,10 @@ export declare class GameServer {
     private readonly saveTicks;
     private readonly lingerTicks;
     private readonly dirtyInstances;
+    private readonly pendingCharacters;
+    private readonly pendingInstances;
+    private ticking;
+    private saveAtTickEnd;
     private readonly sessions;
     private readonly byEntity;
     private readonly chunks;
@@ -298,7 +302,9 @@ export declare class GameServer {
     tickStats(): TickStats;
     private runTick;
     save(all?: boolean): number;
+    private flush;
     saveCharacters(entities: readonly EntityId[]): boolean;
+    private saveSoon;
     close(reason?: string): void;
     private trackDirty;
     private characterSave;

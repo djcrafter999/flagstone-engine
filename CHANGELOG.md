@@ -6,6 +6,25 @@ come with upgrade notes.
 
 ## Unreleased
 
+## 1.1.1 - 2026-12-15
+
+- Flagstone now runs on Node.js 24.11 or newer (was 26.14). The
+  browser-only packages (`client`, `renderer-pixi`, `ui`, `editor`) no
+  longer declare a Node version. New games keep Node 26 in `.nvmrc` and
+  their `Dockerfile`.
+- The README shows three screenshots of the starter game, also on the
+  docs site and the CLI's npm page; `pnpm docs:screenshots` takes them
+  again.
+- A performance page (`docs/performance.md`, also on the docs site): how
+  the load and soak tests work, measured tick times, memory and bandwidth
+  for 100 players and 1,000 NPCs on two cores, the client frame time, and
+  how to rerun them.
+- Fixed: a server crash could duplicate or lose an item that had moved
+  between a player and the ground since the last save, when a trade or a
+  logout was saved in between. Every save now writes all unsaved changes
+  together. `docs/deploy.md` says what a crash loses (at most one save
+  interval, never half of a trade); a new crash test checks it.
+
 ## 1.1.0 - 2026-12-12
 
 - A contributing guide (`CONTRIBUTING.md`), also on the docs site.

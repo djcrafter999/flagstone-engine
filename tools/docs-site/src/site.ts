@@ -12,6 +12,7 @@ import { Marked } from 'marked';
 
 export const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const REPO = 'https://github.com/djcrafter999/flagstone-engine/blob/main/';
+const RAW = 'https://raw.githubusercontent.com/djcrafter999/flagstone-engine/main/';
 
 /** One page of the site. */
 export interface Page {
@@ -51,6 +52,7 @@ export function collectPages(): Page[] {
     fromFile('Start', 'examples/template/AUTHORING.md'),
     fromFile('Guides', 'docs/game-projects.md'),
     fromFile('Guides', 'docs/deploy.md'),
+    fromFile('Guides', 'docs/performance.md'),
     fromFile('Guides', 'docs/10-security.md'),
     fromFile('Guides', 'docs/versioning.md'),
     fromFile('Guides', 'CHANGELOG.md'),
@@ -97,6 +99,12 @@ export function rewriteLink(href: string, page: Page, bySource: ReadonlyMap<stri
   const slug = bySource.get(target);
   if (slug !== undefined) return hash === undefined ? slug : `${slug}#${hash}`;
   return `${REPO}${target}${hash === undefined ? '' : `#${hash}`}`;
+}
+
+/** An image in `page` as it should be on the site: the public repository's raw file, or unchanged. */
+export function rewriteImage(src: string, page: Page): string {
+  if (/^[a-z]+:/i.test(src) || page.source === undefined) return src;
+  return `${RAW}${normalize(join(dirname(page.source), src)).replace(/\\/g, '/')}`;
 }
 
 const STYLE = `
@@ -155,7 +163,8 @@ export function buildSite(out: string): Page[] {
   for (const page of pages) {
     const marked = new Marked({
       walkTokens: (token) => {
-        if (token.type === 'link' || token.type === 'image') token.href = rewriteLink(token.href, page, bySource);
+        if (token.type === 'link') token.href = rewriteLink(token.href, page, bySource);
+        if (token.type === 'image') token.href = rewriteImage(token.href, page);
       },
     });
     const body = marked.parse(page.markdown, { async: false });

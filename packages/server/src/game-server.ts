@@ -183,6 +183,12 @@ export class GameServer {
   private readonly lingerTicks: number;
   /** Instances with unsaved persistent changes, by instance key. */
   private readonly dirtyInstances = new Set<string>();
+  /** Records of characters that left and instances that closed, written with the next save. */
+  private readonly pendingCharacters = new Map<number, CharacterSave>();
+  private readonly pendingInstances = new Map<string, InstanceSave>();
+  /** A tick is running: saves it asks for wait for its end, when every change is tracked. */
+  private ticking = false;
+  private saveAtTickEnd = false;
   private readonly sessions = new Map<number, Session>();
   private readonly byEntity = new Map<EntityId, Session>();
   private readonly chunks = new Map<string, InstanceChunks>();
@@ -457,6 +463,7 @@ export class GameServer {
       if (Object.keys(captureComponents(instance.entities, id)).length > 0) instance.entities.destroy(id);
     }
     this.dirtyInstances.delete(instance.key);
+    this.pendingInstances.delete(instance.key);
     return true;
   }
 
@@ -512,9 +519,11 @@ export class GameServer {
   /** Advances the world one tick and sends map changes, deltas, events, acks and rejects. */
   tick(): WorldTickResult {
     const started = performance.now();
+    this.ticking = true;
     try {
       return this.runTick();
     } finally {
+      this.ticking = false;
       this.tickTimes.record(performance.now() - started);
     }
   }
@@ -582,64 +591,88 @@ export class GameServer {
       } else if (session.state !== 'closed' && result.tick - session.lastSeenTick > this.idleTicks)
         this.kick(session, 'idle');
     }
-    if (result.tick % this.saveTicks === 0) this.save();
+    if (this.saveAtTickEnd || result.tick % this.saveTicks === 0) {
+      this.saveAtTickEnd = false;
+      this.save();
+    }
     return result;
   }
 
   /**
    * Writes unsaved characters and persistent instances in one transaction
-   * (`all`: every playing character). Returns how many records were
-   * written. A failed save is logged and retried at the next interval.
+   * (`all`: every playing character), with the records of characters that
+   * left and instances that closed since the last save. Returns how many
+   * records were written. A failed save is logged and retried at the next
+   * interval.
+   *
+   * Every save writes all unsaved changes, never some of them: an item that
+   * moved between a character and the ground, or between two characters, is
+   * saved on both sides or on neither, so a crash cannot lose or duplicate
+   * it (docs/deploy.md, "What a crash loses").
    */
   save(all = false): number {
-    const characters: CharacterSave[] = [];
+    return this.flush(all) ?? 0;
+  }
+
+  /** `save`, with null when the write failed. */
+  private flush(all: boolean): number | null {
+    const characters = new Map<number, CharacterSave>();
     const saved: Session[] = [];
     for (const session of this.sessions.values()) {
       if ((session.state !== 'playing' && session.state !== 'lingering') || !(all || session.dirty)) continue;
       const c = this.characterSave(session);
       if (c !== null) {
-        characters.push(c);
+        characters.set(c.id, c);
         saved.push(session);
       }
     }
-    const instances: InstanceSave[] = [];
+    // A character that left and came back is saved from its new session, never from the old record.
+    const playing = new Set<number>();
+    for (const session of this.sessions.values())
+      if (session.characterId !== null && (session.state === 'playing' || session.state === 'lingering'))
+        playing.add(session.characterId);
+    for (const [id, c] of this.pendingCharacters) if (!playing.has(id) && !characters.has(id)) characters.set(id, c);
+    const instances = new Map<string, InstanceSave>();
     for (const key of [...this.dirtyInstances].sort()) {
       const instance = this.world.instances.list().find((i) => i.key === key);
-      if (instance !== undefined) instances.push(this.instanceSave(instance));
+      if (instance !== undefined) instances.set(key, this.instanceSave(instance));
     }
-    if (characters.length + instances.length === 0) return 0;
+    for (const [key, i] of this.pendingInstances) if (!instances.has(key)) instances.set(key, i);
+    if (characters.size + instances.size === 0) return 0;
     try {
-      this.storage.save({ characters, instances }, this.now());
+      this.storage.save({ characters: [...characters.values()], instances: [...instances.values()] }, this.now());
     } catch (e) {
       this.log(`save failed: ${e instanceof Error ? e.message : String(e)}`);
-      return 0;
+      return null;
     }
     for (const session of saved) session.dirty = false;
     this.dirtyInstances.clear();
-    return characters.length + instances.length;
+    this.pendingCharacters.clear();
+    this.pendingInstances.clear();
+    return characters.size + instances.size;
   }
 
-  /** Saves some players' characters now, in one transaction (all or none). */
+  /**
+   * Saves some players' characters soon, with every other unsaved change
+   * (`save`): at the end of the running tick, or now between ticks. Returns
+   * false if a save between ticks failed (it is logged and retried at the
+   * next interval).
+   */
   saveCharacters(entities: readonly EntityId[]): boolean {
-    const characters: CharacterSave[] = [];
-    const saved: Session[] = [];
     for (const entity of entities) {
       const session = this.byEntity.get(entity);
-      const c = session === undefined ? null : this.characterSave(session);
-      if (session !== undefined && c !== null) {
-        characters.push(c);
-        saved.push(session);
-      }
+      if (session !== undefined) session.dirty = true;
     }
-    if (characters.length === 0) return true;
-    try {
-      this.storage.save({ characters, instances: [] }, this.now());
-    } catch (e) {
-      this.log(`save failed: ${e instanceof Error ? e.message : String(e)}`);
-      return false;
+    return this.saveSoon();
+  }
+
+  /** At the end of the running tick, or now between ticks; false if a save now failed. */
+  private saveSoon(): boolean {
+    if (this.ticking) {
+      this.saveAtTickEnd = true;
+      return true;
     }
-    for (const session of saved) session.dirty = false;
-    return true;
+    return this.flush(false) !== null;
   }
 
   /** Saves everything, then kicks every connection. Closes the storage if the server created it. */
@@ -737,11 +770,8 @@ export class GameServer {
   private instanceReleased(instance: MapInstance): void {
     this.chunks.delete(instance.key);
     if (!this.dirtyInstances.delete(instance.key)) return;
-    try {
-      this.storage.save({ characters: [], instances: [this.instanceSave(instance)] }, this.now());
-    } catch (e) {
-      this.log(`save of ${instance.key} failed: ${e instanceof Error ? e.message : String(e)}`);
-    }
+    this.pendingInstances.set(instance.key, this.instanceSave(instance));
+    this.saveSoon();
   }
 
   /** This instance's chunks, created when first needed. */
@@ -1411,13 +1441,6 @@ export class GameServer {
     if ((session.state === 'playing' || session.state === 'lingering') && session.entity !== null)
       if (session.instance !== null) this.modules.playerLeaving(session.instance, session.entity);
     const save = session.state === 'playing' || session.state === 'lingering' ? this.characterSave(session) : null;
-    if (save !== null) {
-      try {
-        this.storage.save({ characters: [save] }, this.now());
-      } catch (e) {
-        this.log(`save of ${session.name} failed: ${e instanceof Error ? e.message : String(e)}`);
-      }
-    }
     const wasEditor = session.state === 'editing';
     session.state = 'closed';
     this.sessions.delete(session.id);
@@ -1428,6 +1451,11 @@ export class GameServer {
     if (session.entity !== null) {
       this.byEntity.delete(session.entity);
       session.instance?.entities.destroy(session.entity);
+    }
+    // Written with every other unsaved change (an item it dropped), after the session is gone.
+    if (save !== null) {
+      this.pendingCharacters.set(save.id, save);
+      this.saveSoon();
     }
   }
 

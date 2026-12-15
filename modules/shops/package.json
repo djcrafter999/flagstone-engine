@@ -1,6 +1,6 @@
 {
   "name": "@flagstone-engine/shops",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Optional module: shops with stock, prices, limited and restocking items, selling and buy-back, shop window.",
   "license": "MIT",
   "repository": {
@@ -15,7 +15,7 @@
     "flagstone-module"
   ],
   "engines": {
-    "node": ">=26.14.0"
+    "node": ">=24.11.0"
   },
   "type": "module",
   "exports": {
