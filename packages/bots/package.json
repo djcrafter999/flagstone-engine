@@ -1,6 +1,6 @@
 {
   "name": "@flagstone-engine/bots",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Headless client that speaks the real protocol.",
   "license": "MIT",
   "repository": {

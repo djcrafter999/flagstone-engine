@@ -51,7 +51,7 @@ test('the build window claims a plot, shows a ghost and builds where the player 
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/?name=builder');
-  await expect(app(page)).toHaveAttribute('data-state', 'playing');
+  await expect(app(page)).toHaveAttribute('data-state', 'playing', { timeout: 30_000 });
   expect(cli('admin', 'teleport', 'builder', '28', '29')).toMatchObject({ ok: true });
   expect(cli('admin', 'inventory:give', 'builder', 'starter:plank', '3')).toMatchObject({ ok: true });
   await expect(app(page)).toHaveAttribute('data-self', '28,29');

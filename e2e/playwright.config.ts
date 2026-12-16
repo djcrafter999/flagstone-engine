@@ -11,7 +11,9 @@ const executablePath = process.env.PLAYWRIGHT_EXECUTABLE_PATH;
 export default defineConfig({
   testDir: './tests',
   forbidOnly: process.env.CI !== undefined,
-  retries: 0,
+  // One retry on CI (decision 0070): a test that passes only on its retry is reported as flaky in the
+  // list output ("1 flaky") and in the HTML report, and gets a flaky-test issue. Never more than one.
+  retries: process.env.CI !== undefined ? 1 : 0,
   // Several tests drive a page for 20-30 s on a busy 2-core CI runner (about 3x slower than a
   // workstation); 30 s left no room, on main as well.
   timeout: process.env.CI !== undefined ? 60_000 : 30_000,

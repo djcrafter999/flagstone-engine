@@ -23,6 +23,11 @@ async function canvasColours(page: Page): Promise<number> {
 }
 
 const app = (page: Page) => page.locator('#app');
+/**
+ * How long a page may take from load (or reload, or Play) to playing. A page opened next to others on a
+ * busy 2-core CI runner has taken more than 5 s, Playwright's default (#23).
+ */
+const PAGE_LOAD = { timeout: 30_000 };
 /** Whether nothing stands on a tile of the starter's town (asks the running dev server). */
 function emptyTile(x: number, y: number): boolean {
   const out = execFileSync(
@@ -50,7 +55,7 @@ test('the client loads and renders a non-blank canvas (M1 acceptance)', async ({
   const errors = collectErrors(page);
   await page.goto('/?name=smoke');
   // Often the first page of the run: a cold server and browser on a busy CI runner can take seconds.
-  await expect(app(page)).toHaveAttribute('data-state', 'playing', { timeout: 30_000 });
+  await expect(app(page)).toHaveAttribute('data-state', 'playing', PAGE_LOAD);
   await expectPlayers(page, 1);
   await expect.poll(() => canvasColours(page)).toBeGreaterThan(20);
   expect(errors).toEqual([]);
@@ -63,7 +68,7 @@ test('talking to the mayor gives a quest the tracker shows; the hotbar casts; th
 }) => {
   const errors = collectErrors(page);
   await page.goto('/?name=smoke');
-  await expect(app(page)).toHaveAttribute('data-state', 'playing');
+  await expect(app(page)).toHaveAttribute('data-state', 'playing', PAGE_LOAD);
   // The mayor stands within a tile of (14, 8). Walk to (14, 9), then talk.
   const at = async () => ((await app(page).getAttribute('data-self')) ?? '').split(',').map(Number);
   // Up to ~7 s: a character of a parallel test may linger (5 s) in the way.
@@ -139,13 +144,13 @@ test('register, create a character and play; a reload skips the login; a wrong p
   await page.getByRole('button', { name: 'Create' }).click();
   await expect(characters.getByRole('listitem')).toHaveText(/Typer/);
   await characters.getByRole('button', { name: 'Play' }).click();
-  await expect(app(page)).toHaveAttribute('data-state', 'playing');
+  await expect(app(page)).toHaveAttribute('data-state', 'playing', PAGE_LOAD);
   await expect(page.locator('.tw-status')).toContainText('Playing as Typer');
   await expect(characters).toHaveCount(0);
 
   // The token is remembered: a reload resumes (the character lingers) without a login.
   await page.reload();
-  await expect(app(page)).toHaveAttribute('data-state', 'playing');
+  await expect(app(page)).toHaveAttribute('data-state', 'playing', PAGE_LOAD);
   await expect(page.getByRole('form', { name: 'Log in' })).toHaveCount(0);
 
   // Without the token, the login form is back; a wrong password is explained.
@@ -157,7 +162,7 @@ test('register, create a character and play; a reload skips the login; a wrong p
   await expect(page.getByRole('alert')).toHaveText('Wrong username or password.');
   await page.getByLabel('Password').fill('long enough password');
   await page.getByRole('button', { name: 'Log in' }).click();
-  await expect(app(page)).toHaveAttribute('data-state', 'playing');
+  await expect(app(page)).toHaveAttribute('data-state', 'playing', PAGE_LOAD);
   expect(errors.filter((e) => !e.includes('401'))).toEqual([]);
 });
 
@@ -167,13 +172,13 @@ test('two tabs see each other; keys and clicks move the player', async ({ browse
   const b = await context.newPage();
   const errors = [...collectErrors(a), ...collectErrors(b)];
   await a.goto('/?name=tab_a');
-  await expect(app(a)).toHaveAttribute('data-state', 'playing');
+  await expect(app(a)).toHaveAttribute('data-state', 'playing', PAGE_LOAD);
   // Characters of earlier tests linger for 5 s (--linger-ms in the config; a reload on a slow CI runner
   // takes more than 2 s, and the M3 test's reload must find its character still there).
   await expectPlayers(a, 1, 10_000);
   await b.goto('/?name=tab_b');
   // A second page loading next to a running one can take over 10 s on a busy CI runner.
-  await expect(app(b)).toHaveAttribute('data-state', 'playing', { timeout: 30_000 });
+  await expect(app(b)).toHaveAttribute('data-state', 'playing', PAGE_LOAD);
   await expectPlayers(b, 2);
   await expectPlayers(a, 2);
 
@@ -213,7 +218,7 @@ test('two tabs see each other; keys and clicks move the player', async ({ browse
 
 test('a short key tap moves exactly one tile; holding keeps walking', async ({ page }) => {
   await page.goto('/?name=tapper');
-  await expect(app(page)).toHaveAttribute('data-state', 'playing');
+  await expect(app(page)).toHaveAttribute('data-state', 'playing', PAGE_LOAD);
   // Lingering characters of earlier tests could stand in the way; wait until they are gone.
   await expectPlayers(page, 1, 10_000);
   const at = async () => ((await app(page).getAttribute('data-self')) ?? '').split(',').map(Number);
@@ -223,8 +228,12 @@ test('a short key tap moves exactly one tile; holding keeps walking', async ({ p
     await page.keyboard.down('KeyS');
     await page.waitForTimeout(holdMs);
     await page.keyboard.up('KeyS');
+    // Wait for the server's tile rather than a fixed time (a starved runner's round trip can be slow),
+    // then make sure no second step follows.
+    const oneTile = [before[0], (before[1] ?? 0) + 1];
+    await expect.poll(at, { message: `tap of ${holdMs} ms`, timeout: 5_000 }).toEqual(oneTile);
     await page.waitForTimeout(600);
-    expect(await at(), `tap of ${holdMs} ms`).toEqual([before[0], (before[1] ?? 0) + 1]);
+    expect(await at(), `tap of ${holdMs} ms`).toEqual(oneTile);
   }
   // Hold for about five steps (4 server ticks of 50 ms each) and expect
   // continuous walking: a step for every 4 ticks the server ran while the
@@ -273,7 +282,7 @@ test('a short key tap moves exactly one tile; holding keeps walking', async ({ p
 test('roofs hide indoors, and stairs take the player to the upper floor (M2)', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto('/?name=roofer');
-  await expect(app(page)).toHaveAttribute('data-state', 'playing');
+  await expect(app(page)).toHaveAttribute('data-state', 'playing', PAGE_LOAD);
   await expect(app(page)).toHaveAttribute('data-roof', 'shown');
   // Click tiles relative to the player: 32 px tiles at zoom 1, camera centred on the player.
   const clickTile = async (dx: number, dy: number): Promise<void> => {
@@ -314,7 +323,7 @@ test('after a dropped connection the client reconnects and resumes the same char
     Object.assign(window, { WebSocket: Recorded, __sockets: sockets });
   });
   await page.goto('/?name=dropper');
-  await expect(app(page)).toHaveAttribute('data-state', 'playing');
+  await expect(app(page)).toHaveAttribute('data-state', 'playing', PAGE_LOAD);
   const self = await app(page).getAttribute('data-self');
   await page.evaluate(() => {
     const sockets = (window as unknown as { __sockets: WebSocket[] }).__sockets;
@@ -398,7 +407,7 @@ test('at night in the rain the town is dark but lit by the campfire, and frames 
   };
   // The browser tests may register only ten accounts an hour from one address: this plays the M1 test's character.
   await page.goto('/?name=smoke&stats');
-  await expect(app(page)).toHaveAttribute('data-state', 'playing');
+  await expect(app(page)).toHaveAttribute('data-state', 'playing', PAGE_LOAD);
   // By the campfire at (15, 21), with all four effect modules running.
   expect(admin('teleport', 'smoke', '14', '20')).toMatchObject({ ok: true });
   await expect(app(page)).toHaveAttribute('data-self', '14,20', { timeout: 10_000 });

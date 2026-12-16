@@ -32,9 +32,33 @@ const fileSpec = (name: string): string => {
   return `file:${file}`;
 };
 
-const run = (cwd: string, cmd: string, args: readonly string[]): string => {
-  process.stdout.write(`$ ${cmd} ${args.join(' ')}\n`);
-  return execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], timeout: 600_000 });
+/**
+ * Runs one step. A step that outlives its timeout fails with its name and
+ * the time it got (#71: a `flagstone build` that never exited used up the
+ * job's 10 minutes and showed only `spawnSync npx ETIMEDOUT`).
+ */
+const run = (cwd: string, cmd: string, args: readonly string[], timeoutMs = 180_000): string => {
+  const line = `${cmd} ${args.join(' ')}`;
+  process.stdout.write(`$ ${line}\n`);
+  const started = Date.now();
+  try {
+    return execFileSync(cmd, args, {
+      cwd,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'inherit'],
+      timeout: timeoutMs,
+      killSignal: 'SIGKILL',
+    });
+  } catch (error) {
+    const code = error instanceof Error && 'code' in error ? error.code : undefined;
+    if (code === 'ETIMEDOUT') {
+      const stdout = error instanceof Error && 'stdout' in error ? String(error.stdout) : '';
+      throw new Error(
+        `\`${line}\` did not exit within ${timeoutMs / 1000} s (ran ${Math.round((Date.now() - started) / 1000)} s). Its output:\n${stdout}`,
+      );
+    }
+    throw error;
+  }
 };
 
 /** Points every engine dependency of the package.json in `dir` at the tarballs. */
@@ -62,7 +86,7 @@ writeFileSync(
   }),
 );
 useTarballs(tool);
-run(tool, 'npm', ['install', '--no-audit', '--no-fund']);
+run(tool, 'npm', ['install', '--no-audit', '--no-fund'], 600_000);
 
 step('flagstone new mygame');
 const game = resolve(keep ?? join(work, 'mygame'));
@@ -79,7 +103,7 @@ else {
   for (const file of tarballs.values()) copyFileSync(file, join(game, 'vendor', basename(file)));
   useTarballs(game, (name) => `file:vendor/${basename(fileSpec(name))}`);
 }
-run(game, 'npm', ['install', '--no-audit', '--no-fund']);
+run(game, 'npm', ['install', '--no-audit', '--no-fund'], 600_000);
 
 step('validate, test, build');
 const validated = JSON.parse(run(game, 'npx', ['flagstone', 'validate', '--json'])) as { ok: boolean };

@@ -6,6 +6,15 @@ come with upgrade notes.
 
 ## Unreleased
 
+## 1.1.2 - 2026-12-16
+
+- Fixed: `flagstone build` (and, more rarely, other commands) could
+  finish its work and then never exit on Node 24, a bug in Node's exit
+  (nodejs/node#64274). The CLI now turns off the V8 compilers whose
+  background jobs cause it (decision 0069).
+- The browser tests wait for the game instead of fixed times, and on CI
+  retry a failed test once and report it as flaky (decision 0070).
+
 ## 1.1.1 - 2026-12-15
 
 - Flagstone now runs on Node.js 24.11 or newer (was 26.14). The

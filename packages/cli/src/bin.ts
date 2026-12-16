@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import './exit-flags.ts';
 import './quiet-warnings.ts';
 import { argv, exit, stderr, stdin, stdout } from 'node:process';
 

@@ -1,6 +1,6 @@
 {
   "name": "@flagstone-engine/lighting",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Optional client-side effect module: ambient light, a day/night cycle driven by server time, light sources (placed, tiles, entities).",
   "license": "MIT",
   "repository": {

@@ -10,6 +10,13 @@ import { expect, type Page, test } from '@playwright/test';
  */
 const app = (page: Page) => page.locator('#app');
 
+/**
+ * The drawn player must move within this many ms of the input. No answer from the server can arrive
+ * before 300 ms, so anything under 200 ms is the client's own prediction; a few slow frames of
+ * software WebGL on a 2-core CI runner have taken a step past 120 ms (#23).
+ */
+const PREDICTED_WITHIN = 200;
+
 /** Records, in the page, when the drawn and the server positions first change after the next key press or click. */
 async function watch(page: Page): Promise<void> {
   await page.evaluate(() => {
@@ -71,10 +78,11 @@ test('with 300 ms of latency the player moves at once and settles on the server 
   await page.waitForTimeout(600);
   const tap = await timings(page);
   const why = await app(page).getAttribute('data-prediction');
+  const frameMs = await app(page).getAttribute('data-frame-ms');
   expect(
     tap.drawn,
-    `drawn moved ${tap.drawn} ms after the key; server tile changed after ${tap.server} ms; prediction: ${why}`,
-  ).toBeLessThan(120);
+    `drawn moved ${tap.drawn} ms after the key; server tile changed after ${tap.server} ms; prediction: ${why}; last frame took ${frameMs} ms`,
+  ).toBeLessThan(PREDICTED_WITHIN);
   expect(why).toBe('predicted');
   expect(tap.server ?? 0).toBeGreaterThan(150);
   expect(await tile(page, 'data-self-drawn')).toEqual([(x ?? 0) + 1, y]);
@@ -89,7 +97,7 @@ test('with 300 ms of latency the player moves at once and settles on the server 
   await expect.poll(() => tile(page, 'data-self'), { timeout: 5_000 }).toEqual([(cx ?? 0) + 2, cy]);
   const click = await timings(page);
   expect(click.drawn, `drawn moved ${click.drawn} ms after the click; server after ${click.server} ms`).toBeLessThan(
-    120,
+    PREDICTED_WITHIN,
   );
   await page.waitForTimeout(600);
   expect(await tile(page, 'data-self-drawn')).toEqual([(cx ?? 0) + 2, cy]);
