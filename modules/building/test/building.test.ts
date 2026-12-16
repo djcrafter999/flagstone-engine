@@ -1,3 +1,4 @@
+import { guilds } from '@flagstone-engine/guilds';
 import { inventory } from '@flagstone-engine/inventory';
 import type { EntityId } from '@flagstone-engine/schema';
 import { asciiGame, startGame } from '@flagstone-engine/testkit';
@@ -20,12 +21,15 @@ const FILES = {
 };
 const PLOT = { id: 'lot', type: 'building_plot', x: 6, y: 1, props: { width: 3, height: 2, name: 'Corner lot' } };
 
-async function game(options: { config?: Record<string, unknown>; persistence?: boolean } = {}) {
+async function game(
+  options: { config?: Record<string, unknown>; persistence?: boolean; guilds?: Record<string, unknown> } = {},
+) {
   const world = await startGame(
     asciiGame(ROOM, {
       config: {
         modules: [
           [inventory, {}],
+          ...(options.guilds === undefined ? [] : [[guilds, options.guilds] as const]),
           [building, options.config ?? {}],
         ],
         server: { lingerMs: 0 },
@@ -135,6 +139,81 @@ describe('building module', () => {
     });
     expect(world.command('building:plots').output).toBe('test:map#shared:lot ada');
     expect(world.server.modules.use('building').plotOwner('test:map#shared', 'lot')).toMatch(/^char:/);
+    world.close();
+  });
+
+  it('guild plots: claimed for a guild, built on by its current members, managed with the plots permission', async () => {
+    // Plots: 'lot' (6..8, 1..2) and 'yard' (1..2, 3).
+    const YARD = { id: 'yard', type: 'building_plot', x: 1, y: 3, props: { width: 2, height: 1 } };
+    const world = await startGame(
+      asciiGame(ROOM, {
+        config: {
+          modules: [
+            [inventory, {}],
+            [guilds, {}],
+            [building, { requirePlot: true }],
+          ],
+          server: { lingerMs: 0 },
+          startPosition: { x: 1, y: 1 },
+        },
+        files: FILES,
+        entities: [PLOT, YARD],
+        persistence: { tiles: true, entities: true },
+      }),
+    );
+    const inv = world.server.modules.use('inventory');
+    const api = world.server.modules.use('building');
+    const [ada, bob, cy] = await world.bots('ada', 'bob', 'cy');
+    if (ada === undefined || bob === undefined || cy === undefined) throw new Error('no bots');
+    for (const b of [ada, bob, cy]) inv.give(b.self().id as EntityId, 'test:stone', 20);
+    const wall = (x: number, y: number) => ({ buildable: 'test:wall', x, y, floor: 0 });
+
+    // Not in a guild: no guild claim.
+    await cy.moveTo(4, 3);
+    await bob.moveTo(3, 1);
+    await ada.moveTo(7, 1);
+    expect(await ada.intent('building:claim', { for: 'guild' })).toEqual({ ok: false, code: 'no_guild' });
+    expect(await ada.intent('guilds:create', { name: 'Iron Owls' })).toEqual({ ok: true });
+    expect(await ada.intent('guilds:invite', { name: 'bob' })).toEqual({ ok: true });
+    expect(await bob.intent('guilds:answer', { guild: '1', accept: true })).toEqual({ ok: true });
+    await world.advance({ ticks: 6 });
+    expect(ada.self().get(PlotHere)).toMatchObject({ owner: null, canClaimForGuild: true });
+
+    // The issue's scenario: alice claims for the guild, bob builds there.
+    expect(await ada.intent('building:claim', { for: 'guild' })).toEqual({ ok: true });
+    expect(api.plotOwner('test:map#shared', 'lot')).toBe('guild:1');
+    await bob.moveTo(6, 2);
+    await world.advance({ ticks: 6 });
+    expect(bob.self().get(PlotHere)).toMatchObject({ owner: 'Iron Owls', guild: true, mine: false, canBuild: true });
+    expect(await bob.intent('building:place', wall(8, 2))).toEqual({ ok: true });
+    // A member below `plots` may not manage it, nor claim another for the guild; a claim of their own is separate.
+    expect(await bob.intent('building:abandon', {})).toMatchObject({ code: 'not_your_plot' });
+    expect(await bob.intent('building:allow', { name: 'cy', allow: true })).toMatchObject({ code: 'not_your_plot' });
+    await cy.moveTo(5, 2);
+    expect(await cy.intent('building:place', wall(7, 2))).toMatchObject({ code: 'not_your_plot' });
+    await bob.moveTo(1, 3);
+    expect(await bob.intent('building:claim', { for: 'guild' })).toMatchObject({ code: 'not_allowed' });
+    // maxGuildPlots (1) is per guild and apart from maxPlots.
+    expect(await ada.intent('guilds:setRank', { name: 'bob', rank: 'officer' })).toEqual({ ok: true });
+    expect(await bob.intent('building:claim', { for: 'guild' })).toMatchObject({ code: 'too_many_guild_plots' });
+    expect(await bob.intent('building:claim', {})).toEqual({ ok: true });
+    expect(await bob.intent('building:abandon', {})).toEqual({ ok: true });
+    // An officer (plots) manages the guild's plot: allows outsiders, removes what others built.
+    await bob.moveTo(6, 1);
+    expect(await bob.intent('building:allow', { name: 'cy', allow: true })).toEqual({ ok: true });
+    expect(await cy.intent('building:place', wall(7, 2))).toEqual({ ok: true });
+    expect(await bob.intent('building:remove', { x: 7, y: 2, floor: 0 })).toEqual({ ok: true });
+    expect(world.command('building:plots').output).toBe('test:map#shared:lot guild Iron Owls (allowed: cy)');
+
+    // Leaving counts at once.
+    expect(await ada.intent('guilds:kick', { name: 'bob' })).toEqual({ ok: true });
+    expect(await bob.intent('building:place', wall(6, 2))).toMatchObject({ code: 'not_your_plot' });
+
+    // Disbanding frees the plot; what is built stays.
+    expect(await ada.intent('guilds:disband', {})).toEqual({ ok: true });
+    expect(api.plotOwner('test:map#shared', 'lot')).toBeNull();
+    expect(world.instance()?.tileAt(8, 2, 0, 'ground')).toBe(WALL);
+    expect(await ada.intent('building:claim', {})).toEqual({ ok: true });
     world.close();
   });
 

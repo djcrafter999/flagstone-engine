@@ -25,6 +25,7 @@ export declare const guilds: import("@flagstone-engine/client").ClientModule<imp
                 invite: "invite";
                 kick: "kick";
                 motd: "motd";
+                plots: "plots";
                 promote: "promote";
             }>>>;
         }, import("zod/v4/core").$strict>>>;
@@ -113,6 +114,7 @@ export declare const guilds: import("@flagstone-engine/server").ServerModule<imp
                 invite: "invite";
                 kick: "kick";
                 motd: "motd";
+                plots: "plots";
                 promote: "promote";
             }>>>;
         }, import("zod/v4/core").$strict>>>;
@@ -280,6 +282,7 @@ export declare const GuildsConfigSchema: z.ZodObject<{
             invite: "invite";
             kick: "kick";
             motd: "motd";
+            plots: "plots";
             promote: "promote";
         }>>>;
     }, z.core.$strict>>>;
@@ -323,7 +326,7 @@ export declare const MotdIntent: import("@flagstone-engine/sim").IntentDef<z.Zod
 ```
 
 ```ts
-export declare const PERMISSIONS: readonly ['invite', 'kick', 'promote', 'motd', 'disband'];
+export declare const PERMISSIONS: readonly ['invite', 'kick', 'promote', 'motd', 'disband', 'plots'];
 ```
 
 ```ts
@@ -377,6 +380,7 @@ export declare const guildsModule: import("@flagstone-engine/sim").ModuleDef<{
                 invite: "invite";
                 kick: "kick";
                 motd: "motd";
+                plots: "plots";
                 promote: "promote";
             }>>>;
         }, z.core.$strict>>>;

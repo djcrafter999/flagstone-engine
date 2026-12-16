@@ -2,6 +2,14 @@
  * The `flagstone` command: `dev`, `validate` and `map`.
  */
 
+export {
+  CaptureCheckError,
+  type CaptureContext,
+  type CapturePlayer,
+  type CaptureScript,
+  type CaptureTile,
+  capture,
+} from './capture-script.ts';
 export { type CliResult, runCli, USAGE } from './cli.ts';
 export { DEFAULT_CLIENT_DIR, type DevOptions, dev } from './dev.ts';
 export { MAP_USAGE, mapCommand } from './map.ts';

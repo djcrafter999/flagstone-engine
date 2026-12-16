@@ -607,6 +607,24 @@ export const PROBLEM_CODES: Readonly<Record<string, CodeInfo>> = {
     '`flagstone start` serves the browser client that `flagstone build` writes (default <game>/dist/client), and found no index.html there.',
     'Run `flagstone build <game>` first (again after changing the config, modules or Flagstone version), or pass the built client with --client.',
   ),
+  TWC043: c(
+    'cli',
+    'Capture script not loaded',
+    '`flagstone capture` could not import the script, or it does not export exactly one function marked with `capture()`.',
+    'Check the path, and export the script as `export const walk = capture(async (c) => { ... })`.',
+  ),
+  TWC044: c(
+    'cli',
+    'Capture failed',
+    'The capture script threw, a check in it (`c.expect`, `c.waitFor`, `walkTo`) did not hold, or it ran past --timeout-ms.',
+    'Follow the message; record the run with --webm, or take a c.shot() before the check, to see what the game did.',
+  ),
+  TWC045: c(
+    'cli',
+    'Capture page did not open',
+    'Chromium started, but the page for `flagstone capture` did not open; with --webm, usually because Playwright has no ffmpeg for video.',
+    'Run `npx playwright install ffmpeg` in the engine checkout, or leave out --webm.',
+  ),
   TWC007: c(
     'cli',
     'Game client build failed',

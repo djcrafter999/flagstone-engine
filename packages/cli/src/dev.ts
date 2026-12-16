@@ -44,6 +44,10 @@ export interface DevOptions {
   readonly watch?: boolean;
   /** Built editor app; defaults to this package's dist-editor. Without one, `/editor` answers 404. */
   readonly editorDir?: string;
+  /** The admin endpoint's token; default a new random one. */
+  readonly adminToken?: string;
+  /** Write `<dir>/data/admin.json` so `flagstone admin` finds this server (default true). */
+  readonly adminFile?: boolean;
 }
 
 /** The client bundle that `pnpm build` writes (decision 0008 C). */
@@ -130,7 +134,7 @@ export async function dev(options: DevOptions, io: Io): Promise<RunningHost | nu
       onRestartNeeded: () => rebuildSoon(),
     });
   let server = serverFor(project, opened.scripts);
-  const adminToken = newAdminToken();
+  const adminToken = options.adminToken ?? newAdminToken();
   const editorDir = options.editorDir ?? DEFAULT_EDITOR_DIR;
   /**
    * "Play here" (06-editor.md): the page opens the game as the dev test
@@ -204,7 +208,8 @@ export async function dev(options: DevOptions, io: Io): Promise<RunningHost | nu
       if (failed !== null) log(failed);
     });
   };
-  const removeAdminFile = writeAdminFile(opened.dir, started.url, adminToken);
+  const removeAdminFile =
+    options.adminFile === false ? () => undefined : writeAdminFile(opened.dir, started.url, adminToken);
   let detachConsole = (): void => {};
   /** Connects the current server to the console and the `shutdown` command. */
   const wire = (): void => {

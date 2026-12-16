@@ -70,6 +70,8 @@ export const BuildingConfigSchema = z.strictObject({
     .describe('Part of the cost given back when a player removes what they built (rounded down).'),
   /** Most plots one character may own. */
   maxPlots: z.number().int().min(0).default(1).describe('Most plots one character may own.'),
+  /** Most plots one guild may own (with the guilds module). */
+  maxGuildPlots: z.number().int().min(0).default(1).describe('Most plots one guild may own (with the guilds module).'),
 });
 export type BuildingConfig = z.output<typeof BuildingConfigSchema>;
 
@@ -89,10 +91,15 @@ export const PlotHere = defineComponent({
     .strictObject({
       id: z.string(),
       name: z.string(),
-      /** Owner's character name; null while unclaimed. */
+      /** Owner's character name, or the guild's name for a guild plot; null while unclaimed. */
       owner: z.string().nullable(),
+      /** Owned by a guild (`owner` is its name). */
+      guild: z.boolean(),
+      /** You manage it: you own it, or it is your guild's and your rank has `plots`. */
       mine: z.boolean(),
       canBuild: z.boolean(),
+      /** Unclaimed, and your guild rank may claim it for the guild. */
+      canClaimForGuild: z.boolean(),
       allowed: z.array(z.string()),
     })
     .nullable(),
@@ -110,8 +117,11 @@ export const PlaceIntent = defineIntent({
 });
 /** Remove what you built on a tile (an object first, then a tile). */
 export const RemoveIntent = defineIntent({ name: 'building:remove', schema: z.strictObject(tile) });
-/** Claim the unclaimed plot you stand in. */
-export const ClaimIntent = defineIntent({ name: 'building:claim', schema: z.strictObject({}) });
+/** Claim the unclaimed plot you stand in, for yourself or (with the guilds module) for your guild. */
+export const ClaimIntent = defineIntent({
+  name: 'building:claim',
+  schema: z.strictObject({ for: z.enum(['self', 'guild']).optional() }),
+});
 /** Give up the plot you stand in (what is built stays). */
 export const AbandonIntent = defineIntent({ name: 'building:abandon', schema: z.strictObject({}) });
 /** Let a player (by character name, online) build on your plot, or stop letting them. */
@@ -136,6 +146,7 @@ export const buildingModule = defineModule({
   id: 'building',
   version: '0.1.0',
   dependsOn: ['inventory'],
+  optionalDependsOn: ['guilds'],
   configSchema: BuildingConfigSchema,
   contentTypes: { buildables: BuildableSchema },
   entityTypes: { building_plot: BuildingPlotSchema },
@@ -159,6 +170,9 @@ export const BUILD_REASONS: Readonly<Record<string, string>> = {
   claimed: 'Someone owns this plot',
   too_many_plots: 'You own enough plots',
   not_a_player: 'Nobody by that name is online',
+  no_guild: 'You are not in a guild',
+  not_allowed: 'Your guild rank may not do that',
+  too_many_guild_plots: 'Your guild owns enough plots',
 };
 
 /** The building module's public server API: `ctx.use('building')`. */
@@ -172,7 +186,11 @@ export interface BuildingApi {
   ): { ok: true } | { ok: false; code: string };
   /** Removes what the player built there (refund given). */
   remove(entity: EntityId, at: { x: number; y: number; floor: number }): { ok: true } | { ok: false; code: string };
-  /** The owner (character ID, `char:<n>`) of a plot in an instance, or null. */
+  /** Claims the plot the player stands in, as the player would: for them or (`for: 'guild'`) their guild. */
+  claim(entity: EntityId, options?: { for?: 'self' | 'guild' }): { ok: true } | { ok: false; code: string };
+  /** Gives up the plot the player stands in, as the player would (what is built stays). */
+  abandon(entity: EntityId): { ok: true } | { ok: false; code: string };
+  /** The owner of a plot in an instance: a character (`char:<n>`), a guild (`guild:<id>`), or null. */
   plotOwner(instanceKey: string, plotId: string): string | null;
 }
 

@@ -2,6 +2,7 @@ import { parseArgs } from 'node:util';
 import type { RunningHost } from '@flagstone-engine/server';
 import { parse, UsageError } from './args.ts';
 import { ART_USAGE, artCommand } from './art-command.ts';
+import { CAPTURE_USAGE, captureCommand } from './capture.ts';
 import { CONTENT_USAGE, contentCommand } from './content-command.ts';
 import { dev } from './dev.ts';
 import { DOCS_USAGE, docsCommand } from './docs-command.ts';
@@ -64,6 +65,9 @@ Commands:
   screenshot [dir] [--as <name>] [--out <file>]
                Log in as a test user in headless Chromium and save a PNG of
                the client (the running dev server, or one started for it).
+  capture <script> [dir] [--out <dir>] [--webm <file>]
+               Play the game from a script (the browser player and bots) and
+               save PNG stills and GIFs; failed checks exit non-zero.
   schema [name] [--dir <game>] [--out <dir>]
                JSON Schemas of the game's file formats, modules included.
   content list|show|new [type] [name|id] [--dir <game>]
@@ -101,6 +105,7 @@ export async function runCli(argv: readonly string[], io: Io): Promise<CliResult
     admin: [ADMIN_USAGE, adminCommand],
     inspect: [INSPECT_USAGE, inspectCommand],
     screenshot: [SCREENSHOT_USAGE, screenshotCommand],
+    capture: [CAPTURE_USAGE, captureCommand],
     schema: [SCHEMA_USAGE, schemaCommand],
     content: [CONTENT_USAGE, contentCommand],
     module: [MODULE_USAGE, moduleCommand],
@@ -118,6 +123,7 @@ export async function runCli(argv: readonly string[], io: Io): Promise<CliResult
         admin: ADMIN_USAGE,
         inspect: INSPECT_USAGE,
         screenshot: SCREENSHOT_USAGE,
+        capture: CAPTURE_USAGE,
         schema: SCHEMA_USAGE,
         content: CONTENT_USAGE,
         module: MODULE_USAGE,

@@ -60,7 +60,6 @@
   "@flagstone-engine/guilds/shared:KickIntent",
   "@flagstone-engine/guilds/shared:LeaveIntent",
   "@flagstone-engine/guilds/shared:MotdIntent",
-  "@flagstone-engine/guilds/shared:PERMISSIONS",
   "@flagstone-engine/guilds/shared:Permission",
   "@flagstone-engine/guilds/shared:Rank",
   "@flagstone-engine/guilds/shared:RosterView",

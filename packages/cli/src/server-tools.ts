@@ -90,12 +90,15 @@ export async function runningServerUrl(gameDir: string): Promise<string | undefi
   }
 }
 
+/** Where a server's admin endpoint is: a game folder (its `data/admin.json`), or its URL and token. */
+export type AdminTarget = string | { readonly url: string; readonly token: string };
+
 async function callServer(
-  gameDir: string,
+  target: AdminTarget,
   path: string,
   body: unknown,
 ): Promise<{ status: number; body: unknown } | null> {
-  const file = readAdminFile(gameDir);
+  const file = typeof target === 'string' ? readAdminFile(target) : target;
   if (file === null) return null;
   try {
     const response = await fetch(new URL(path, file.url), {
@@ -117,8 +120,8 @@ const InspectReply = z.union([
 
 /** `flagstone admin <command...>`. */
 /** Runs one admin command line on the game's running dev server. */
-export async function runAdminLine(gameDir: string, line: string): Promise<{ ok: boolean; output: string }> {
-  const reply = await callServer(gameDir, '/admin/command', { line });
+export async function runAdminLine(target: AdminTarget, line: string): Promise<{ ok: boolean; output: string }> {
+  const reply = await callServer(target, '/admin/command', { line });
   if (reply === null) return { ok: false, output: 'no running dev server for this game' };
   const parsed = CommandReply.safeParse(reply.body);
   return parsed.success ? parsed.data : { ok: false, output: `the server refused the request (HTTP ${reply.status})` };

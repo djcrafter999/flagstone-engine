@@ -22,7 +22,14 @@ town by day, the town at night in the rain, and the torch-lit cave.
 | --- | --- | --- |
 | ![The starter town by day](docs/images/town-day.png) | ![The starter town at night in the rain, lit by lamps and a campfire](docs/images/town-night-rain.png) | ![The starter cave, lit by torches](docs/images/cave.png) |
 
-`pnpm docs:screenshots` takes them again with `flagstone screenshot`.
+And in play, from `flagstone capture`: the player and a bot kill a rat,
+and the player picks up its loot. The run is a script
+(`examples/starter/captures/rat-fight.ts`), not a recording of a person.
+
+![The player and a bot fight a rat in the starter town and pick up its loot](docs/images/rat-fight.gif)
+
+`pnpm docs:screenshots` takes them again with `flagstone screenshot` and
+`flagstone capture`.
 
 ## Quick start
 

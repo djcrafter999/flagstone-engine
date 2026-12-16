@@ -44,7 +44,8 @@ flagstone module new <id>           scaffold a game-local module
 flagstone art inspect <png>         report size, grid guess, palette; write
                                      a contact sheet with tile indices overlaid
 flagstone art tileset|sprite ...    create definitions from an image
-flagstone bot run <script>          run a bot script against a server
+flagstone capture <script> [dir]    play a script (browser player + bots) and
+                                     save PNG stills and GIFs (decision 0073)
 flagstone screenshot [--as user]    capture the browser client view to PNG
 flagstone inspect <query>           query a running dev server (players,
                                      instances, at x y, entity <id>)
@@ -141,6 +142,40 @@ expect(r.ok).toBe(true);
   browser tests and tools, and `data-frame-ms`, `data-frame-p95` (the
   last 300 frames) and `data-frames`; `?stats` in the URL shows frame
   times in a corner.
+
+## Capturing play
+
+`flagstone capture <script> [dir]` (decision 0073) starts a fresh dev
+server of the game (seed 1, in-memory database), logs a player in to the
+real client in headless Chromium and runs a script against it:
+
+```ts
+import { capture } from '@flagstone-engine/cli';
+export const fight = capture(async (c) => {
+  await c.admin('lighting:time 10:00');
+  const bob = await c.bot('bob');           // another player, @flagstone-engine/bots
+  c.record({ fps: 10 });                    // the game view, as frames
+  await c.player.walkTo(21, 25);            // clicks the tile, waits until there
+  const rat = bob.find('Rat');
+  if (rat !== undefined) await c.player.click(rat.x, rat.y); // fight it
+  await c.waitFor(() => bob.find('Rat') === undefined, { message: 'the rat lives' });
+  await c.stop('fight');                    // <out>/fight.gif
+  await c.shot('after');                    // <out>/after.png
+});
+```
+
+- `c.player` drives the browser with mouse and keys (`walkTo`, `click`,
+  `press`, `hold`, `say`, `attribute`, `panel`); bots are the other
+  players; `c.admin` runs admin commands.
+- GIFs are encoded in the CLI (one palette per clip, only changed pixels
+  per frame); `--webm <file>` also saves a video of the whole run with
+  Playwright's recorder (needs its ffmpeg).
+- A failed check, a `waitFor` that runs out, or a script error exits 1
+  with TWC044, so a capture doubles as a test of real play: the browser
+  tests run `examples/starter/captures/rat-fight.ts`, and `pnpm
+  docs:screenshots` uses it for the README clip.
+- Runs are in real time, so frames differ a little between runs; they
+  are not compared with golden images.
 
 ## The authoring guide
 

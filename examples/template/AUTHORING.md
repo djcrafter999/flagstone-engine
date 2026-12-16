@@ -25,7 +25,9 @@ non-zero on failure. Everything below is also in the generated reference:
 4. **Look**: `npx flagstone map ascii <map>` (collision and entities as
    text), `npx flagstone map render <map> --out map.png`, and
    `npx flagstone screenshot --out shot.png [--at x,y,0,mygame:forest]`
-   (the real browser client).
+   (the real browser client). `npx flagstone capture <script>` plays a
+   script (you in the browser, bots as other players) and saves PNGs and
+   GIFs; a failed check exits 1 (`npx flagstone capture --help`).
 5. **Play**: `npx flagstone dev` and open the printed URL (two tabs for
    two players). It reloads content, scripts, map tiles and placed
    entities when you save, and rebuilds the world when a map's size,

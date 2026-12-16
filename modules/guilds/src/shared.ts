@@ -2,7 +2,8 @@ import type { EntityId } from '@flagstone-engine/schema';
 import { defineComponent, defineEvent, defineIntent, defineModule } from '@flagstone-engine/sim';
 import { z } from 'zod';
 
-export const PERMISSIONS = ['invite', 'kick', 'promote', 'motd', 'disband'] as const;
+/** Rank permissions. `plots`: claim, abandon and share the guild's building plots (the building module). */
+export const PERMISSIONS = ['invite', 'kick', 'promote', 'motd', 'disband', 'plots'] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
 const RankSchema = z.strictObject({
@@ -23,8 +24,8 @@ export const GuildsConfigSchema = z.strictObject({
     .array(RankSchema)
     .min(2)
     .default([
-      { id: 'leader', name: 'Leader', can: ['invite', 'kick', 'promote', 'motd', 'disband'] },
-      { id: 'officer', name: 'Officer', can: ['invite', 'kick', 'promote', 'motd'] },
+      { id: 'leader', name: 'Leader', can: ['invite', 'kick', 'promote', 'motd', 'disband', 'plots'] },
+      { id: 'officer', name: 'Officer', can: ['invite', 'kick', 'promote', 'motd', 'plots'] },
       { id: 'member', name: 'Member', can: [] },
     ])
     .describe("Highest first. The first is the leader's (one member); new members get the last."),

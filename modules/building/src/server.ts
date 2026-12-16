@@ -1,3 +1,4 @@
+import type { GuildsApi } from '@flagstone-engine/guilds/shared';
 import type { InventoryApi } from '@flagstone-engine/inventory/shared';
 import { type EntityId, firstGids } from '@flagstone-engine/schema';
 import { defineServer } from '@flagstone-engine/server';
@@ -30,10 +31,17 @@ import {
 type Result = { ok: true } | { ok: false; code: string };
 type At = { x: number; y: number; floor: number };
 const fail = (code: string): Result => ({ ok: false, code });
+const GUILD = 'guild:';
+const guildIdOf = (owner: string): string | undefined =>
+  owner.startsWith(GUILD) ? owner.slice(GUILD.length) : undefined;
 
-/** A plot's claim, kept in the module store per instance: `plot:<map#instance>:<plot id>`. */
+/**
+ * A plot's claim, kept in the module store per instance: `plot:<map#instance>:<plot id>`.
+ * `owner` is a character (`char:<n>`) or a guild (`guild:<id>`, whose members are looked up when asked).
+ */
 interface Claim {
   owner: string;
+  /** The character's name, or the guild's name when it was claimed. */
   ownerName: string;
   /** Allowed characters: ID -> name. */
   allowed: Record<string, string>;
@@ -64,6 +72,7 @@ const asBuiltTile = (v: unknown): BuiltTile | undefined =>
 export const building = defineServer(buildingModule, (ctx): BuildingApi => {
   const { config, world, store } = ctx;
   const inventory: InventoryApi = ctx.use('inventory');
+  const guilds: GuildsApi | undefined = ctx.has('guilds') ? ctx.use('guilds') : undefined;
   const buildables = ctx.content('buildables');
   const plots = ctx.placed('building_plot');
 
@@ -83,8 +92,30 @@ export const building = defineServer(buildingModule, (ctx): BuildingApi => {
         at.y < p.entity.y + p.props.height,
     );
   const claimKey = (instance: MapInstance, plotId: string): string => `plot:${instance.key}:${plotId}`;
-  const claimOf = (instance: MapInstance, plotId: string): Claim | undefined =>
-    asClaim(store.get(claimKey(instance, plotId)));
+  /** A claim by its store key. A guild's claim ends with the guild (disbanded, or its last member left). */
+  const claimAt = (key: string): Claim | undefined => {
+    const claim = asClaim(store.get(key));
+    const guild = claim === undefined ? undefined : guildIdOf(claim.owner);
+    if (guild !== undefined && guilds !== undefined && guilds.guild(guild) === undefined) {
+      store.delete(key);
+      return undefined;
+    }
+    return claim;
+  };
+  const claimOf = (instance: MapInstance, plotId: string): Claim | undefined => claimAt(claimKey(instance, plotId));
+  /** What a player may do on a claimed plot: build there, and manage it (abandon, allow, remove anything). */
+  const accessTo = (claim: Claim, entity: EntityId, character: string): { build: boolean; manage: boolean } => {
+    const guild = guildIdOf(claim.owner);
+    const member = guild !== undefined && guilds !== undefined && guilds.guildOf(entity)?.guild === guild;
+    const manage = guild === undefined ? claim.owner === character : member && (guilds?.can(entity, 'plots') ?? false);
+    const build = manage || member || claim.owner === character || claim.allowed[character] !== undefined;
+    return { build, manage };
+  };
+  /** The name a claim shows: a guild's current name, or the owner's. */
+  const ownerNameOf = (claim: Claim): string => {
+    const guild = guildIdOf(claim.owner);
+    return (guild === undefined ? undefined : guilds?.guild(guild)?.name) ?? claim.ownerName;
+  };
   const tileKey = (instance: MapInstance, at: At): string => `tile:${instance.key}:${at.floor}:${at.x},${at.y}`;
   /** A built tile record, if the tile there is still the one built (an instance reset or release clears tiles). */
   const builtTileAt = (instance: MapInstance, at: At): BuiltTile | undefined => {
@@ -100,12 +131,12 @@ export const building = defineServer(buildingModule, (ctx): BuildingApi => {
     instance.index.at(at.x, at.y, at.floor).find((id) => instance.entities.has(id, Built));
 
   /** May this player build (or remove) on this tile, as far as plots go? */
-  const plotAllows = (instance: MapInstance, character: string, at: At): Result => {
+  const plotAllows = (instance: MapInstance, entity: EntityId, character: string, at: At): Result => {
     const plot = plotAt(instance, at);
     if (plot === undefined) return config.requirePlot ? fail('needs_plot') : { ok: true };
     const claim = claimOf(instance, plot.entity.id);
     if (claim === undefined) return config.requirePlot ? fail('needs_plot') : fail('not_your_plot');
-    return claim.owner === character || claim.allowed[character] !== undefined ? { ok: true } : fail('not_your_plot');
+    return accessTo(claim, entity, character).build ? { ok: true } : fail('not_your_plot');
   };
 
   const near = (instance: MapInstance, entity: EntityId, at: At): boolean => {
@@ -137,7 +168,7 @@ export const building = defineServer(buildingModule, (ctx): BuildingApi => {
     if (!persistence.tiles || (b.object !== undefined && !persistence.entities)) return fail('not_here');
     if (!instance.grid.inBounds(at.x, at.y) || !instance.grid.hasFloor(at.floor)) return fail('blocked');
     if (!near(instance, entity, at)) return fail('too_far');
-    const allowed = plotAllows(instance, character, at);
+    const allowed = plotAllows(instance, entity, character, at);
     if (!allowed.ok) return allowed;
     // Only on open ground: no wall, no one standing there, no portal or other map feature, nothing built.
     if (
@@ -190,11 +221,12 @@ export const building = defineServer(buildingModule, (ctx): BuildingApi => {
     }
   };
 
-  /** The owner of a build, or the owner of the plot it stands on, may remove it. */
-  const mayRemove = (instance: MapInstance, character: string, owner: string, at: At): boolean => {
+  /** The owner of a build, or whoever manages the plot it stands on, may remove it. */
+  const mayRemove = (instance: MapInstance, entity: EntityId, character: string, owner: string, at: At): boolean => {
     if (owner === character) return true;
     const plot = plotAt(instance, at);
-    return plot !== undefined && claimOf(instance, plot.entity.id)?.owner === character;
+    const claim = plot === undefined ? undefined : claimOf(instance, plot.entity.id);
+    return claim !== undefined && accessTo(claim, entity, character).manage;
   };
 
   const remove = (entity: EntityId, at: At): Result => {
@@ -204,14 +236,18 @@ export const building = defineServer(buildingModule, (ctx): BuildingApi => {
     if (!near(instance, entity, at)) return fail('too_far');
     const object = builtObjectAt(instance, at);
     const objectBuilt = object === undefined ? undefined : instance.entities.get(object, Built);
-    if (object !== undefined && objectBuilt !== undefined && mayRemove(instance, character, objectBuilt.owner, at)) {
+    if (
+      object !== undefined &&
+      objectBuilt !== undefined &&
+      mayRemove(instance, entity, character, objectBuilt.owner, at)
+    ) {
       instance.entities.destroy(object);
       refund(entity, objectBuilt.buildable);
       instance.events.emit(BuildRemoved, { entity: object, buildable: objectBuilt.buildable, ...at });
       return { ok: true };
     }
     const t = builtTileAt(instance, at);
-    if (t !== undefined && mayRemove(instance, character, t.owner, at)) {
+    if (t !== undefined && mayRemove(instance, entity, character, t.owner, at)) {
       store.delete(tileKey(instance, at));
       instance.clearTile(at.x, at.y, at.floor, t.layer);
       refund(entity, t.buildable);
@@ -227,36 +263,52 @@ export const building = defineServer(buildingModule, (ctx): BuildingApi => {
     const plot = instance === undefined || pos === undefined ? undefined : plotAt(instance, pos);
     return instance === undefined || plot === undefined ? undefined : { instance, plot };
   };
-  const owned = (character: string): number =>
-    store.keys('plot:').filter((k) => asClaim(store.get(k))?.owner === character).length;
+  /** Plots owned by a character (`char:<n>`) or a guild (`guild:<id>`). */
+  const owned = (owner: string): number => store.keys('plot:').filter((k) => claimAt(k)?.owner === owner).length;
 
   const result = (r: Result) => (r.ok ? OK : reject(r.code));
   ctx.intent(PlaceIntent, (_i, entity, { buildable, ...at }) => result(place(entity, buildable, at)));
   ctx.intent(RemoveIntent, (_i, entity, at) => result(remove(entity, at)));
-  ctx.intent(ClaimIntent, (_i, entity) => {
+  const claim = (entity: EntityId, options: { for?: 'self' | 'guild' } = {}): Result => {
     const h = here(entity);
     const character = h === undefined ? undefined : characterOf(h.instance, entity);
-    if (h === undefined || character === undefined) return reject('no_plot');
-    if (claimOf(h.instance, h.plot.entity.id) !== undefined) return reject('claimed');
-    if (owned(character) >= config.maxPlots) return reject('too_many_plots');
-    store.set(claimKey(h.instance, h.plot.entity.id), { owner: character, ownerName: nameOf(entity), allowed: {} });
-    return OK;
-  });
-  ctx.intent(AbandonIntent, (_i, entity) => {
+    if (h === undefined || character === undefined) return fail('no_plot');
+    if (claimOf(h.instance, h.plot.entity.id) !== undefined) return fail('claimed');
+    let next: Claim;
+    if (options.for === 'guild') {
+      const g = guilds?.guildOf(entity);
+      if (guilds === undefined || g === undefined) return fail('no_guild');
+      if (!guilds.can(entity, 'plots')) return fail('not_allowed');
+      if (owned(`${GUILD}${g.guild}`) >= config.maxGuildPlots) return fail('too_many_guild_plots');
+      next = { owner: `${GUILD}${g.guild}`, ownerName: g.name, allowed: {} };
+    } else {
+      if (owned(character) >= config.maxPlots) return fail('too_many_plots');
+      next = { owner: character, ownerName: nameOf(entity), allowed: {} };
+    }
+    store.set(claimKey(h.instance, h.plot.entity.id), next);
+    return { ok: true };
+  };
+  /** The plot the player stands in, if they manage it. */
+  const managed = (entity: EntityId): { ok: false; code: string } | { ok: true; key: string; claim: Claim } => {
     const h = here(entity);
     const character = h === undefined ? undefined : characterOf(h.instance, entity);
-    if (h === undefined || character === undefined) return reject('no_plot');
-    if (claimOf(h.instance, h.plot.entity.id)?.owner !== character) return reject('not_your_plot');
-    store.delete(claimKey(h.instance, h.plot.entity.id));
-    return OK;
-  });
+    if (h === undefined || character === undefined) return { ok: false, code: 'no_plot' };
+    const c = claimOf(h.instance, h.plot.entity.id);
+    if (c === undefined || !accessTo(c, entity, character).manage) return { ok: false, code: 'not_your_plot' };
+    return { ok: true, key: claimKey(h.instance, h.plot.entity.id), claim: c };
+  };
+  const abandon = (entity: EntityId): Result => {
+    const m = managed(entity);
+    if (!m.ok) return m;
+    store.delete(m.key);
+    return { ok: true };
+  };
+  ctx.intent(ClaimIntent, (_i, entity, options) => result(claim(entity, options)));
+  ctx.intent(AbandonIntent, (_i, entity) => result(abandon(entity)));
   ctx.intent(AllowIntent, (_i, entity, { name, allow }) => {
-    const h = here(entity);
-    const character = h === undefined ? undefined : characterOf(h.instance, entity);
-    if (h === undefined || character === undefined) return reject('no_plot');
-    const claim = claimOf(h.instance, h.plot.entity.id);
-    if (claim?.owner !== character) return reject('not_your_plot');
-    const allowed = { ...claim.allowed };
+    const m = managed(entity);
+    if (!m.ok) return reject(m.code);
+    const allowed = { ...m.claim.allowed };
     if (allow) {
       const p = ctx.findPlayer(name);
       const other = p === undefined ? undefined : world.instanceOf(p.entity)?.entities.get(p.entity, PlayerControlled);
@@ -265,7 +317,7 @@ export const building = defineServer(buildingModule, (ctx): BuildingApi => {
     } else {
       for (const [id, n] of Object.entries(allowed)) if (n.toLowerCase() === name.toLowerCase()) delete allowed[id];
     }
-    store.set(claimKey(h.instance, h.plot.entity.id), { ...claim, allowed });
+    store.set(m.key, { ...m.claim, allowed });
     return OK;
   });
 
@@ -281,16 +333,23 @@ export const building = defineServer(buildingModule, (ctx): BuildingApi => {
           const character = characterOf(instance, p.entity);
           const plot = pos === undefined ? undefined : plotAt(instance, pos);
           const claim = plot === undefined ? undefined : claimOf(instance, plot.entity.id);
+          const access =
+            claim === undefined || character === undefined ? undefined : accessTo(claim, p.entity, character);
           const next =
             plot === undefined || character === undefined
               ? null
               : {
                   id: plot.entity.id,
                   name: plot.props.name ?? plot.entity.id,
-                  owner: claim?.ownerName ?? null,
-                  mine: claim?.owner === character,
-                  canBuild:
-                    claim !== undefined && (claim.owner === character || claim.allowed[character] !== undefined),
+                  owner: claim === undefined ? null : ownerNameOf(claim),
+                  guild: claim !== undefined && guildIdOf(claim.owner) !== undefined,
+                  mine: access?.manage ?? false,
+                  canBuild: access?.build ?? false,
+                  canClaimForGuild:
+                    claim === undefined &&
+                    guilds !== undefined &&
+                    guilds.guildOf(p.entity) !== undefined &&
+                    guilds.can(p.entity, 'plots'),
                   allowed: Object.values(claim?.allowed ?? {}).sort(),
                 };
           if (JSON.stringify(instance.entities.get(p.entity, PlotHere) ?? null) !== JSON.stringify(next))
@@ -309,11 +368,11 @@ export const building = defineServer(buildingModule, (ctx): BuildingApi => {
       const lines = store
         .keys('plot:')
         .flatMap((k) => {
-          const c = asClaim(store.get(k));
+          const c = claimAt(k);
           return c === undefined
             ? []
             : [
-                `${k.slice('plot:'.length)} ${c.ownerName}${Object.keys(c.allowed).length > 0 ? ` (allowed: ${Object.values(c.allowed).join(', ')})` : ''}`,
+                `${k.slice('plot:'.length)} ${guildIdOf(c.owner) === undefined ? '' : 'guild '}${ownerNameOf(c)}${Object.keys(c.allowed).length > 0 ? ` (allowed: ${Object.values(c.allowed).join(', ')})` : ''}`,
               ];
         })
         .sort();
@@ -339,6 +398,8 @@ export const building = defineServer(buildingModule, (ctx): BuildingApi => {
     config,
     place,
     remove,
-    plotOwner: (instanceKey, plotId) => asClaim(store.get(`plot:${instanceKey}:${plotId}`))?.owner ?? null,
+    claim,
+    abandon,
+    plotOwner: (instanceKey, plotId) => claimAt(`plot:${instanceKey}:${plotId}`)?.owner ?? null,
   };
 });

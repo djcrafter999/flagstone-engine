@@ -27,6 +27,7 @@
   },
   "devDependencies": {
     "@flagstone-engine/bots": "workspace:*",
+    "@flagstone-engine/cli": "workspace:*",
     "@flagstone-engine/testkit": "workspace:*",
     "vitest": "5.1.2"
   }

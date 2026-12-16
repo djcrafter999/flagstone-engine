@@ -18,7 +18,7 @@ Definitions come from `@flagstone-engine/guilds/shared`.
 
 | Field | Default | Meaning |
 |-------|---------|---------|
-| `ranks` | leader, officer, member | Highest first, each `{ id, name, can }`. The first is the leader's (one member); new members get the last. Permissions: `invite`, `kick`, `promote`, `motd`, `disband`. |
+| `ranks` | leader, officer, member | Highest first, each `{ id, name, can }`. The first is the leader's (one member); new members get the last. Permissions: `invite`, `kick`, `promote`, `motd`, `disband`, `plots` (claim and manage guild building plots; leader and officer by default). |
 | `maxMembers` | 100 | Most members. |
 | `nameLength` | `{ min: 3, max: 24 }` | Guild name length. Names use letters, digits, spaces, `'`, `_`, `-` and are unique (any case). |
 | `inviteMs` | 60000 | How long an invitation waits. |

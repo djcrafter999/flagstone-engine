@@ -74,3 +74,32 @@ test('the build window claims a plot, shows a ghost and builds where the player 
   await expect(app(page)).toHaveAttribute('data-self', '28,29');
   expect(errors).toEqual([]);
 });
+
+test('the build window claims a plot for the player guild (#91)', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  // The plot may still be the first test's: free it.
+  try {
+    cli('admin', 'building:unclaim', 'starter:town', 'plot_se');
+  } catch {
+    // Nobody owned it.
+  }
+  await page.goto('/?name=guildlead');
+  await expect(app(page)).toHaveAttribute('data-state', 'playing', { timeout: 30_000 });
+  await page.keyboard.press('KeyG');
+  const guild = page.locator('[data-panel="guilds:window"]');
+  await guild.getByPlaceholder('Guild name').fill('Plot Owls');
+  await guild.getByRole('button', { name: 'Create' }).click();
+  await expect(guild.locator('[data-guild-name]')).toContainText('Plot Owls');
+  await page.keyboard.press('KeyG');
+
+  expect(cli('admin', 'teleport', 'guildlead', '28', '29')).toMatchObject({ ok: true });
+  await expect(app(page)).toHaveAttribute('data-self', '28,29');
+  await page.keyboard.press('KeyU');
+  const panel = page.locator('[data-panel="building"]');
+  await expect(panel.locator('[data-plot]')).toContainText('South-east plot: unclaimed');
+  await panel.locator('[data-action="claim-guild"]').click();
+  await expect(panel.locator('[data-plot]')).toContainText('South-east plot: guild Plot Owls');
+  await expect(panel.locator('[data-action="abandon"]')).toBeVisible();
+  expect(errors).toEqual([]);
+});

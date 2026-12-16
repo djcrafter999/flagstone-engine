@@ -16,11 +16,13 @@ export declare const building: import("@flagstone-engine/client").ClientModule<i
     readonly id: "building";
     readonly version: "0.1.0";
     readonly dependsOn: readonly ["inventory"];
+    readonly optionalDependsOn: readonly ["guilds"];
     readonly configSchema: import("zod").ZodObject<{
         range: import("zod").ZodDefault<import("zod").ZodNumber>;
         requirePlot: import("zod").ZodDefault<import("zod").ZodBoolean>;
         refund: import("zod").ZodDefault<import("zod").ZodNumber>;
         maxPlots: import("zod").ZodDefault<import("zod").ZodNumber>;
+        maxGuildPlots: import("zod").ZodDefault<import("zod").ZodNumber>;
     }, import("zod/v4/core").$strict>;
     readonly contentTypes: {
         buildables: import("zod").ZodObject<{
@@ -62,8 +64,10 @@ export declare const building: import("@flagstone-engine/client").ClientModule<i
             id: import("zod").ZodString;
             name: import("zod").ZodString;
             owner: import("zod").ZodNullable<import("zod").ZodString>;
+            guild: import("zod").ZodBoolean;
             mine: import("zod").ZodBoolean;
             canBuild: import("zod").ZodBoolean;
+            canClaimForGuild: import("zod").ZodBoolean;
             allowed: import("zod").ZodArray<import("zod").ZodString>;
         }, import("zod/v4/core").$strict>>>;
     };
@@ -79,7 +83,12 @@ export declare const building: import("@flagstone-engine/client").ClientModule<i
             y: import("zod").ZodNumber;
             floor: import("zod").ZodNumber;
         }, import("zod/v4/core").$strict>>;
-        readonly ClaimIntent: import("@flagstone-engine/sim").IntentDef<import("zod").ZodObject<{}, import("zod/v4/core").$strict>>;
+        readonly ClaimIntent: import("@flagstone-engine/sim").IntentDef<import("zod").ZodObject<{
+            for: import("zod").ZodOptional<import("zod").ZodEnum<{
+                guild: "guild";
+                self: "self";
+            }>>;
+        }, import("zod/v4/core").$strict>>;
         readonly AbandonIntent: import("@flagstone-engine/sim").IntentDef<import("zod").ZodObject<{}, import("zod/v4/core").$strict>>;
         readonly AllowIntent: import("@flagstone-engine/sim").IntentDef<import("zod").ZodObject<{
             name: import("zod").ZodString;
@@ -112,11 +121,13 @@ export declare const building: import("@flagstone-engine/server").ServerModule<i
     readonly id: "building";
     readonly version: "0.1.0";
     readonly dependsOn: readonly ["inventory"];
+    readonly optionalDependsOn: readonly ["guilds"];
     readonly configSchema: import("zod").ZodObject<{
         range: import("zod").ZodDefault<import("zod").ZodNumber>;
         requirePlot: import("zod").ZodDefault<import("zod").ZodBoolean>;
         refund: import("zod").ZodDefault<import("zod").ZodNumber>;
         maxPlots: import("zod").ZodDefault<import("zod").ZodNumber>;
+        maxGuildPlots: import("zod").ZodDefault<import("zod").ZodNumber>;
     }, import("zod/v4/core").$strict>;
     readonly contentTypes: {
         buildables: import("zod").ZodObject<{
@@ -158,8 +169,10 @@ export declare const building: import("@flagstone-engine/server").ServerModule<i
             id: import("zod").ZodString;
             name: import("zod").ZodString;
             owner: import("zod").ZodNullable<import("zod").ZodString>;
+            guild: import("zod").ZodBoolean;
             mine: import("zod").ZodBoolean;
             canBuild: import("zod").ZodBoolean;
+            canClaimForGuild: import("zod").ZodBoolean;
             allowed: import("zod").ZodArray<import("zod").ZodString>;
         }, import("zod/v4/core").$strict>>>;
     };
@@ -175,7 +188,12 @@ export declare const building: import("@flagstone-engine/server").ServerModule<i
             y: import("zod").ZodNumber;
             floor: import("zod").ZodNumber;
         }, import("zod/v4/core").$strict>>;
-        readonly ClaimIntent: import("@flagstone-engine/sim").IntentDef<import("zod").ZodObject<{}, import("zod/v4/core").$strict>>;
+        readonly ClaimIntent: import("@flagstone-engine/sim").IntentDef<import("zod").ZodObject<{
+            for: import("zod").ZodOptional<import("zod").ZodEnum<{
+                guild: "guild";
+                self: "self";
+            }>>;
+        }, import("zod/v4/core").$strict>>;
         readonly AbandonIntent: import("@flagstone-engine/sim").IntentDef<import("zod").ZodObject<{}, import("zod/v4/core").$strict>>;
         readonly AllowIntent: import("@flagstone-engine/sim").IntentDef<import("zod").ZodObject<{
             name: import("zod").ZodString;
@@ -290,6 +308,20 @@ export interface BuildingApi {
         ok: false;
         code: string;
     };
+    claim(entity: EntityId, options?: {
+        for?: 'self' | 'guild';
+    }): {
+        ok: true;
+    } | {
+        ok: false;
+        code: string;
+    };
+    abandon(entity: EntityId): {
+        ok: true;
+    } | {
+        ok: false;
+        code: string;
+    };
     plotOwner(instanceKey: string, plotId: string): string | null;
 }
 ```
@@ -304,6 +336,7 @@ export declare const BuildingConfigSchema: z.ZodObject<{
     requirePlot: z.ZodDefault<z.ZodBoolean>;
     refund: z.ZodDefault<z.ZodNumber>;
     maxPlots: z.ZodDefault<z.ZodNumber>;
+    maxGuildPlots: z.ZodDefault<z.ZodNumber>;
 }, z.core.$strict>;
 ```
 
@@ -327,7 +360,12 @@ export declare const Built: import("@flagstone-engine/sim").ComponentDef<z.ZodOb
 ```
 
 ```ts
-export declare const ClaimIntent: import("@flagstone-engine/sim").IntentDef<z.ZodObject<{}, z.core.$strict>>;
+export declare const ClaimIntent: import("@flagstone-engine/sim").IntentDef<z.ZodObject<{
+    for: z.ZodOptional<z.ZodEnum<{
+        guild: "guild";
+        self: "self";
+    }>>;
+}, z.core.$strict>>;
 ```
 
 ```ts
@@ -344,8 +382,10 @@ export declare const PlotHere: import("@flagstone-engine/sim").ComponentDef<z.Zo
     id: z.ZodString;
     name: z.ZodString;
     owner: z.ZodNullable<z.ZodString>;
+    guild: z.ZodBoolean;
     mine: z.ZodBoolean;
     canBuild: z.ZodBoolean;
+    canClaimForGuild: z.ZodBoolean;
     allowed: z.ZodArray<z.ZodString>;
 }, z.core.$strict>>>;
 ```
@@ -363,11 +403,13 @@ export declare const buildingModule: import("@flagstone-engine/sim").ModuleDef<{
     readonly id: "building";
     readonly version: "0.1.0";
     readonly dependsOn: readonly ["inventory"];
+    readonly optionalDependsOn: readonly ["guilds"];
     readonly configSchema: z.ZodObject<{
         range: z.ZodDefault<z.ZodNumber>;
         requirePlot: z.ZodDefault<z.ZodBoolean>;
         refund: z.ZodDefault<z.ZodNumber>;
         maxPlots: z.ZodDefault<z.ZodNumber>;
+        maxGuildPlots: z.ZodDefault<z.ZodNumber>;
     }, z.core.$strict>;
     readonly contentTypes: {
         buildables: z.ZodObject<{
@@ -409,8 +451,10 @@ export declare const buildingModule: import("@flagstone-engine/sim").ModuleDef<{
             id: z.ZodString;
             name: z.ZodString;
             owner: z.ZodNullable<z.ZodString>;
+            guild: z.ZodBoolean;
             mine: z.ZodBoolean;
             canBuild: z.ZodBoolean;
+            canClaimForGuild: z.ZodBoolean;
             allowed: z.ZodArray<z.ZodString>;
         }, z.core.$strict>>>;
     };
@@ -426,7 +470,12 @@ export declare const buildingModule: import("@flagstone-engine/sim").ModuleDef<{
             y: z.ZodNumber;
             floor: z.ZodNumber;
         }, z.core.$strict>>;
-        readonly ClaimIntent: import("@flagstone-engine/sim").IntentDef<z.ZodObject<{}, z.core.$strict>>;
+        readonly ClaimIntent: import("@flagstone-engine/sim").IntentDef<z.ZodObject<{
+            for: z.ZodOptional<z.ZodEnum<{
+                guild: "guild";
+                self: "self";
+            }>>;
+        }, z.core.$strict>>;
         readonly AbandonIntent: import("@flagstone-engine/sim").IntentDef<z.ZodObject<{}, z.core.$strict>>;
         readonly AllowIntent: import("@flagstone-engine/sim").IntentDef<z.ZodObject<{
             name: z.ZodString;

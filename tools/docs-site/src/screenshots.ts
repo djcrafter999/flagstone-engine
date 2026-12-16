@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT } from './site.ts';
@@ -24,9 +25,14 @@ export const SHOTS: readonly Shot[] = [
   { name: 'cave', args: ['--at', '8,7,0,starter:cave', '--wait-ms', '3000'] },
 ];
 
+/** Clips taken with `flagstone capture`: the script, and the GIFs of it that go into docs/images. */
+export const CAPTURES: readonly { readonly script: string; readonly gifs: readonly string[] }[] = [
+  { script: 'examples/starter/captures/rat-fight.ts', gifs: ['rat-fight'] },
+];
+
 export const OUT_DIR = join(ROOT, 'docs/images');
 
-/** `node tools/docs-site/src/screenshots.ts`: writes docs/images/<name>.png. */
+/** `node tools/docs-site/src/screenshots.ts`: writes docs/images/<name>.png and <clip>.gif. */
 if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === process.argv[1]) {
   mkdirSync(OUT_DIR, { recursive: true });
   for (const shot of SHOTS) {
@@ -43,5 +49,21 @@ if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === process.
       ],
       { stdio: 'inherit' },
     );
+  }
+  for (const clip of CAPTURES) {
+    const out = mkdtempSync(join(tmpdir(), 'flagstone-capture-'));
+    execFileSync(
+      process.execPath,
+      [
+        join(ROOT, 'packages/cli/dist/bin.js'),
+        'capture',
+        join(ROOT, clip.script),
+        join(ROOT, 'examples/starter'),
+        '--out',
+        out,
+      ],
+      { stdio: 'inherit' },
+    );
+    for (const gif of clip.gifs) copyFileSync(join(out, `${gif}.gif`), join(OUT_DIR, `${gif}.gif`));
   }
 }

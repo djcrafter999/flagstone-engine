@@ -106,9 +106,13 @@ export const building = defineClient(buildingModule, (ctx): BuildingClientApi =>
           plotLine.textContent = 'Not on a plot.';
           return;
         }
-        plotLine.textContent = `Plot ${plot.name}: ${plot.owner === null ? 'unclaimed' : plot.mine ? 'yours' : `owned by ${plot.owner}`}${plot.allowed.length > 0 ? ` (allowed: ${plot.allowed.join(', ')})` : ''}`;
+        plotLine.textContent = `Plot ${plot.name}: ${plot.owner === null ? 'unclaimed' : plot.guild ? `guild ${plot.owner}` : plot.mine ? 'yours' : `owned by ${plot.owner}`}${plot.allowed.length > 0 ? ` (allowed: ${plot.allowed.join(', ')})` : ''}`;
         if (plot.owner === null)
           plotButtons.append(button('Claim', () => void ctx.send(ClaimIntent, {}).then(said), 'claim'));
+        if (plot.canClaimForGuild)
+          plotButtons.append(
+            button('Claim for guild', () => void ctx.send(ClaimIntent, { for: 'guild' }).then(said), 'claim-guild'),
+          );
         if (plot.mine) {
           const input = document.createElement('input');
           input.placeholder = 'player name';

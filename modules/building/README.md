@@ -26,6 +26,22 @@ modules: [[inventory, {}], [building, { requirePlot: true }]]
   (`building:allow`) build there. With `requirePlot: true` nobody builds
   outside a plot they may build on.
 
+## Guild plots
+
+With the guilds module enabled, a member whose rank has the `plots`
+permission (leader and officer by default) claims a plot for the guild:
+`building:claim {for: 'guild'}`, or "Claim for guild" in the build
+window. Its owner is then `guild:<id>`:
+
+- Every current member builds there; joining, leaving and kicks count at
+  once. Players outside the guild build there once allowed.
+- Members with `plots` abandon it, allow outsiders and remove anything
+  built there; other members remove what they built.
+- A guild owns at most `maxGuildPlots`, apart from its members' own
+  plots.
+- When the guild ends (disbanded, or its last member left) its plots are
+  free again; what is built stays.
+
 ```json
 { "id": "lot1", "type": "building_plot", "x": 27, "y": 28, "props": { "width": 4, "height": 3, "name": "Corner lot" } }
 ```
@@ -50,6 +66,7 @@ layer) or `object`. `icon` sets the picture in the build window.
 | `requirePlot` | false | Build only on plots one owns or is allowed on. |
 | `refund` | 1 | Part of the cost given back on removal (rounded down). |
 | `maxPlots` | 1 | Most plots one character may own. |
+| `maxGuildPlots` | 1 | Most plots one guild may own (with guilds). |
 
 ## Intents
 
@@ -57,9 +74,9 @@ layer) or `object`. `icon` sets the picture in the build window.
 |--------|------|---------|
 | `building:place` | `{buildable, x, y, floor}` | `unknown_buildable`, `not_here`, `too_far`, `blocked`, `needs_plot`, `not_your_plot`, `wrong_tileset`, `missing_items` |
 | `building:remove` | `{x, y, floor}` | `too_far`, `nothing_yours` (the builder or the plot owner removes) |
-| `building:claim` | `{}` | `no_plot`, `claimed`, `too_many_plots` |
-| `building:abandon` | `{}` | `no_plot`, `not_your_plot` |
-| `building:allow` | `{name, allow}` | `no_plot`, `not_your_plot`, `not_a_player` |
+| `building:claim` | `{for?: 'self' \| 'guild'}` | `no_plot`, `claimed`, `too_many_plots`, and for a guild `no_guild`, `not_allowed`, `too_many_guild_plots` |
+| `building:abandon` | `{}` | `no_plot`, `not_your_plot` (needs `plots` on a guild plot) |
+| `building:allow` | `{name, allow}` | `no_plot`, `not_your_plot` (needs `plots` on a guild plot), `not_a_player` |
 
 ## Build window (key U)
 
@@ -73,7 +90,9 @@ shows the plot you stand in, with Claim, Allow, Disallow and Abandon.
 interface BuildingApi {
   place(entity, buildable, {x, y, floor}): {ok: true} | {ok: false, code};
   remove(entity, {x, y, floor}): {ok: true} | {ok: false, code};
-  plotOwner(instanceKey, plotId): string | null;   // 'char:<n>'
+  claim(entity, {for?: 'self' | 'guild'}?): {ok: true} | {ok: false, code};
+  abandon(entity): {ok: true} | {ok: false, code};
+  plotOwner(instanceKey, plotId): string | null;   // 'char:<n>' or 'guild:<id>'
 }
 ```
 

@@ -6,6 +6,26 @@ come with upgrade notes.
 
 ## Unreleased
 
+## 1.2.0 - 2026-12-16
+
+- Added: `flagstone capture <script> [dir]` plays a game from a script
+  and records it. The script drives one player in the real browser
+  client (mouse and keys) and bots as other players, runs admin
+  commands, and saves PNG stills and animated GIFs (`--webm` also saves
+  a video). A failed check exits 1, so a capture doubles as a test of
+  real play. Scripts export `const name = capture(async (c) => ...)`, with
+  `capture` from `@flagstone-engine/cli`. The README shows a clip of the starter made
+  this way.
+- Added (`building`, `guilds`): guild-owned building plots. A member
+  whose rank has the new `plots` permission claims a plot for the guild
+  (`building:claim {for: 'guild'}`, or "Claim for guild" in the build
+  window). Every current member builds there, membership counts at
+  once, and the guild's plots are free again when it ends. New config
+  `maxGuildPlots` (default 1); `BuildingApi` gains `claim` and
+  `abandon`, and `plotOwner` returns `guild:<id>` for a guild plot. The
+  default leader and officer ranks get `plots`; games with their own
+  `ranks` add it where they want it.
+
 ## 1.1.3 - 2026-12-16
 
 - Fixed (`npc`): an NPC's `onThink` script did not run while the NPC was
