@@ -57,7 +57,10 @@ test('the client loads and renders a non-blank canvas (M1 acceptance)', async ({
   // Often the first page of the run: a cold server and browser on a busy CI runner can take seconds.
   await expect(app(page)).toHaveAttribute('data-state', 'playing', PAGE_LOAD);
   await expectPlayers(page, 1);
-  await expect.poll(() => canvasColours(page)).toBeGreaterThan(20);
+  // A screenshot of the canvas can take seconds on a busy 2-core CI runner (SwiftShader at a few
+  // frames per second): on flagstone-engine CI for 1.1.3 not one capture finished within
+  // Playwright's default 5 s, four times in a row (#88).
+  await expect.poll(() => canvasColours(page), PAGE_LOAD).toBeGreaterThan(20);
   expect(errors).toEqual([]);
 });
 

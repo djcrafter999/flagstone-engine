@@ -18,7 +18,8 @@ export default defineConfig({
   // workstation); 30 s left no room, on main as well.
   timeout: process.env.CI !== undefined ? 60_000 : 30_000,
   reporter: process.env.CI !== undefined ? [['list'], ['html', { open: 'never' }]] : 'list',
-  use: { baseURL: `http://127.0.0.1:${port}` },
+  // A failed test's report carries a screenshot of the page (the HTML report is a CI artifact).
+  use: { baseURL: `http://127.0.0.1:${port}`, screenshot: 'only-on-failure' },
   projects: [
     {
       name: 'chromium',
