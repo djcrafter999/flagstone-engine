@@ -54,6 +54,8 @@ to the npc module (loot, despawn, respawn).
 
 ## UI
 
-Click an entity with health to target it (walks into range); Escape clears
-the target. A target frame (top right) with name, level and health; a red
+Click an entity with health to target it (walks into range, and follows it
+while it moves away); Escape clears the target. A ground click or a
+movement key stops the following but keeps the target, so attacks go on
+once it is in range again. A target frame (top right) with name, level and health; a red
 ring under the target; floating damage numbers; grey name tags on the dead.

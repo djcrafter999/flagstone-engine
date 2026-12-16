@@ -1056,9 +1056,15 @@ importers:
       '@flagstone-engine/bots':
         specifier: workspace:*
         version: link:../bots
+      '@flagstone-engine/chat':
+        specifier: workspace:*
+        version: link:../../modules/chat
       '@flagstone-engine/lighting':
         specifier: workspace:*
         version: link:../../modules/lighting
+      '@flagstone-engine/npc':
+        specifier: workspace:*
+        version: link:../../modules/npc
       '@flagstone-engine/particles':
         specifier: workspace:*
         version: link:../../modules/particles

@@ -97,8 +97,16 @@ scenario(
       if (!near(bot.self(), item)) expect(await bot.moveTo(item.x, item.y)).toEqual({ ok: true });
       expect(await bot.intent('inventory:pickUp', { entity: item.id })).toEqual({ ok: true });
     }
-    await world.advance({ ticks: 2 });
+    // Walk away from the lurker's spawner: after the restart a fresh lurker is
+    // back there at once, and would hit anyone in its aggro radius.
+    expect(await alice.moveTo(3, 2)).toEqual({ ok: true });
+    expect(await bob.moveTo(4, 2)).toEqual({ ok: true });
+    await world.advance({ seconds: 5 });
     const before = { alice: saved(alice), bob: saved(bob) };
+    expect([before.alice.at, before.bob.at]).toEqual([
+      { x: 3, y: 2, floor: 0 },
+      { x: 4, y: 2, floor: 0 },
+    ]);
     for (const s of Object.values(before)) {
       expect(s.map).toBe('starter:cave');
       expect((s.stats as { xp: number } | undefined)?.xp).toBeGreaterThan(0);

@@ -317,8 +317,9 @@ async function ascii(ctx: Ctx): Promise<number> {
 }
 
 async function render(ctx: Ctx): Promise<number> {
-  const project = await load(ctx);
-  if (typeof project === 'number') return project;
+  const opened = await openProject(ctx.dir);
+  if (opened.project === null) return reportProblems(ctx.io, ctx.json, opened.problems);
+  const { project, scripts } = opened;
   const map = findMap(project, positional(ctx.args, 0, 'map', MAP_USAGE));
   const out = str(ctx.args.values.out);
   if (out === undefined) throw new UsageError('Missing --out <file.png>.', 'For example: --out town.png');
@@ -350,7 +351,7 @@ async function render(ctx: Ctx): Promise<number> {
   let modules: string[] = [];
   if (effects !== undefined) {
     try {
-      modules = await drawEffects(ctx.dir, project, map, image, {
+      modules = await drawEffects(ctx.dir, project, scripts, map, image, {
         only: effects === 'all' ? [] : effects.split(',').map((m) => m.trim()),
         commands: [
           ...(time === undefined ? [] : [`lighting:time ${time}`]),

@@ -44,12 +44,16 @@ const files = (npcExtra: Record<string, unknown> = {}, spawner: Record<string, u
 });
 const deaths: unknown[] = [];
 const died = defineScript<{ npc: number; killer: number | null }>('test:died', (_ctx, a) => deaths.push(a.killer));
+const thoughts: string[] = [];
+const think = defineScript<{ npc: number; state: string }>('test:think', (_ctx, a) => {
+  thoughts.push(a.state);
+});
 
-async function game(modules: unknown[], f = files()) {
-  const world = await startGame(asciiGame(ROOM, { config: { modules, server: { lingerMs: 0 } }, files: f }), {
-    scripts: [died],
+async function game(modules: unknown[], f: Record<string, unknown> = files(), maps = {}) {
+  const world = await startGame(asciiGame(ROOM, { config: { modules, server: { lingerMs: 0 } }, files: f, maps }), {
+    scripts: [died, think],
   });
-  const instance = world.server.world.instances.list()[0];
+  const instance = world.server.world.instances.list().find((i) => i.mapId === 'test:map');
   if (instance === undefined) throw new Error('no instance');
   return { world, instance, api: world.server.modules.use('npc') };
 }
@@ -116,6 +120,37 @@ describe('npc module', () => {
     world.close();
   });
 
+  it('never wanders onto or through a portal, so it stays on its map (#79)', async () => {
+    const f: Record<string, unknown> = files({ behaviour: { wander: 2, wanderChance: 1 } }, { count: 1, radius: 0 });
+    // A wall of portals east of the rat's home: every tile east of x=12 lies beyond one.
+    f['content/maps/map/entities.json'] = [
+      {
+        id: 'rats',
+        type: 'npc_spawner',
+        x: 12,
+        y: 5,
+        props: { npc: 'test:rat', respawnMs: 2000, count: 1, radius: 0 },
+      },
+      ...[1, 2, 3, 4, 5, 6].map((y) => ({
+        id: `door${y}`,
+        type: 'portal',
+        x: 13,
+        y,
+        props: { to: { map: 'test:cave', x: 1, y: 1 } },
+      })),
+    ];
+    const { world, instance, api } = await game([[npc, { thinkMs: 100 }]], f, {
+      cave: { rows: ['#####', '#...#', '#####'] },
+    });
+    const rat = api.list(instance)[0] as EntityId;
+    for (let i = 0; i < 300; i++) {
+      await world.advance({ ms: 200 });
+      expect(instance.entities.get(rat, Position)?.x).toBeLessThan(13);
+    }
+    expect(world.server.world.instanceOf(rat)?.mapId).toBe('test:map');
+    world.close();
+  });
+
   it('aggroes on players in range, fights, and gives XP and owned loot on death', async () => {
     deaths.length = 0;
     const { world, instance, api } = await game(
@@ -179,6 +214,26 @@ describe('npc module', () => {
     expect(p === undefined ? null : Math.max(Math.abs(p.x - 12), Math.abs(p.y - 5))).toBeLessThanOrEqual(1);
     expect(['idle', 'return']).toContain(api.state(rat));
     expect(s.resource(rat, 'health')).toEqual({ current: 60, max: 60 });
+    world.close();
+  });
+
+  it('runs onThink on every think with the current state, also in a fight (#77)', async () => {
+    thoughts.length = 0;
+    const { world, instance, api } = await game(
+      ALL(),
+      files({ onThink: 'test:think', behaviour: { aggroRadius: 4, leash: 3, fleeAt: 0 }, speedMs: 200 }),
+    );
+    const bot = await world.bot('ada');
+    const rat = api.list(instance)[0] as EntityId;
+    await world.advance({ ms: 300 });
+    expect(thoughts).toContain('idle');
+    await bot.moveTo(9, 5);
+    await world.advance({ ms: 300 });
+    expect(api.state(rat)).toBe('chase');
+    expect(thoughts.at(-1)).toBe('chase');
+    await bot.moveTo(1, 1);
+    await world.advance({ seconds: 6 });
+    expect(thoughts).toContain('return');
     world.close();
   });
 

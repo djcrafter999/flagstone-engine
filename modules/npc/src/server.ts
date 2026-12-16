@@ -6,6 +6,7 @@ import { defineServer } from '@flagstone-engine/server';
 import {
   Blocker,
   defineSystem,
+  findPath,
   type MapInstance,
   Movement,
   Name,
@@ -57,6 +58,10 @@ export const npc = defineServer(npcModule, (ctx): NpcApi => {
   const factionOf = (instance: MapInstance, entity: EntityId): string | undefined =>
     instance.entities.has(entity, PlayerControlled) ? 'players' : minds.get(entity)?.def.faction;
 
+  const isPortal = (instance: MapInstance, x: number, y: number, floor: number): boolean =>
+    instance.featuresAt(x, y, floor).some((f) => f.type === 'portal');
+
+  /** Walks an NPC towards a tile. NPCs never step on portals (they stay on their map). */
   const walk = (
     instance: MapInstance,
     entity: EntityId,
@@ -67,7 +72,21 @@ export const npc = defineServer(npcModule, (ctx): NpcApi => {
     const mov = instance.entities.get(entity, Movement);
     if (goal === mind.goal && mov !== undefined && (mov.path.length > 0 || mov.step !== null)) return;
     mind.goal = goal;
-    instance.queueIntent({ entity, seq: 0, name: 'core:moveTo', data: to });
+    const pos = instance.entities.get(entity, Position);
+    if (pos === undefined || mov === undefined || isPortal(instance, to.x, to.y, to.floor)) return;
+    // As core:moveTo plans, but around portals: a portal would move the NPC to another map.
+    const end = mov.step === null ? pos : { ...mov.step.to, floor: pos.floor };
+    const origin = mov.step === null ? end : (instance.stairsTarget(end.x, end.y, end.floor) ?? end);
+    const path = findPath(origin, to, {
+      width: instance.grid.width,
+      height: instance.grid.height,
+      allowDiagonal: instance.allowDiagonal,
+      isBlocked: (x, y, floor) => instance.grid.blocksMove(x, y, floor) || isPortal(instance, x, y, floor),
+      cost: (x, y, floor) => instance.grid.moveCost(x, y, floor),
+      minCost: instance.grid.minMoveCost,
+      link: (x, y, floor) => instance.stairsTarget(x, y, floor),
+    });
+    if (path !== null) instance.entities.set(entity, Movement, { ...mov, path });
   };
 
   const spawn = (
@@ -227,8 +246,15 @@ export const npc = defineServer(npcModule, (ctx): NpcApi => {
     });
   }
 
-  /** One decision for one NPC. */
+  /** One decision for one NPC, then its `onThink` script with the state it decided on. */
   const think = (instance: MapInstance, id: EntityId, mind: Mind): void => {
+    decide(instance, id, mind);
+    if (mind.def.onThink !== undefined && mind.state !== 'dead' && instance.entities.exists(id))
+      ctx.runScript(mind.def.onThink, instance, { npc: id, state: mind.state });
+  };
+
+  /** Chooses what one NPC does now: return home, flee, chase, patrol or wander. */
+  const decide = (instance: MapInstance, id: EntityId, mind: Mind): void => {
     const pos = instance.entities.get(id, Position);
     if (pos === undefined || mind.state === 'dead') return;
     const b = mind.def.behaviour;
@@ -325,8 +351,6 @@ export const npc = defineServer(npcModule, (ctx): NpcApi => {
       if (mind.state === 'chase' || mind.state === 'flee') mind.state = 'return';
     }
 
-    if (mind.def.onThink !== undefined) ctx.runScript(mind.def.onThink, instance, { npc: id, state: mind.state });
-
     if (b.patrol.length > 0) {
       mind.state = 'patrol';
       const p = b.patrol[mind.patrolIndex % b.patrol.length];
@@ -348,7 +372,7 @@ export const npc = defineServer(npcModule, (ctx): NpcApi => {
           y: mind.home.y + rng.int(-b.wander, b.wander),
           floor: mind.home.floor,
         };
-        if (instance.isFree(to.x, to.y, to.floor, id)) {
+        if (instance.isFree(to.x, to.y, to.floor, id) && !isPortal(instance, to.x, to.y, to.floor)) {
           mind.goal = '';
           walk(instance, id, mind, to);
         }

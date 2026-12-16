@@ -71,8 +71,8 @@ export const NpcSchema = z.strictObject({
     .describe('Scripts: `{ npc }` on spawn, `{ npc, killer, attackers }` on death, `{ npc, state }` on every think.'),
   /** Script run on death with { npc, killer, attackers }. */
   onDeath: scriptRef().optional().describe('Script run on death with { npc, killer, attackers }.'),
-  /** Script run every think with { npc, state }. */
-  onThink: scriptRef().optional().describe('Script run every think with { npc, state }.'),
+  /** Script run after every think, in any state, with { npc, state }: the state the NPC chose. */
+  onThink: scriptRef().optional().describe('Script run after every think with { npc, state }.'),
 });
 export type Npc = z.output<typeof NpcSchema>;
 

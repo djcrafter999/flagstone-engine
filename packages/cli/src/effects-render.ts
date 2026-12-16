@@ -7,6 +7,7 @@ import type { ServerMessage } from '@flagstone-engine/protocol';
 import type { EntityId } from '@flagstone-engine/schema';
 import { CHUNK_SIZE, type MapDef, type Project } from '@flagstone-engine/schema';
 import { clientContent } from '@flagstone-engine/server';
+import type { AnyScriptDef } from '@flagstone-engine/sim';
 import { TestWorld } from '@flagstone-engine/testkit';
 import { PNG } from 'pngjs';
 import type { EffectsRequest } from './effects-child.ts';
@@ -26,7 +27,7 @@ export class EffectsError extends Error {}
 
 /**
  * Draws a map's effects over its render (decision 0047): runs the game's
- * server for `ms` with a player on the map, collects what a client would
+ * server (with its scripts) for `ms` with a player on the map, collects what a client would
  * have (every entity of the instance, all tiles, the events the player
  * got), runs the client parts of the effect modules on it in a child
  * process (`--conditions=browser`, so the config imports client parts),
@@ -35,11 +36,12 @@ export class EffectsError extends Error {}
 export async function drawEffects(
   dir: string,
   project: Project,
+  scripts: readonly AnyScriptDef[],
   map: MapDef,
   image: PNG,
   options: EffectsOptions,
 ): Promise<string[]> {
-  const world = new TestWorld(project, { scripts: [] });
+  const world = new TestWorld(project, { scripts });
   let messages: ServerMessage[];
   let serverMs: number;
   let content: ReturnType<typeof clientContent>;

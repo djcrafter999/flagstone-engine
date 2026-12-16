@@ -1,4 +1,4 @@
-import { defineClient } from '@flagstone-engine/client';
+import { defineClient, directionForKey, isTyping } from '@flagstone-engine/client';
 import { MoveToIntent, Name } from '@flagstone-engine/sim';
 import { Vitals } from '@flagstone-engine/stats/shared';
 import { CombatState, combatModule, Died, Hit, Target, TargetIntent } from './shared.ts';
@@ -64,6 +64,17 @@ export const combat = defineClient(combatModule, (ctx): CombatClientApi => {
     chasing = null;
     void ctx.send(TargetIntent, { entity: null });
   });
+
+  // A move order of the player's own (a ground click or a movement key) stops
+  // the chase; the target stays, so attacks go on when it is in range again.
+  ctx.onTileClick((_tile, button) => {
+    if (button === 'primary') chasing = null;
+    return false;
+  });
+  if (typeof window !== 'undefined')
+    window.addEventListener('keydown', (event) => {
+      if (!isTyping(event.target) && directionForKey(event.code) !== undefined) chasing = null;
+    });
 
   // Keep walking after a target that moves away.
   let lastChase = 0;

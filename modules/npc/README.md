@@ -58,6 +58,9 @@ Definitions come from `@flagstone-engine/npc/shared`.
 | `leash` | 10 | Past this distance from home it drops the fight, walks home and heals. |
 | `fleeAt` | 0 | Runs from its attacker below this share of health. |
 
+NPCs stay on their map: they never walk onto a `portal` tile, and plan
+their walks around portals (decision 0071). Stairs work as for players.
+
 ## Spawners
 
 Place `npc_spawner` entities in a map's `entities.json`:

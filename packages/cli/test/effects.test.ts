@@ -159,3 +159,61 @@ describe('golden images of effects (map render --effects)', () => {
     await render('all', 'map', '--effects', 'all', '--time', '22:00', '--weather', 'test:rain');
   }, 30_000);
 });
+
+describe('map render --effects in a game with chat and scripts (#78)', () => {
+  // An NPC whose onThink script writes a chat line to everyone: the render
+  // needs the game's scripts, and the headless chat client gets a line.
+  const game = join(here, '.tmp', 'effects-chat-game');
+  beforeAll(() => {
+    rmSync(game, { recursive: true, force: true });
+    mkdirSync(join(game, 'scripts'), { recursive: true });
+    const spec = asciiGame(ROOM, {
+      files: {
+        'content/sprites/rat.sprite.json': {
+          image: 'hero.png',
+          frameWidth: 16,
+          frameHeight: 16,
+          animations: { idle: { frames: [0], ms: 100 } },
+        },
+        'content/npcs/rat.json': { name: 'Rat', sprite: 'test:rat', onThink: 'test:think' },
+      },
+      entities: [{ id: 'rats', type: 'npc_spawner', x: 8, y: 4, props: { npc: 'test:rat' } }],
+    });
+    writeGameFolder(spec, game);
+    writeFileSync(
+      join(game, 'scripts', 'think.ts'),
+      `import type {} from '@flagstone-engine/chat/shared';
+import { defineScript } from '@flagstone-engine/sim';
+
+export const think = defineScript('test:think', (ctx) => {
+  if (ctx.has('chat')) ctx.use('chat').system('The rat squeaks.', 'all');
+});
+`,
+    );
+    const config = JSON.stringify({ ...spec.config, server: { lingerMs: 0 } }, null, 2);
+    writeFileSync(
+      join(game, 'flagstone.config.ts'),
+      `import { chat } from '@flagstone-engine/chat';
+import { lighting } from '@flagstone-engine/lighting';
+import { npc } from '@flagstone-engine/npc';
+
+export default {
+  ...${config},
+  modules: [[chat, {}], [lighting, { startTime: '22:00' }], [npc, { thinkMs: 100 }]],
+};
+`,
+    );
+  });
+
+  it('draws the effects', async () => {
+    const out = join(game, 'all.png');
+    const err: string[] = [];
+    const lines: string[] = [];
+    const result = await runCli(['map', 'render', 'map', '--out', out, '--effects', 'all', '--json', '--dir', game], {
+      out: (t) => lines.push(t),
+      err: (t) => err.push(t),
+    });
+    expect({ code: result.code, output: err.join('') + lines.join('') }).toMatchObject({ code: 0 });
+    expect(JSON.parse(lines.join(''))).toMatchObject({ effects: expect.arrayContaining(['chat', 'lighting']) });
+  }, 30_000);
+});

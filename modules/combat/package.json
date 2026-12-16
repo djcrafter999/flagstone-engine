@@ -1,6 +1,6 @@
 {
   "name": "@flagstone-engine/combat",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "description": "Optional module: targets, auto-attack on a swing timer, melee and ranged, damage hook, threat, death and respawn.",
   "license": "MIT",
   "repository": {

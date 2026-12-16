@@ -1,6 +1,6 @@
 {
   "name": "@flagstone-engine/cli",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "description": "The `flagstone` command.",
   "license": "MIT",
   "repository": {
@@ -59,7 +59,9 @@
     "@types/pngjs": "6.0.5",
     "@flagstone-engine/testkit": "workspace:*",
     "@flagstone-engine/bots": "workspace:*",
+    "@flagstone-engine/chat": "workspace:*",
     "@flagstone-engine/lighting": "workspace:*",
+    "@flagstone-engine/npc": "workspace:*",
     "@flagstone-engine/particles": "workspace:*",
     "@flagstone-engine/weather": "workspace:*"
   },

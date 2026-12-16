@@ -59,9 +59,17 @@ const REASONS: Record<string, string> = {
 };
 const MAX_LINES = 200;
 
+/** A chat line; its element is made once the chat window is mounted (never in a headless client). */
+interface Line {
+  readonly channel: string;
+  readonly text: string;
+  readonly color: string;
+  el?: HTMLDivElement;
+}
+
 /** The chat window (bottom left): tabs, a log and an input line. Enter to type, Escape to stop. */
 export const chat = defineClient(chatModule, (ctx): ChatClientApi => {
-  const lines: { channel: string; el: HTMLDivElement }[] = [];
+  const lines: Line[] = [];
   const tabList: Tab[] = [...TABS];
   const colors: Record<string, string> = { ...COLORS };
   const aliases = new Map<string, string>();
@@ -72,16 +80,22 @@ export const chat = defineClient(chatModule, (ctx): ChatClientApi => {
   let lastWhisperFrom: string | undefined;
 
   const visible = (channel: string): boolean => tab.id === 'all' || channel === tab.id;
+  const lineEl = (line: Line): HTMLDivElement => {
+    if (line.el === undefined) {
+      line.el = document.createElement('div');
+      line.el.textContent = line.text;
+      line.el.style.color = line.color;
+    }
+    line.el.hidden = !visible(line.channel);
+    return line.el;
+  };
   const append = (channel: string, text: string, color: string): void => {
-    const el = document.createElement('div');
-    el.textContent = text;
-    el.style.color = color;
-    el.hidden = !visible(channel);
-    lines.push({ channel, el });
-    if (lines.length > MAX_LINES) lines.shift()?.el.remove();
+    const line: Line = { channel, text, color };
+    lines.push(line);
+    if (lines.length > MAX_LINES) lines.shift()?.el?.remove();
     if (log === undefined) return;
     const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 4;
-    log.append(el);
+    log.append(lineEl(line));
     if (atBottom) log.scrollTop = log.scrollHeight;
   };
   const print = (text: string, color = COLORS.system ?? '#8ad4ff'): void => append('system', text, color);
@@ -113,7 +127,7 @@ export const chat = defineClient(chatModule, (ctx): ChatClientApi => {
       b.addEventListener('click', () => {
         tab = t;
         for (const other of buttons) other.classList.toggle('active', other === b);
-        for (const l of lines) l.el.hidden = !visible(l.channel);
+        for (const l of lines) if (l.el !== undefined) l.el.hidden = !visible(l.channel);
         if (log !== undefined) log.scrollTop = log.scrollHeight;
       });
       return b;
@@ -202,7 +216,7 @@ export const chat = defineClient(chatModule, (ctx): ChatClientApi => {
       renderTabs();
       log = document.createElement('div');
       log.className = 'tw-chat-log';
-      log.append(...lines.map((l) => l.el));
+      log.append(...lines.map(lineEl));
       input = document.createElement('input');
       input.className = 'tw-chat-input';
       input.placeholder = 'Press Enter to chat, / for commands';

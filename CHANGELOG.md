@@ -6,6 +6,24 @@ come with upgrade notes.
 
 ## Unreleased
 
+## 1.1.3 - 2026-12-16
+
+- Fixed (`npc`): an NPC's `onThink` script did not run while the NPC was
+  chasing, returning home or fleeing, so it could not act in a fight. It
+  now runs after every think, with the state the NPC chose.
+- Fixed (`npc`): a wandering, chasing or fleeing NPC could walk onto a
+  portal and leave its map. NPCs now never step on a portal tile and walk
+  around them.
+- Fixed: `flagstone map render --effects` failed with TWC041 when the
+  game's content named a script (such as an NPC's `onThink`), or when a
+  chat line reached the player during the render. It now runs the game
+  with its scripts, and the chat client makes its window's elements only
+  once the window is shown.
+- Fixed (`combat`): with a target selected, the browser client walked the
+  player back to it every 400 ms, so walking away only worked after
+  Escape. A ground click or a movement key now stops following the
+  target; the target stays selected.
+
 ## 1.1.2 - 2026-12-16
 
 - Fixed: `flagstone build` (and, more rarely, other commands) could
