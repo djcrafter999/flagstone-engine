@@ -241,6 +241,33 @@ describe('floors, stairs, portals and triggers', () => {
     expect(cave?.entities.get(a, Movement)).toMatchObject({ path: [], step: null });
   });
 
+  it('re-planning around an entity never routes a walker into a portal its path avoided (public #7)', () => {
+    // The only way around the blocker at (3,1) is the portal at (3,2).
+    const t = setup(['#######', '#.....#', '#.....#', '#######'], {
+      entities: [{ id: 'door', type: 'portal', x: 3, y: 2, props: { to: { map: 'test:cave', x: 1, y: 1 } } }],
+      maps: { cave: { rows: ['####', '#..#', '####'] } },
+    });
+    const a = t.spawn(1, 1);
+    t.spawn(3, 1);
+    expect(t.send(a, 'core:moveTo', { x: 5, y: 1 })).toEqual({ ok: true });
+    const events = t.run(60);
+    expect(t.world.instanceOf(a)?.mapId).toBe(START_MAP);
+    expect(t.pos(a)).toEqual({ x: 2, y: 1, floor: 0 });
+    expect(events).toContainEqual({ name: 'core:moveBlocked', data: { entity: a, x: 3, y: 1, reason: 'occupied' } });
+  });
+
+  it('re-planning around an entity still reaches a portal that is the goal', () => {
+    const t = setup(['#######', '#.....#', '#.....#', '#######'], {
+      entities: [{ id: 'door', type: 'portal', x: 5, y: 1, props: { to: { map: 'test:cave', x: 1, y: 1 } } }],
+      maps: { cave: { rows: ['####', '#..#', '####'] } },
+    });
+    const a = t.spawn(1, 1);
+    t.spawn(3, 1);
+    expect(t.send(a, 'core:moveTo', { x: 5, y: 1 })).toEqual({ ok: true });
+    t.run(60);
+    expect(t.world.instanceOf(a)?.mapId).toBe('test:cave');
+  });
+
   it('a trigger emits an event when a step ends on it', () => {
     const t = setup(['#....#'], {
       entities: [{ id: 'bell', type: 'trigger', x: 3, y: 0, props: { onEnter: 'test:ring' } }],

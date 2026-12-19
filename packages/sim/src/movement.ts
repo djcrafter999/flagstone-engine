@@ -100,6 +100,31 @@ export function pathOn(
   });
 }
 
+/**
+ * The path around entities when the next tile of `path` is taken. It enters
+ * no portal that `path` does not enter: a walker whose path was planned
+ * around portals (an NPC) stays on its map (decision 0074).
+ */
+function replan(instance: MapInstance, id: EntityId, from: FloorPoint, path: readonly FloorPoint[]): FloorPoint[] {
+  const goal = path[path.length - 1];
+  if (goal === undefined) return [];
+  const planned = new Set(path.map((p) => `${p.x},${p.y},${p.floor}`));
+  const isPortal = (x: number, y: number, floor: number): boolean =>
+    instance.featuresAt(x, y, floor).some((f) => f.type === 'portal');
+  return (
+    findPath(from, goal, {
+      width: instance.grid.width,
+      height: instance.grid.height,
+      allowDiagonal: instance.allowDiagonal,
+      isBlocked: (x, y, floor) =>
+        !instance.isFree(x, y, floor, id) || (isPortal(x, y, floor) && !planned.has(`${x},${y},${floor}`)),
+      cost: (x, y, floor) => instance.grid.moveCost(x, y, floor),
+      minCost: instance.grid.minMoveCost,
+      link: (x, y, floor) => instance.stairsTarget(x, y, floor),
+    }) ?? []
+  );
+}
+
 /** If idle with a path, starts the next step; re-plans around entities once if the next tile is taken. */
 function advance(instance: MapInstance, id: EntityId): void {
   const mov = instance.entities.get(id, Movement);
@@ -109,8 +134,7 @@ function advance(instance: MapInstance, id: EntityId): void {
   if (next === undefined) return;
   let result = tryStart(instance, id, next, rest);
   if (result === 'occupied') {
-    const goal = mov.path[mov.path.length - 1] ?? next;
-    const [first, ...others] = pathOn(instance, id, pos, goal, true) ?? [];
+    const [first, ...others] = replan(instance, id, pos, mov.path);
     if (first !== undefined) result = tryStart(instance, id, first, others);
   }
   if (result !== 'ok') {

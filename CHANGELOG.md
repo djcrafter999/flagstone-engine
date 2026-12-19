@@ -6,6 +6,17 @@ come with upgrade notes.
 
 ## Unreleased
 
+## 1.2.1 - 2026-12-18
+
+- Fixed: an NPC that re-planned around another walker could still walk
+  through a portal and leave its map (the 1.1.3 fix covered only the
+  NPC's own walks). When the next tile of a path is taken, the re-plan
+  now enters no portal that the path did not already enter, so a player
+  walking to a portal still reaches it.
+- Fixed (`npc`): `spawn` (and spawners) could place an NPC on a portal
+  tile when the tiles around the spawn point were taken. Spawns, and flee
+  and chase targets, now skip portal tiles.
+
 ## 1.2.0 - 2026-12-16
 
 - Added: `flagstone capture <script> [dir]` plays a game from a script

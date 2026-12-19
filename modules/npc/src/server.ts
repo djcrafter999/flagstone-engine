@@ -6,6 +6,7 @@ import { defineServer } from '@flagstone-engine/server';
 import {
   Blocker,
   defineSystem,
+  type FloorPoint,
   findPath,
   type MapInstance,
   Movement,
@@ -61,6 +62,32 @@ export const npc = defineServer(npcModule, (ctx): NpcApi => {
   const isPortal = (instance: MapInstance, x: number, y: number, floor: number): boolean =>
     instance.featuresAt(x, y, floor).some((f) => f.type === 'portal');
 
+  /** The nearest free tile to `near` that is not a portal (as `findFreeTile`), or null. */
+  const freeTile = (instance: MapInstance, near: FloorPoint): FloorPoint | null => {
+    const { width, height } = instance.grid;
+    if (!instance.grid.hasFloor(near.floor)) return null;
+    const seen = new Set<number>([near.y * width + near.x]);
+    const queue: FloorPoint[] = [near];
+    for (let i = 0; i < queue.length; i++) {
+      const p = queue[i];
+      if (p === undefined) break;
+      if (instance.isFree(p.x, p.y, p.floor) && !isPortal(instance, p.x, p.y, p.floor)) return p;
+      for (const [dx, dy] of [
+        [0, -1],
+        [1, 0],
+        [0, 1],
+        [-1, 0],
+      ] as const) {
+        const x = p.x + dx;
+        const y = p.y + dy;
+        if (x < 0 || y < 0 || x >= width || y >= height || seen.has(y * width + x)) continue;
+        seen.add(y * width + x);
+        queue.push({ x, y, floor: p.floor });
+      }
+    }
+    return null;
+  };
+
   /** Walks an NPC towards a tile. NPCs never step on portals (they stay on their map). */
   const walk = (
     instance: MapInstance,
@@ -96,7 +123,7 @@ export const npc = defineServer(npcModule, (ctx): NpcApi => {
     spawner: string | null = null,
   ): EntityId | null => {
     const def = npcs.get(npcId);
-    const tile = def === undefined ? null : instance.findFreeTile(at);
+    const tile = def === undefined ? null : freeTile(instance, at);
     if (def === undefined || tile === null) return null;
     const id = instance.entities.create();
     instance.entities.set(id, Unsaved, {});
@@ -292,7 +319,7 @@ export const npc = defineServer(npcModule, (ctx): NpcApi => {
         mind.state = 'flee';
         const dx = Math.sign(pos.x - from.x) || 1;
         const dy = Math.sign(pos.y - from.y);
-        const away = instance.findFreeTile({
+        const away = freeTile(instance, {
           x: Math.max(0, Math.min(instance.map.meta.width - 1, pos.x + dx * 4)),
           y: Math.max(0, Math.min(instance.map.meta.height - 1, pos.y + dy * 4)),
           floor: pos.floor,
@@ -339,7 +366,7 @@ export const npc = defineServer(npcModule, (ctx): NpcApi => {
           const mov = instance.entities.get(id, Movement);
           const moving = mov !== undefined && (mov.path.length > 0 || mov.step !== null);
           if (moving && gf === tp.floor && chebyshev({ x: gx, y: gy }, tp) <= range) return;
-          const near = instance.findFreeTile({
+          const near = freeTile(instance, {
             x: tp.x + Math.sign(pos.x - tp.x),
             y: tp.y + Math.sign(pos.y - tp.y),
             floor: tp.floor,

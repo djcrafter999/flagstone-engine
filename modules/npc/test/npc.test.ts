@@ -151,6 +151,50 @@ describe('npc module', () => {
     world.close();
   });
 
+  for (const seed of [1, 2, 3, 4, 5])
+    it(`seed ${seed}: crowded wanderers re-planned around each other stay off a portal (public #7)`, async () => {
+      const f: Record<string, unknown> = files({ behaviour: { wander: 2, wanderChance: 1 } }, { count: 0 });
+      f['content/maps/map/entities.json'] = [
+        { id: 'door', type: 'portal', x: 12, y: 6, props: { to: { map: 'test:cave', x: 1, y: 1 } } },
+      ];
+      const world = await startGame(
+        asciiGame(ROOM, {
+          config: { modules: [[npc, { thinkMs: 100 }]], server: { lingerMs: 0 } },
+          files: f,
+          maps: { cave: { rows: ['######', '#....#', '#....#', '######'] } },
+        }),
+        { scripts: [died, think], seed },
+      );
+      const instance = world.server.world.instances.list().find((i) => i.mapId === 'test:map');
+      if (instance === undefined) throw new Error('no instance');
+      const api = world.server.modules.use('npc');
+      const rats = [0, 1, 2, 3, 4, 5].map(() => api.spawn(instance, 'test:rat', { x: 12, y: 5, floor: 0 }));
+      for (let s = 0; s < 300; s++) {
+        await world.advance({ seconds: 1 });
+        expect(
+          rats.map((id) => world.server.world.instanceOf(id as EntityId)?.mapId),
+          `after ${s} s`,
+        ).toEqual(rats.map(() => 'test:map'));
+      }
+      world.close();
+    });
+
+  it('never spawns an NPC on a portal, even when the tiles around it are taken (public #7)', async () => {
+    const f: Record<string, unknown> = files({}, { count: 0 });
+    f['content/maps/map/entities.json'] = [
+      { id: 'door', type: 'portal', x: 12, y: 6, props: { to: { map: 'test:cave', x: 1, y: 1 } } },
+    ];
+    const { world, instance, api } = await game([[npc, { thinkMs: 100 }]], f, {
+      cave: { rows: ['#####', '#...#', '#####'] },
+    });
+    const ids = [0, 1, 2, 3, 4, 5].map(() => api.spawn(instance, 'test:rat', { x: 12, y: 6, floor: 0 }));
+    for (const id of ids) {
+      const p = instance.entities.get(id as EntityId, Position);
+      expect(p === undefined ? undefined : `${p.x},${p.y}`).not.toBe('12,6');
+    }
+    world.close();
+  });
+
   it('aggroes on players in range, fights, and gives XP and owned loot on death', async () => {
     deaths.length = 0;
     const { world, instance, api } = await game(

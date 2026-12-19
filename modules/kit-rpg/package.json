@@ -1,6 +1,6 @@
 {
   "name": "@flagstone-engine/kit-rpg",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Preset: every RPG module with default configs, each overridable: modules: kitRpg({ ... }).",
   "license": "MIT",
   "repository": {

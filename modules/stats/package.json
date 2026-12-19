@@ -1,6 +1,6 @@
 {
   "name": "@flagstone-engine/stats",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Optional module: attributes, derived stats, resources with regeneration, levels and XP, modifiers.",
   "license": "MIT",
   "repository": {
