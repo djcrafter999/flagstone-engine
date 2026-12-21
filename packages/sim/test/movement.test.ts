@@ -1,6 +1,14 @@
 import type { EntityId } from '@flagstone-engine/schema';
 import { describe, expect, it } from 'vitest';
-import { createWorld, type IntentResult, Movement, Position, spawnCharacter, type World } from '../src/index.ts';
+import {
+  createWorld,
+  type IntentResult,
+  MoveBlockedEvent,
+  Movement,
+  Position,
+  spawnCharacter,
+  type World,
+} from '../src/index.ts';
 import { asciiGame, ROOM, START_MAP } from './fixture.ts';
 
 function setup(rows: readonly string[] = ROOM, options: { allowDiagonal?: boolean } = {}) {
@@ -143,5 +151,70 @@ describe('grid-step movement', () => {
     const a = t.spawn(1, 1);
     expect(t.send(a, 'nope:fly', {})).toEqual({ ok: false, code: 'unknown_intent' });
     expect(t.send(a, 'core:step', { dir: 'up' })).toEqual({ ok: false, code: 'invalid_data' });
+  });
+});
+
+describe("walkers in each other's way (decision 0075)", () => {
+  // A wall at x=4 with one door at (4,2).
+  const DOOR = ['#########', '#...#...#', '#.......#', '#...#...#', '#########'];
+
+  it('two walkers meeting head-on in a one-tile door both get through', () => {
+    const t = setup(DOOR);
+    const east = t.spawn(2, 2);
+    const west = t.spawn(6, 2);
+    const blocked: unknown[] = [];
+    t.world.onEvent(MoveBlockedEvent, (_i, e) => blocked.push(e));
+    expect(t.send(east, 'core:moveTo', { x: 7, y: 2 })).toEqual({ ok: true });
+    expect(t.send(west, 'core:moveTo', { x: 1, y: 2 })).toEqual({ ok: true });
+    t.run(120);
+    expect({ east: t.pos(east), west: t.pos(west) }).toEqual({ east: { x: 7, y: 2 }, west: { x: 1, y: 2 } });
+    expect(blocked).toEqual([]);
+  });
+
+  it('a walker follows another through a corridor without stopping', () => {
+    const t = setup(['#########', '#.......#', '#########']);
+    const follower = t.spawn(1, 1);
+    const leader = t.spawn(2, 1);
+    const blocked: unknown[] = [];
+    t.world.onEvent(MoveBlockedEvent, (_i, e) => blocked.push(e));
+    // The follower (lower ID) moves first each tick: it waits for the leader's tile instead of giving up.
+    const walk = (id: EntityId, xs: number[]) => {
+      const mov = t.instance.entities.get(id, Movement);
+      if (mov === undefined) throw new Error('no movement');
+      t.instance.entities.set(id, Movement, { ...mov, path: xs.map((x) => ({ x, y: 1, floor: 0 })) });
+    };
+    walk(leader, [3, 4, 5, 6, 7]);
+    walk(follower, [2, 3, 4, 5, 6]);
+    t.run(80);
+    expect({ follower: t.pos(follower), leader: t.pos(leader) }).toEqual({
+      follower: { x: 6, y: 1 },
+      leader: { x: 7, y: 1 },
+    });
+    expect(blocked).toEqual([]);
+  });
+
+  it('a re-plan around a walker standing in the only door searches near the walk, not the whole map', () => {
+    // 120x120, split by a wall at x=60 with one door at (60,60).
+    const rows = Array.from({ length: 120 }, (_, y) =>
+      Array.from({ length: 120 }, (_, x) =>
+        x === 0 || y === 0 || x === 119 || y === 119 || (x === 60 && y !== 60) ? '#' : '.',
+      ).join(''),
+    );
+    const t = setup(rows);
+    t.spawn(60, 60); // stands in the door
+    const walker = t.spawn(57, 60);
+    const blocked: unknown[] = [];
+    t.world.onEvent(MoveBlockedEvent, (_i, e) => blocked.push(e));
+    expect(t.send(walker, 'core:moveTo', { x: 63, y: 60 })).toEqual({ ok: true });
+    let calls = 0;
+    const isFree = t.instance.isFree.bind(t.instance);
+    t.instance.isFree = (...args: Parameters<typeof isFree>) => {
+      calls++;
+      return isFree(...args);
+    };
+    t.run(20);
+    expect(blocked).toHaveLength(1);
+    // A whole-map search expands 10 000 tiles (40 000 checks); the detour budget is 64 + 8 per tile of the path.
+    expect(calls).toBeLessThan(1000);
   });
 });

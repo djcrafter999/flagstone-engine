@@ -128,7 +128,11 @@ export interface ServerContext<M extends ModuleDef> extends ModuleAccess {
   findPlayer(name: string): PlayerInfo | undefined;
   /** Sends an event to some players' clients now, wherever they are (`'all'`: every playing client). */
   notify<S extends z.ZodType>(event: EventDef<S>, data: z.output<S>, to: readonly EntityId[] | 'all'): void;
-  /** Runs a game script by ID in an instance (a content field named it) and returns its result. Unknown IDs throw. */
+  /**
+   * Runs a game script by ID in an instance (a content field named it) and
+   * returns its result. Unknown IDs throw. Called during `setup`, the script
+   * runs once every module is set up, and this returns undefined.
+   */
   runScript(id: string, instance: MapInstance, args: unknown): unknown;
   /**
    * Saves these players' characters soon, in one transaction with every
@@ -227,6 +231,10 @@ export class ModuleHost implements ModuleAccess {
     const ids = new Set(modules.map((m) => m.def.id));
     const { world } = options;
     for (const m of modules) for (const c of Object.values(m.def.components ?? {})) world.components.register(c);
+    // Scripts asked for while modules are still being set up (an NPC spawner's
+    // onSpawn at boot) run once every module's API is enabled, so they may use any.
+    let booting = true;
+    const deferred: (() => void)[] = [];
     for (const m of modules) {
       const def = m.def;
       const id = def.id;
@@ -302,7 +310,12 @@ export class ModuleHost implements ModuleAccess {
           list.push(users);
           this.users.set(type, list);
         },
-        runScript: (scriptId, instance, args) => world.scripts.run(scriptId, instance, args),
+        runScript: (scriptId, instance, args) => {
+          if (!booting) return world.scripts.run(scriptId, instance, args);
+          if (!world.scripts.has(scriptId)) throw new Error(`Unknown script '${scriptId}'.`);
+          deferred.push(() => world.scripts.run(scriptId, instance, args));
+          return undefined;
+        },
         players: () => options.players?.() ?? [],
         findPlayer: (name) => {
           const lower = name.toLowerCase();
@@ -315,6 +328,8 @@ export class ModuleHost implements ModuleAccess {
       this.apis.set(id, api);
     }
     world.modules = this;
+    booting = false;
+    for (const run of deferred) run();
   }
 
   has(id: string): boolean {

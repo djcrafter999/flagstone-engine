@@ -1,11 +1,19 @@
 import type { EntityId, MapId } from '@flagstone-engine/schema';
 import { z } from 'zod';
-import { type Direction, DirectionSchema, type FloorPoint, Movement, Position, Transient } from './components.ts';
+import {
+  Blocker,
+  type Direction,
+  DirectionSchema,
+  type FloorPoint,
+  Movement,
+  Position,
+  Transient,
+} from './components.ts';
 import { defineEvent } from './events.ts';
 import { DIRECTION_OFFSETS } from './grid.ts';
 import type { MapInstance } from './instance.ts';
 import { defineIntent, OK, reject } from './intents.ts';
-import { findPath, type PathPoint } from './path.ts';
+import { findPath, PATH_BUDGET, type PathPoint } from './path.ts';
 import { defineSystem } from './systems.ts';
 import type { World } from './world.ts';
 
@@ -101,9 +109,20 @@ export function pathOn(
 }
 
 /**
+ * Search budget of a re-plan around entities: a detour near the walk, not the
+ * whole map. When the only way on is taken (a walker standing in a one-tile
+ * door) the search fails after this many tiles instead of `PATH_BUDGET`
+ * (decision 0075).
+ */
+function replanBudget(pathLength: number): number {
+  return Math.min(PATH_BUDGET, 64 + 8 * pathLength);
+}
+
+/**
  * The path around entities when the next tile of `path` is taken. It enters
  * no portal that `path` does not enter: a walker whose path was planned
- * around portals (an NPC) stays on its map (decision 0074).
+ * around portals (an NPC) stays on its map (decision 0074). The search is
+ * bounded by `replanBudget` (decision 0075).
  */
 function replan(instance: MapInstance, id: EntityId, from: FloorPoint, path: readonly FloorPoint[]): FloorPoint[] {
   const goal = path[path.length - 1];
@@ -121,21 +140,145 @@ function replan(instance: MapInstance, id: EntityId, from: FloorPoint, path: rea
       cost: (x, y, floor) => instance.grid.moveCost(x, y, floor),
       minCost: instance.grid.minMoveCost,
       link: (x, y, floor) => instance.stairsTarget(x, y, floor),
+      maxNodes: replanBudget(path.length),
     }) ?? []
   );
 }
 
-/** If idle with a path, starts the next step; re-plans around entities once if the next tile is taken. */
+const key = (p: { x: number; y: number; floor: number }): string => `${p.x},${p.y},${p.floor}`;
+
+/**
+ * Walkers that stepped aside for another (decision 0075): who they wait for
+ * and the tile they left, by instance. Not saved; a walker that loses this
+ * simply walks on.
+ */
+const yielding = new WeakMap<MapInstance, Map<EntityId, { readonly other: EntityId; readonly tile: string }>>();
+
+function yieldsOf(instance: MapInstance): Map<EntityId, { readonly other: EntityId; readonly tile: string }> {
+  let map = yielding.get(instance);
+  if (map === undefined) {
+    map = new Map();
+    yielding.set(instance, map);
+  }
+  return map;
+}
+
+/** True while a walker that stepped aside still waits for the other to pass the tile it left. */
+function stillYielding(instance: MapInstance, id: EntityId): boolean {
+  const y = yielding.get(instance)?.get(id);
+  if (y === undefined) return false;
+  const m = instance.entities.get(y.other, Movement);
+  const floor = instance.entities.get(y.other, Position)?.floor;
+  const stepping =
+    m?.step != null &&
+    floor !== undefined &&
+    (key({ ...m.step.to, floor }) === y.tile || key({ ...m.step.from, floor }) === y.tile);
+  const passing = m !== undefined && (stepping || m.path.some((p) => key(p) === y.tile));
+  if (!passing) yielding.get(instance)?.delete(id);
+  return passing;
+}
+
+/** The walkers that block movement on or into the tile, other than `except`. */
+function blockersAt(instance: MapInstance, x: number, y: number, floor: number, except: EntityId): EntityId[] {
+  return instance.index
+    .at(x, y, floor)
+    .filter((e) => e !== except && instance.entities.get(e, Blocker)?.movement === true);
+}
+
+/**
+ * A tile beside `at` that a walker may step aside to and come back from: free,
+ * next to it (not diagonal), not on `keepClear` (the other walker's way), and
+ * with no portal, trigger or stairs, so stepping aside does nothing else.
+ */
+function asideTile(
+  instance: MapInstance,
+  id: EntityId,
+  at: FloorPoint,
+  keepClear: ReadonlySet<string>,
+): FloorPoint | null {
+  for (const dir of ['north', 'east', 'south', 'west'] as const) {
+    const o = DIRECTION_OFFSETS[dir];
+    const p = { x: at.x + o.x, y: at.y + o.y, floor: at.floor };
+    if (!instance.grid.inBounds(p.x, p.y) || keepClear.has(key(p))) continue;
+    if (!instance.isFree(p.x, p.y, p.floor, id)) continue;
+    if (instance.featuresAt(p.x, p.y, p.floor).length > 0 || instance.stairsTarget(p.x, p.y, p.floor) !== null)
+      continue;
+    return p;
+  }
+  return null;
+}
+
+/**
+ * Two walkers meet head-on: `id`'s next tile holds `other`, an idle walker
+ * whose next tile is `id`'s. One of them steps aside onto a free tile off the
+ * other's way and comes back once the other has passed; `id` if it can, else
+ * `other` (decision 0075). False if neither can.
+ */
+function giveWay(instance: MapInstance, id: EntityId, pos: FloorPoint, path: readonly FloorPoint[]): boolean {
+  const next = path[0];
+  if (next === undefined) return false;
+  const [other, ...more] = blockersAt(instance, next.x, next.y, next.floor, id);
+  if (other === undefined || more.length > 0) return false;
+  const otherMov = instance.entities.get(other, Movement);
+  const otherPos = instance.entities.get(other, Position);
+  const otherNext = otherMov?.path[0];
+  if (otherMov === undefined || otherPos === undefined || otherMov.step !== null || otherNext === undefined)
+    return false;
+  if (otherNext.x !== pos.x || otherNext.y !== pos.y || otherNext.floor !== pos.floor) return false;
+  if (otherPos.x !== next.x || otherPos.y !== next.y || otherPos.floor !== next.floor) return false;
+  const here = { x: pos.x, y: pos.y, floor: pos.floor };
+  const mine = asideTile(instance, id, here, new Set(otherMov.path.map(key)));
+  if (mine !== null && tryStart(instance, id, mine, [here, ...path]) === 'ok') {
+    yieldsOf(instance).set(id, { other, tile: key(here) });
+    return true;
+  }
+  const theirs = asideTile(instance, other, next, new Set([key(here), ...path.map(key)]));
+  if (theirs === null || tryStart(instance, other, theirs, [next, ...otherMov.path]) !== 'ok') return false;
+  yieldsOf(instance).set(other, { other: id, tile: key(next) });
+  return true;
+}
+
+/**
+ * True if the tile is taken only by walkers that are moving on: in the middle
+ * of a step, or idle with a path and still to take their turn this tick
+ * (walkers move in ascending ID order). Waiting on those always ends: steps
+ * end, and a wait on a later walker never comes back round to an earlier one.
+ */
+function takenByMovers(instance: MapInstance, id: EntityId, at: FloorPoint, pos: FloorPoint): boolean {
+  const there = blockersAt(instance, at.x, at.y, at.floor, id);
+  return (
+    there.length > 0 &&
+    there.every((e) => {
+      const m = instance.entities.get(e, Movement);
+      if (m === undefined) return false;
+      if (m.step !== null) return true;
+      const n = m.path[0];
+      return e > id && n !== undefined && !(n.x === pos.x && n.y === pos.y && n.floor === pos.floor);
+    })
+  );
+}
+
+/**
+ * If idle with a path, starts the next step. If the next tile is taken it
+ * waits while the walkers there are moving on; otherwise it re-plans around
+ * entities once, and two walkers meeting head-on let one step aside
+ * (decision 0075).
+ */
 function advance(instance: MapInstance, id: EntityId): void {
   const mov = instance.entities.get(id, Movement);
   const pos = instance.entities.get(id, Position);
   if (mov === undefined || pos === undefined || mov.step !== null) return;
   const [next, ...rest] = mov.path;
-  if (next === undefined) return;
+  if (next === undefined || stillYielding(instance, id)) return;
   let result = tryStart(instance, id, next, rest);
+  if (result === 'occupied' && next.floor === pos.floor && takenByMovers(instance, id, next, pos)) return;
   if (result === 'occupied') {
     const [first, ...others] = replan(instance, id, pos, mov.path);
     if (first !== undefined) result = tryStart(instance, id, first, others);
+  }
+  if (result === 'occupied' && giveWay(instance, id, pos, mov.path)) {
+    // `id` stepped aside, or the other walker did and `id` waits for its tile.
+    return;
   }
   if (result !== 'ok') {
     instance.entities.set(id, Movement, { ...mov, path: [] });
@@ -188,6 +331,7 @@ function arrive(instance: MapInstance, id: EntityId): void {
 /** Registers the core movement intents and the movement system. */
 export function registerMovement(world: World): void {
   world.intents.register(StepIntent, (instance, id, { dir }) => {
+    yielding.get(instance)?.delete(id);
     const pos = instance.entities.get(id, Position);
     const mov = instance.entities.get(id, Movement);
     if (pos === undefined || mov === undefined) return reject('cannot_move');
@@ -205,6 +349,7 @@ export function registerMovement(world: World): void {
   });
 
   world.intents.register(MoveToIntent, (instance, id, { x, y, floor }) => {
+    yielding.get(instance)?.delete(id);
     const pos = instance.entities.get(id, Position);
     const mov = instance.entities.get(id, Movement);
     if (pos === undefined || mov === undefined) return reject('cannot_move');
@@ -222,6 +367,7 @@ export function registerMovement(world: World): void {
   });
 
   world.intents.register(StopIntent, (instance, id) => {
+    yielding.get(instance)?.delete(id);
     const mov = instance.entities.get(id, Movement);
     if (mov === undefined) return reject('cannot_move');
     if (mov.path.length > 0) instance.entities.set(id, Movement, { ...mov, path: [] });

@@ -37,7 +37,7 @@ export const ObjectiveSchema = z.union([
         map: ref('maps'),
         x: z.number().int().min(0),
         y: z.number().int().min(0),
-        floor: z.number().int().min(0).default(0),
+        floor: z.number().int().default(0),
         /** Tiles around the point that count. */
         radius: z.number().int().min(0).default(1).describe('Tiles around the point that count.'),
       })

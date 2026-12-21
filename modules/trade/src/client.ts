@@ -84,6 +84,9 @@ export const trade = defineClient(tradeModule, (ctx): TradeClientApi => {
     mount(el) {
       let last = '';
       ctx.onFrame(() => {
+        // A trade window with someone answers their request (asking back counts as accepting).
+        const open = current();
+        if (open !== null) asks.delete(open.partner);
         const key = JSON.stringify([...asks]);
         if (key === last) return;
         last = key;

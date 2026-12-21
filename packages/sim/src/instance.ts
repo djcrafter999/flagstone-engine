@@ -233,16 +233,27 @@ export class MapInstance {
     );
   }
 
-  /** The nearest free tile to `near` on its floor (breadth-first, fixed neighbour order), or null. */
+  /**
+   * The nearest free tile to `near` on its floor (breadth-first, fixed
+   * neighbour order), or null. `near` itself is taken when free; another
+   * tile is passed over if it holds a portal or a trigger, so an arrival
+   * that is pushed aside does not land on one (it would not fire), unless
+   * no other free tile is left.
+   */
   findFreeTile(near: FloorPoint): FloorPoint | null {
     const { width, height } = this.grid;
     if (!this.grid.hasFloor(near.floor)) return null;
+    if (this.isFree(near.x, near.y, near.floor)) return near;
     const seen = new Set<number>([near.y * width + near.x]);
     const queue: FloorPoint[] = [near];
+    let fallback: FloorPoint | null = null;
     for (let i = 0; i < queue.length; i++) {
       const p = queue[i];
       if (p === undefined) break;
-      if (this.isFree(p.x, p.y, p.floor)) return p;
+      if (i > 0 && this.isFree(p.x, p.y, p.floor)) {
+        if (!this.featuresAt(p.x, p.y, p.floor).some((f) => f.type === 'portal' || f.type === 'trigger')) return p;
+        fallback ??= p;
+      }
       for (const [dx, dy] of [
         [0, -1],
         [1, 0],
@@ -256,7 +267,7 @@ export class MapInstance {
         queue.push({ x, y, floor: p.floor });
       }
     }
-    return null;
+    return fallback;
   }
 
   /** The tile ID on a layer, with this instance's overrides. */

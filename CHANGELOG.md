@@ -6,6 +6,38 @@ come with upgrade notes.
 
 ## Unreleased
 
+## 1.2.2 - 2026-12-21
+
+- Fixed: a walker whose next tile was taken re-planned with a search over
+  the whole map (10,000 tiles). With the only way on taken, such as a
+  walker standing in a one-tile door, every attempt cost that much and
+  ticks slowed badly. The re-plan now searches for a detour near the
+  walk only.
+- Fixed: two walkers meeting head-on in a one-tile door stopped for good.
+  Now one steps aside (the one with room beside it), lets the other pass
+  and walks on. A walker whose next tile is being left by another walker
+  waits for it instead of stopping, so walkers follow each other through
+  corridors.
+- Fixed: a player sent to a taken tile (a transfer, a teleport, stairs)
+  could be put on a portal or trigger beside it, without it firing. The
+  nearest tile without a portal or trigger is used now, unless there is
+  no other free tile.
+- Fixed (`npc`): an `onSpawn` script that used another module's API
+  (`ctx.use('npc')`) stopped the server starting when a spawner placed
+  its NPC at boot. Scripts that modules run during start-up now run once
+  every module is set up.
+- Fixed (`audio`): `play` at a point without `to` reached nobody on a
+  map with an instance policy (such as `perParty`), because it looked only
+  in the map's shared copy. It reaches the players on that map, in every
+  copy.
+- Fixed (`quests`): a `reach` objective refused a `floor` below 0.
+- Fixed (`trade`): after accepting a trade by asking back with T, the
+  Trade requests panel kept the other player's request.
+- Fixed (`stats`): the client's `own()` and the character frame showed a
+  private resource's maximum as its current value.
+- Fixed (`client`): a window in the centre was drawn under corner panels
+  created after it.
+
 ## 1.2.1 - 2026-12-18
 
 - Fixed: an NPC that re-planned around another walker could still walk

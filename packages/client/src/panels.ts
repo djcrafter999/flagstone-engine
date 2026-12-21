@@ -8,7 +8,7 @@ const CSS = `
 .tw-dock-top-right { top: 8px; right: 8px; align-items: flex-end; }
 .tw-dock-bottom-left { bottom: 28px; left: 8px; }
 .tw-dock-bottom-right { bottom: 28px; right: 8px; align-items: flex-end; }
-.tw-dock-center { top: 50%; left: 50%; transform: translate(-50%, -50%); align-items: center; }
+.tw-dock-center { top: 50%; left: 50%; transform: translate(-50%, -50%); align-items: center; z-index: 1; }
 .tw-hud, .tw-window { pointer-events: auto; }
 .tw-window { background: rgba(20, 22, 30, 0.92); border: 1px solid #556; border-radius: 6px; min-width: 160px; }
 .tw-window-title { display: flex; justify-content: space-between; gap: 8px; padding: 3px 8px; background: #2c3040; border-radius: 6px 6px 0 0; font-weight: 600; }

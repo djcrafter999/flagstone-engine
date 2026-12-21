@@ -44,6 +44,10 @@ const files = (npcExtra: Record<string, unknown> = {}, spawner: Record<string, u
 });
 const deaths: unknown[] = [];
 const died = defineScript<{ npc: number; killer: number | null }>('test:died', (_ctx, a) => deaths.push(a.killer));
+const seen: number[] = [];
+const pair = defineScript<{ npc: number }>('test:pair', (ctx) => {
+  seen.push(ctx.use('npc').list(ctx.instance).length);
+});
 const thoughts: string[] = [];
 const think = defineScript<{ npc: number; state: string }>('test:think', (_ctx, a) => {
   thoughts.push(a.state);
@@ -51,7 +55,7 @@ const think = defineScript<{ npc: number; state: string }>('test:think', (_ctx, 
 
 async function game(modules: unknown[], f: Record<string, unknown> = files(), maps = {}) {
   const world = await startGame(asciiGame(ROOM, { config: { modules, server: { lingerMs: 0 } }, files: f, maps }), {
-    scripts: [died, think],
+    scripts: [died, think, pair],
   });
   const instance = world.server.world.instances.list().find((i) => i.mapId === 'test:map');
   if (instance === undefined) throw new Error('no instance');
@@ -65,6 +69,14 @@ const ALL = (cfg: Record<string, unknown> = {}) => [
 ];
 
 describe('npc module', () => {
+  it('starts when a spawner NPC placed at boot has an onSpawn script that uses the npc API (public #19)', async () => {
+    seen.length = 0;
+    const { instance, api } = await game([[npc, { thinkMs: 100 }]], files({ onSpawn: 'test:pair' }, { count: 2 }));
+    expect(api.list(instance)).toHaveLength(2);
+    // Both scripts ran once every module was set up, so both see both NPCs.
+    expect(seen).toEqual([2, 2]);
+  });
+
   it('follows live spawner changes: added, changed and removed spawners spawn and despawn', async () => {
     const { world, instance, api } = await game([[npc, { thinkMs: 100 }]], files({}, { count: 1, radius: 0 }));
     expect(api.list(instance)).toHaveLength(1);

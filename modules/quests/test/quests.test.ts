@@ -8,6 +8,7 @@ import { stats } from '@flagstone-engine/stats';
 import { asciiGame, startGame } from '@flagstone-engine/testkit';
 import { describe, expect, it } from 'vitest';
 import { quests } from '../src/server.ts';
+import { ObjectiveSchema } from '../src/shared.ts';
 
 // Player starts at (1,1); a rat spawner sits at (10,4).
 const ROOM = [
@@ -85,6 +86,10 @@ async function game(modules: unknown[] = ALL, f: Record<string, unknown> = files
 }
 
 describe('quests module', () => {
+  it('takes a reach objective on a floor below 0 (public #21)', () => {
+    expect(ObjectiveSchema.safeParse({ reach: { map: 'test:map', x: 5, y: 5, floor: -2 } }).success).toBe(true);
+  });
+
   it('runs a kill-then-collect quest through its stages, turn-in and rewards', async () => {
     thanked.length = 0;
     const { world, instance, api } = await game();

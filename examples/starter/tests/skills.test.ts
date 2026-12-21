@@ -24,8 +24,9 @@ scenario(
     await world.advance({ ms: 1600 });
     expect(stats.resource(me, 'health')?.current).toBeGreaterThan(hurt + 20);
 
-    // Walk to the south-east meadow, then within a few tiles of the nearest rat.
-    expect(await alice.moveTo(24, 28)).toEqual({ ok: true });
+    // Walk to the south-east meadow (a rat may stand on the very tile), then within a few tiles of the nearest rat.
+    await alice.moveTo(24, 28);
+    expect(Math.max(Math.abs(alice.self().x - 24), Math.abs(alice.self().y - 28))).toBeLessThanOrEqual(2);
     const nearest = () => {
       const self = alice.self();
       return alice

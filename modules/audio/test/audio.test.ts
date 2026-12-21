@@ -1,4 +1,5 @@
 import { headlessClient } from '@flagstone-engine/client';
+import type { EntityId } from '@flagstone-engine/schema';
 import { clientContent } from '@flagstone-engine/server';
 import { asciiGame, startGame } from '@flagstone-engine/testkit';
 import { describe, expect, it } from 'vitest';
@@ -56,12 +57,12 @@ function fakeBackend() {
   return { backend, played, volumes, unlock: () => backend.unlock() };
 }
 
-async function setup(properties: Record<string, unknown> = { music: 'test:town' }) {
+async function setup(properties: Record<string, unknown> = { music: 'test:town' }, cave: Record<string, unknown> = {}) {
   const spec = asciiGame(ROOM, {
     config: { modules: [[audio, {}]], server: { lingerMs: 0 } },
     files: FILES,
     properties,
-    maps: { cave: { rows: ROOM, properties: { music: { sound: 'test:cave', volume: 0.5 } } } },
+    maps: { cave: { rows: ROOM, properties: { music: { sound: 'test:cave', volume: 0.5 } }, ...cave } },
   });
   const world = await startGame({ ...spec, assets: ASSETS.map((f) => `content/sounds/${f}`) });
   const fake = fakeBackend();
@@ -133,6 +134,29 @@ describe('audio', () => {
     expect(fake.played[0]?.stopped).toBe(true);
     expect(fake.played.at(-1)).toMatchObject({ url: '/game/assets/content/sounds/cave.wav', loop: true });
     expect(fake.played.at(-1)?.ramps).toEqual([0.5]);
+    world.close();
+  });
+
+  it('a sound at a point on a perParty map reaches the players at that point (public #20)', async () => {
+    const { world } = await setup(undefined, { instancePolicy: 'own' });
+    // As perParty does: each player gets a copy of the cave of their own.
+    world.server.world.instances.registerPolicy('own', (r) => `own-${r.entity}`);
+    const [ada, bob] = await world.bots('ada', 'bob');
+    if (ada === undefined || bob === undefined) throw new Error('no bots');
+    world.command('teleport ada 3 1 0 test:cave');
+    await ada.waitFor(() => ada.mapId() === 'test:cave', { what: 'the cave' });
+    expect(world.server.world.instanceOf(ada.self().id as EntityId)?.instanceKey).toBe(`own-${ada.self().id}`);
+    const before = { ada: ada.events().length, bob: bob.events().length };
+    expect(world.server.modules.use('audio').play('test:hit', { x: 3, y: 1, floor: 0, map: 'test:cave' })).toBe(true);
+    await world.advance({ ticks: 2 });
+    const names = (b: typeof ada, from: number) =>
+      b
+        .events()
+        .slice(from)
+        .map((e) => e.name);
+    expect(names(ada, before.ada)).toContain('audio:play');
+    // Bob is in the town, not on the cave map.
+    expect(names(bob, before.bob)).not.toContain('audio:play');
     world.close();
   });
 

@@ -1,6 +1,9 @@
+import { headlessClient } from '@flagstone-engine/client';
 import type { EntityId } from '@flagstone-engine/schema';
+import { clientContent } from '@flagstone-engine/server';
 import { asciiGame, startGame } from '@flagstone-engine/testkit';
 import { describe, expect, it } from 'vitest';
+import { stats as statsClient } from '../src/client.ts';
 import { stats, statsMath } from '../src/server.ts';
 import { Depleted, LeveledUp, Stats, StatsConfigSchema, Vitals } from '../src/shared.ts';
 
@@ -113,6 +116,26 @@ describe('stats module', () => {
     expect(api.value(me, 'attack')).toBe(7);
     api.removeModifiers(me, 'gear');
     expect(api.resource(me, 'health')).toEqual({ current: 60, max: 60 });
+    world.close();
+  });
+
+  it("tells the owner's client the maxima of private resources too (public #23)", async () => {
+    const { world, api } = await game();
+    const bot = await world.bot('ada');
+    const me = bot.self().id as EntityId;
+    api.addModifier(me, { source: 'test:ring', target: 'mana', add: 15 });
+    api.change(me, 'mana', -20);
+    await world.advance({ ticks: 2 });
+    const client = headlessClient({
+      content: clientContent(world.server.project, 0, world.server.modules.contentTypes),
+      modules: [[statsClient, {}]],
+    });
+    for (const m of bot.received) client.receive(m);
+    const own = client.use('stats').own();
+    // Mana is not public: Vitals do not carry it, and its maximum is not its current value.
+    expect(own?.resources.mana).toEqual(api.resource(me, 'mana'));
+    expect(own?.resources.mana?.max).toBeGreaterThan(own?.resources.mana?.current ?? 0);
+    expect(own?.resources.health).toEqual(api.resource(me, 'health'));
     world.close();
   });
 

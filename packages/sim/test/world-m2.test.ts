@@ -268,6 +268,31 @@ describe('floors, stairs, portals and triggers', () => {
     expect(t.world.instanceOf(a)?.mapId).toBe('test:cave');
   });
 
+  it('an arrival on a taken tile is put beside it, not on a portal or trigger there (public #18)', () => {
+    // A transfer to (3,2): taken. North of it is a portal, east a trigger; the first plain tile is south.
+    const t = setup(['#######', '#.....#', '#.....#', '#.....#', '#######'], {
+      entities: [
+        { id: 'door', type: 'portal', x: 3, y: 1, props: { to: { map: 'test:cave', x: 1, y: 1 } } },
+        { id: 'bell', type: 'trigger', x: 4, y: 2, props: {} },
+      ],
+      maps: { cave: { rows: ['####', '#..#', '####'] } },
+    });
+    t.spawn(3, 2);
+    expect(t.instance.findFreeTile({ x: 3, y: 2, floor: 0 })).toEqual({ x: 3, y: 3, floor: 0 });
+    // The asked-for tile itself is used when free, whatever is on it.
+    expect(t.instance.findFreeTile({ x: 3, y: 1, floor: 0 })).toEqual({ x: 3, y: 1, floor: 0 });
+  });
+
+  it('an arrival still lands on a portal tile when no other tile is free', () => {
+    const t = setup(['#...#'], {
+      entities: [{ id: 'door', type: 'portal', x: 3, y: 0, props: { to: { map: 'test:cave', x: 1, y: 1 } } }],
+      maps: { cave: { rows: ['####', '#..#', '####'] } },
+    });
+    t.spawn(1, 0);
+    t.spawn(2, 0);
+    expect(t.instance.findFreeTile({ x: 2, y: 0, floor: 0 })).toEqual({ x: 3, y: 0, floor: 0 });
+  });
+
   it('a trigger emits an event when a step ends on it', () => {
     const t = setup(['#....#'], {
       entities: [{ id: 'bell', type: 'trigger', x: 3, y: 0, props: { onEnter: 'test:ring' } }],

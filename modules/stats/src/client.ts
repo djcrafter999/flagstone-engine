@@ -1,5 +1,6 @@
 import { defineClient } from '@flagstone-engine/client';
-import { LeveledUp, Stats, statsModule, Vitals } from './shared.ts';
+import { statsMathOf } from './math.ts';
+import { LeveledUp, Modifiers, Stats, statsModule, Vitals } from './shared.ts';
 
 /** The stats module's browser API: `ctx.use('stats')` in other client parts. */
 export interface StatsClientApi {
@@ -34,16 +35,20 @@ function bar(color: string): { root: HTMLElement; fill: HTMLElement; text: HTMLE
 /** The stats module's browser part: list it in `modules` in flagstone.config.ts. */
 export const stats = defineClient(statsModule, (ctx): StatsClientApi => {
   const config = ctx.config;
+  const math = statsMathOf(config);
   const own = (): ReturnType<StatsClientApi['own']> => {
     const self = ctx.self();
     const e = self === null ? undefined : ctx.entity(self);
     const s = e?.get(Stats);
     const v = e?.get(Vitals);
     if (s === undefined) return null;
+    // Vitals carry the maxima of public resources only; the others are worked
+    // out as the server does, from the owner's stats and modifiers.
+    const mods = e?.get(Modifiers)?.list ?? [];
     const resources: Record<string, { current: number; max: number }> = {};
     for (const r of Object.keys(config.resources)) {
       const current = s.resources[r] ?? 0;
-      resources[r] = { current, max: v?.bars[r]?.max ?? current };
+      resources[r] = { current, max: v?.bars[r]?.max ?? math.max(s, r, mods) };
     }
     return { level: s.level, xp: s.xp, xpToNext: config.xpCurve(s.level), resources };
   };
