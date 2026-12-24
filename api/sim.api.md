@@ -117,10 +117,12 @@ export declare class EntityStore {
     private dirty;
     private readonly allocate;
     private readonly watchers;
+    private readonly changeWatchers;
     private readonly destroyWatchers;
     constructor(allocate: () => EntityId);
     create(): EntityId;
     watch(def: ComponentDef, fn: (id: EntityId) => void): void;
+    watchChanges(fn: (id: EntityId, def: ComponentDef) => void): void;
     watchDestroy(fn: (id: EntityId) => void): void;
     extract(id: EntityId): [ComponentDef, unknown][];
     adopt(id: EntityId, components: readonly [ComponentDef, unknown][]): void;
@@ -309,6 +311,7 @@ export declare class MapInstance {
     private transfers;
     private readonly features;
     private readonly overrides;
+    private readonly tileWatchers;
     constructor(world: World, map: MapDef, instanceKey: string);
     refreshFeatures(): void;
     templateChanged(cells: readonly {
@@ -337,6 +340,7 @@ export declare class MapInstance {
     findFreeTile(near: FloorPoint): FloorPoint | null;
     tileAt(x: number, y: number, floor: number, layer: string): number;
     setTile(x: number, y: number, floor: number, layer: string, tile: number): void;
+    watchTiles(fn: (change: TileOverrideChange) => void): void;
     clearTile(x: number, y: number, floor: number, layer: string): void;
     tileOverrides(): {
         x: number;
@@ -742,6 +746,16 @@ export declare class TileGrid {
     blocksSight(x: number, y: number, floor?: number): boolean;
     isEmpty(x: number, y: number, floor?: number): boolean;
     moveCost(x: number, y: number, floor?: number): number;
+}
+```
+
+```ts
+export interface TileOverrideChange {
+    readonly x: number;
+    readonly y: number;
+    readonly floor: number;
+    readonly layer: string;
+    readonly tile: number | null;
 }
 ```
 

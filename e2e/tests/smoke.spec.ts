@@ -127,13 +127,28 @@ test('talking to the mayor gives a quest the tracker shows; the hotbar casts; th
   expect(errors.filter((e) => !e.includes('409'))).toEqual([]);
 });
 
+/**
+ * Waits until the page plays again. The character lingers for 5 s
+ * (playwright.config.ts) and resumes by itself; a slow CI runner can need
+ * longer than that, and then the page is right to show the lobby (#142).
+ */
+async function backInTheWorld(page: Page): Promise<void> {
+  await expect(app(page)).toHaveAttribute('data-state', /^(playing|lobby)$/, PAGE_LOAD);
+  if ((await app(page).getAttribute('data-state')) === 'lobby')
+    await page.getByRole('dialog', { name: 'Characters' }).getByRole('button', { name: 'Play' }).click();
+  await expect(app(page)).toHaveAttribute('data-state', 'playing', PAGE_LOAD);
+}
+
 test('register, create a character and play; a reload skips the login; a wrong password is explained (M3)', async ({
   page,
-}) => {
+}, testInfo) => {
   const errors = collectErrors(page);
+  // The server keeps accounts between attempts: a retry registers its own.
+  const username = `typed${testInfo.retry}`;
+  const character = testInfo.retry === 0 ? 'Typer' : 'Typist';
   await page.goto('/');
   await page.getByRole('button', { name: 'New here? Create an account' }).click();
-  await page.getByLabel('Username').fill('typed');
+  await page.getByLabel('Username').fill(username);
   await page.getByLabel('Password').fill('short');
   await page.getByRole('button', { name: 'Create account' }).click();
   // The browser's own validation keeps a short password from being sent.
@@ -143,29 +158,29 @@ test('register, create a character and play; a reload skips the login; a wrong p
   const characters = page.getByRole('dialog', { name: 'Characters' });
   await expect(characters).toContainText('No characters yet');
   await expect(app(page)).toHaveAttribute('data-state', 'lobby');
-  await page.getByPlaceholder('New character name').fill('Typer');
+  await page.getByPlaceholder('New character name').fill(character);
   await page.getByRole('button', { name: 'Create' }).click();
-  await expect(characters.getByRole('listitem')).toHaveText(/Typer/);
+  await expect(characters.getByRole('listitem')).toContainText(character);
   await characters.getByRole('button', { name: 'Play' }).click();
   await expect(app(page)).toHaveAttribute('data-state', 'playing', PAGE_LOAD);
-  await expect(page.locator('.tw-status')).toContainText('Playing as Typer');
+  await expect(page.locator('.tw-status')).toContainText(`Playing as ${character}`);
   await expect(characters).toHaveCount(0);
 
   // The token is remembered: a reload resumes (the character lingers) without a login.
   await page.reload();
-  await expect(app(page)).toHaveAttribute('data-state', 'playing', PAGE_LOAD);
+  await backInTheWorld(page);
   await expect(page.getByRole('form', { name: 'Log in' })).toHaveCount(0);
 
   // Without the token, the login form is back; a wrong password is explained.
   await page.evaluate(() => window.localStorage.clear());
   await page.reload();
-  await page.getByLabel('Username').fill('typed');
+  await page.getByLabel('Username').fill(username);
   await page.getByLabel('Password').fill('wrong password!');
   await page.getByRole('button', { name: 'Log in' }).click();
   await expect(page.getByRole('alert')).toHaveText('Wrong username or password.');
   await page.getByLabel('Password').fill('long enough password');
   await page.getByRole('button', { name: 'Log in' }).click();
-  await expect(app(page)).toHaveAttribute('data-state', 'playing', PAGE_LOAD);
+  await backInTheWorld(page);
   expect(errors.filter((e) => !e.includes('401'))).toEqual([]);
 });
 

@@ -35,6 +35,7 @@ export {
   instanceKeyOf,
   MapInstance,
   TileChangedEvent,
+  type TileOverrideChange,
   type TransferRequest,
   type TransferTarget,
 } from './instance.ts';

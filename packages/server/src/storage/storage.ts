@@ -82,6 +82,14 @@ export interface SavedTileOverride {
   readonly tile: number;
 }
 
+/** Which tile of an instance, without its value. */
+export type SavedTileCell = Omit<SavedTileOverride, 'tile'>;
+
+/**
+ * What to write of an instance. `entities` and `tiles` hold the whole state;
+ * `entityChanges` and `tileChanges` hold only what changed since the last
+ * save, and are sent only to a storage that says `savesChanges`.
+ */
 export interface InstanceSave {
   readonly mapId: string;
   readonly instance: string;
@@ -89,6 +97,10 @@ export interface InstanceSave {
   readonly entities?: readonly SavedEntity[];
   /** Replaces every saved tile override of the instance; omit to leave them. */
   readonly tiles?: readonly SavedTileOverride[];
+  /** Saved entities to add or replace by key, and keys to remove; every other one stays. */
+  readonly entityChanges?: { readonly set: readonly SavedEntity[]; readonly removed: readonly string[] };
+  /** Tile overrides to add or replace, and cells whose override goes; every other one stays. */
+  readonly tileChanges?: { readonly set: readonly SavedTileOverride[]; readonly removed: readonly SavedTileCell[] };
 }
 
 export interface InstanceRecord {
@@ -162,6 +174,12 @@ export interface Storage {
   deleteCharacter(id: number): void;
 
   // world saves
+  /**
+   * True if `save` applies `entityChanges` and `tileChanges`. Without it the
+   * server sends the whole state of every changed instance.
+   */
+  readonly savesChanges?: boolean;
+  /** Writes the batch's records in order, all of them or none. */
   save(batch: SaveBatch, now: number): void;
   loadInstance(mapId: string, instance: string): InstanceRecord | undefined;
   listInstances(): readonly { mapId: string; instance: string; savedAt: number }[];

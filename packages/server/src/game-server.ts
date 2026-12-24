@@ -29,19 +29,12 @@ import {
 import { Accounts } from './accounts.ts';
 import { type Actor, AdminCommands, type AdminHost, type CommandResult } from './admin.ts';
 import { chunkKeyString, chunksInView, InstanceChunks } from './chunks.ts';
+import { InstanceSaves, withSaves } from './instance-saves.ts';
 import { type EditorRef, LiveEditing, type ProjectWriter } from './live-editing.ts';
 import { ModuleHost } from './module-host.ts';
 import { captureComponents, restoreComponents } from './persistence.ts';
 import { SqliteStorage } from './storage/sqlite.ts';
-import type {
-  CharacterRecord,
-  CharacterSave,
-  InstanceSave,
-  Role,
-  SavedComponent,
-  SavedEntity,
-  Storage,
-} from './storage/storage.ts';
+import type { CharacterRecord, CharacterSave, InstanceSave, Role, SavedComponent, Storage } from './storage/storage.ts';
 import { type TickStats, TickTimes } from './tick-stats.ts';
 
 /** The server's view of one transport connection. */
@@ -181,11 +174,11 @@ export class GameServer {
   private readonly log: (line: string) => void;
   private readonly saveTicks: number;
   private readonly lingerTicks: number;
-  /** Instances with unsaved persistent changes, by instance key. */
-  private readonly dirtyInstances = new Set<string>();
+  /** What each running instance has to save, by instance key. */
+  private readonly instanceSaves = new Map<string, InstanceSaves>();
   /** Records of characters that left and instances that closed, written with the next save. */
   private readonly pendingCharacters = new Map<number, CharacterSave>();
-  private readonly pendingInstances = new Map<string, InstanceSave>();
+  private readonly pendingInstances = new Map<string, InstanceSave[]>();
   /** A tick is running: saves it asks for wait for its end, when every change is tracked. */
   private ticking = false;
   private saveAtTickEnd = false;
@@ -455,6 +448,7 @@ export class GameServer {
     if (!this.project.maps.has(mapId)) return `No map called ${mapId}.`;
     const instance = this.world.instance(mapId as MapId, key);
     const saved = this.storage.deleteInstance(mapId, key);
+    this.pendingInstances.delete(`${mapId}#${key}`);
     if (instance === undefined) return saved ? true : `No instance ${mapId}#${key} is running or saved.`;
     for (const t of instance.tileOverrides()) instance.clearTile(t.x, t.y, t.floor, t.layer);
     for (const id of instance.entities.ids()) {
@@ -462,8 +456,7 @@ export class GameServer {
       if (instance.entities.has(id, Unsaved)) continue;
       if (Object.keys(captureComponents(instance.entities, id)).length > 0) instance.entities.destroy(id);
     }
-    this.dirtyInstances.delete(instance.key);
-    this.pendingInstances.delete(instance.key);
+    this.instanceSaves.get(instance.key)?.reset();
     return true;
   }
 
@@ -632,24 +625,28 @@ export class GameServer {
       if (session.characterId !== null && (session.state === 'playing' || session.state === 'lingering'))
         playing.add(session.characterId);
     for (const [id, c] of this.pendingCharacters) if (!playing.has(id) && !characters.has(id)) characters.set(id, c);
-    const instances = new Map<string, InstanceSave>();
-    for (const key of [...this.dirtyInstances].sort()) {
-      const instance = this.world.instances.list().find((i) => i.key === key);
-      if (instance !== undefined) instances.set(key, this.instanceSave(instance));
+    // Closed instances first: one that opened again builds on what it left.
+    const instances = [...this.pendingInstances.values()].flat();
+    const trackers = [...this.instanceSaves.values()];
+    for (const t of trackers) {
+      const save = t.next(this.storage.savesChanges !== true);
+      if (save !== null) instances.push(save);
     }
-    for (const [key, i] of this.pendingInstances) if (!instances.has(key)) instances.set(key, i);
-    if (characters.size + instances.size === 0) return 0;
+    if (characters.size + instances.length === 0) {
+      for (const t of trackers) t.saved();
+      return 0;
+    }
     try {
-      this.storage.save({ characters: [...characters.values()], instances: [...instances.values()] }, this.now());
+      this.storage.save({ characters: [...characters.values()], instances }, this.now());
     } catch (e) {
       this.log(`save failed: ${e instanceof Error ? e.message : String(e)}`);
       return null;
     }
     for (const session of saved) session.dirty = false;
-    this.dirtyInstances.clear();
+    for (const t of trackers) t.saved();
     this.pendingCharacters.clear();
     this.pendingInstances.clear();
-    return characters.size + instances.size;
+    return characters.size + instances.length;
   }
 
   /**
@@ -682,21 +679,14 @@ export class GameServer {
     if (this.ownsStorage) this.storage.close();
   }
 
-  /** Marks sessions and instances whose persisted state changed this tick. */
+  /** Marks sessions whose character's persisted state changed this tick. Instances track their own (`InstanceSaves`). */
   private trackDirty(r: WorldTickResult['instances'][number]): void {
     const persisted = (ids: readonly string[]): boolean =>
       ids.some((id) => this.world.components.get(id)?.persist === true);
-    const meta = r.instance.map.meta;
-    let instanceDirty = false;
     for (const u of r.changes.updated) {
-      if (!persisted(u.components)) continue;
       const session = this.byEntity.get(u.id);
-      if (session !== undefined) session.dirty = true;
-      else if (meta.persistence.entities) instanceDirty = true;
+      if (session !== undefined && persisted(u.components)) session.dirty = true;
     }
-    if (meta.persistence.entities && r.changes.removed.some((id) => !this.byEntity.has(id))) instanceDirty = true;
-    if (meta.persistence.tiles && r.events.some((e) => e.name === TileChangedEvent.name)) instanceDirty = true;
-    if (instanceDirty) this.dirtyInstances.add(r.instance.key);
   }
 
   private characterSave(session: Session): CharacterSave | null {
@@ -715,62 +705,29 @@ export class GameServer {
     };
   }
 
-  /** The saved state of a persistent instance: what its map's `persistence` asks for. */
-  private instanceSave(instance: MapInstance): InstanceSave {
-    const { persistence } = instance.map.meta;
-    const save: { mapId: string; instance: string; entities?: SavedEntity[]; tiles?: InstanceSave['tiles'] } = {
-      mapId: instance.mapId,
-      instance: instance.instanceKey,
-    };
-    if (persistence.tiles) save.tiles = instance.tileOverrides();
-    if (persistence.entities) {
-      const entities: SavedEntity[] = [];
-      for (const id of instance.entities.ids()) {
-        if (instance.entities.get(id, PlayerControlled) !== undefined) continue;
-        if (instance.entities.has(id, Transient) || instance.entities.has(id, Unsaved)) continue;
-        const pos = instance.entities.get(id, Position);
-        if (pos === undefined) continue;
-        const components = captureComponents(instance.entities, id);
-        if (Object.keys(components).length === 0) continue;
-        entities.push({ key: `e${entities.length + 1}`, x: pos.x, y: pos.y, floor: pos.floor, components });
-      }
-      save.entities = entities;
-    }
-    return save;
-  }
-
-  /** Restores the saved tiles and entities of a new instance, if its map persists them. */
+  /** Restores the saved tiles and entities of a new instance, if its map persists them, and tracks its changes. */
   private restoreInstance(instance: MapInstance): void {
+    const saves = new InstanceSaves(instance);
+    this.instanceSaves.set(instance.key, saves);
+    // A character's change counts at once too, so a save between ticks has both sides of a moved item.
+    instance.entities.watchChanges((id, def) => {
+      const session = def.persist ? this.byEntity.get(id) : undefined;
+      if (session !== undefined) session.dirty = true;
+    });
     const { persistence } = instance.map.meta;
     if (!(persistence.tiles || persistence.entities)) return;
-    const record = this.storage.loadInstance(instance.mapId, instance.instanceKey);
-    if (record === undefined) return;
-    if (persistence.tiles) {
-      for (const t of record.tiles) {
-        try {
-          instance.setTile(t.x, t.y, t.floor, t.layer, t.tile);
-        } catch (e) {
-          this.log(
-            `${instance.key}: saved tile at (${t.x}, ${t.y}) skipped: ${e instanceof Error ? e.message : String(e)}`,
-          );
-        }
-      }
-    }
-    if (persistence.entities) {
-      for (const e of record.entities) {
-        const restored = restoreComponents(e.components, this.world.components);
-        for (const line of restored.problems) this.log(`${instance.key} entity ${e.key}: ${line}`);
-        const id = instance.entities.create();
-        for (const [def, value] of restored.values) instance.entities.set(id, def, value);
-      }
-    }
+    const stored = this.storage.loadInstance(instance.mapId, instance.instanceKey);
+    // It may have closed moments ago, with a save that is not written yet.
+    saves.restore(withSaves(stored, this.pendingInstances.get(instance.key) ?? []), this.log);
   }
 
   /** An instance is going away: a persistent one saves its changes first. */
   private instanceReleased(instance: MapInstance): void {
     this.chunks.delete(instance.key);
-    if (!this.dirtyInstances.delete(instance.key)) return;
-    this.pendingInstances.set(instance.key, this.instanceSave(instance));
+    const save = this.instanceSaves.get(instance.key)?.next(this.storage.savesChanges !== true) ?? null;
+    this.instanceSaves.delete(instance.key);
+    if (save === null) return;
+    this.pendingInstances.set(instance.key, [...(this.pendingInstances.get(instance.key) ?? []), save]);
     this.saveSoon();
   }
 

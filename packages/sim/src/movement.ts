@@ -13,7 +13,7 @@ import { defineEvent } from './events.ts';
 import { DIRECTION_OFFSETS } from './grid.ts';
 import type { MapInstance } from './instance.ts';
 import { defineIntent, OK, reject } from './intents.ts';
-import { findPath, PATH_BUDGET, type PathPoint } from './path.ts';
+import { findPath, PATH_BUDGET, type PathOptions, type PathPoint } from './path.ts';
 import { defineSystem } from './systems.ts';
 import type { World } from './world.ts';
 
@@ -118,34 +118,49 @@ function replanBudget(pathLength: number): number {
   return Math.min(PATH_BUDGET, 64 + 8 * pathLength);
 }
 
+const key = (p: { x: number; y: number; floor: number }): string => `${p.x},${p.y},${p.floor}`;
+
 /**
  * The path around entities when the next tile of `path` is taken. It enters
  * no portal that `path` does not enter: a walker whose path was planned
- * around portals (an NPC) stays on its map (decision 0074). The search is
- * bounded by `replanBudget` (decision 0075).
+ * around portals (an NPC) stays on its map (decision 0074).
+ *
+ * It looks for a new way to the goal first, then for the nearest way back
+ * onto `path` past the taken tile. The second search keeps a long walk going
+ * when walls make a new way to the goal cost more than its budget
+ * (decision 0077). Both are bounded by `replanBudget` (decision 0075).
  */
 function replan(instance: MapInstance, id: EntityId, from: FloorPoint, path: readonly FloorPoint[]): FloorPoint[] {
   const goal = path[path.length - 1];
   if (goal === undefined) return [];
-  const planned = new Set(path.map((p) => `${p.x},${p.y},${p.floor}`));
+  const planned = new Map(path.map((p, i) => [key(p), i]));
   const isPortal = (x: number, y: number, floor: number): boolean =>
     instance.featuresAt(x, y, floor).some((f) => f.type === 'portal');
-  return (
-    findPath(from, goal, {
-      width: instance.grid.width,
-      height: instance.grid.height,
-      allowDiagonal: instance.allowDiagonal,
-      isBlocked: (x, y, floor) =>
-        !instance.isFree(x, y, floor, id) || (isPortal(x, y, floor) && !planned.has(`${x},${y},${floor}`)),
-      cost: (x, y, floor) => instance.grid.moveCost(x, y, floor),
-      minCost: instance.grid.minMoveCost,
-      link: (x, y, floor) => instance.stairsTarget(x, y, floor),
-      maxNodes: replanBudget(path.length),
-    }) ?? []
-  );
+  const options: PathOptions = {
+    width: instance.grid.width,
+    height: instance.grid.height,
+    allowDiagonal: instance.allowDiagonal,
+    isBlocked: (x, y, floor) =>
+      !instance.isFree(x, y, floor, id) || (isPortal(x, y, floor) && !planned.has(key({ x, y, floor }))),
+    cost: (x, y, floor) => instance.grid.moveCost(x, y, floor),
+    minCost: instance.grid.minMoveCost,
+    link: (x, y, floor) => instance.stairsTarget(x, y, floor),
+    maxNodes: replanBudget(path.length),
+  };
+  const direct = findPath(from, goal, options);
+  if (direct !== null) return direct;
+  // Every tile of the path counts as an arrival (a link to the goal), so the
+  // search ends on the nearest one. `minCost: 0` turns the heuristic off: the
+  // distance to the goal says nothing about the way back to the path.
+  const back = findPath(from, goal, {
+    ...options,
+    minCost: 0,
+    link: (x, y, floor) => (planned.has(key({ x, y, floor })) ? goal : instance.stairsTarget(x, y, floor)),
+  });
+  const joined = back?.[back.length - 1];
+  if (back === null || joined === undefined) return [];
+  return [...back, ...path.slice((planned.get(key(joined)) ?? path.length) + 1)];
 }
-
-const key = (p: { x: number; y: number; floor: number }): string => `${p.x},${p.y},${p.floor}`;
 
 /**
  * Walkers that stepped aside for another (decision 0075): who they wait for

@@ -95,6 +95,7 @@ export {
   type SavedComponent,
   type SavedComponents,
   type SavedEntity,
+  type SavedTileCell,
   type SavedTileOverride,
   type Session,
   type Storage,

@@ -1,3 +1,5 @@
+import type { EntityId } from '@flagstone-engine/schema';
+import { Movement } from '@flagstone-engine/sim';
 import { describe, expect } from 'vitest';
 import { asciiGame, scenario } from '../src/index.ts';
 
@@ -60,6 +62,23 @@ describe('M1 acceptance', () => {
     await world.advance({ seconds: 2 });
     const positions = [a.self(), b.self()].map((e) => `${e.x},${e.y}`);
     expect(new Set(positions).size).toBe(2);
+  });
+
+  scenario('a bot walking behind a slow walker waits for it instead of giving up', async (t) => {
+    const world = await t.startGame(
+      asciiGame(['##########', '#........#', '##########'], { config: { startPosition: { x: 1, y: 1 } } }),
+    );
+    const [a, b] = await world.bots('alice', 'bob');
+    if (a === undefined || b === undefined) throw new Error('bots missing');
+    expect(b.self()).toMatchObject({ x: 2, y: 1 });
+    const instance = world.server.world.instances.list()[0];
+    const bob = b.self().id as EntityId;
+    const mov = instance?.entities.get(bob, Movement);
+    if (instance === undefined || mov === undefined) throw new Error('no movement');
+    // 40 ticks a tile: longer than all of moveTo's retries together.
+    instance.entities.set(bob, Movement, { ...mov, speedMs: 2000 });
+    expect(await b.intent('core:moveTo', { x: 5, y: 1, floor: 0 })).toEqual({ ok: true });
+    expect(await a.moveTo(4, 1)).toEqual({ ok: true });
   });
 
   scenario('determinism across the full stack: same seed and intents give the same hash', async (t) => {

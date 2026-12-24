@@ -56,7 +56,8 @@ freely licensed art, listed in `CREDITS.md`.
 ```text
 This project builds My Game, a Flagstone game, in <owner>/mygame.
 Follow CLAUDE.md in the repository. Work on a branch per issue and open
-a pull request; I merge. The backlog is the repository's issues.
+a pull request; merge it yourself once its checks pass. The backlog is
+the repository's issues.
 Engine problems are reported as issues on djcrafter999/flagstone-engine
 (public): never push there and never patch the engine in this game.
 Keep paid art out of public places: art packs stay in art-source/.

@@ -45,7 +45,8 @@ A Flagstone game (top-down, tile-based, multiplayer, in the browser).
   engine bug in the game. Stop and report it instead.
 - Report engine problems as an issue on
   [djcrafter999/flagstone-engine](https://github.com/djcrafter999/flagstone-engine/issues).
-  Search the open issues first. Include the engine version (from
+  Search the open and closed issues first: a closed one may name the
+  release that fixes it. Include the engine version (from
   `package-lock.json`), the command and its full output with the problem
   code, and a failing scenario test that shows the problem as the
   smallest repro. Never push to that repository.

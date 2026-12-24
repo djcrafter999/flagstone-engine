@@ -15,6 +15,7 @@
     "@flagstone-engine/stats": "workspace:*",
     "@flagstone-engine/testkit": "workspace:*",
     "@flagstone-engine/trade": "workspace:*",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "zod": "4.6.7"
   }
 }

@@ -2,7 +2,7 @@
  * One run of the crash test (tools/crash/test/crash.test.ts), in its own
  * process so that it can die as a server does: boots the crash game on a
  * SQLite file, plays ada and bob in simulated time (walk, drop, pick up,
- * trade, log out and back in) and dies by SIGKILL where the plan says.
+ * build walls, trade, log out and back in) and dies by SIGKILL where the plan says.
  * Appends one JSON line per tick and two per save (before, after) to the journal,
  * synchronously, so the journal holds everything up to the kill.
  *
@@ -28,6 +28,7 @@ import {
   START_GEMS,
   storedState,
   type WorldState,
+  wallCount,
 } from './game.ts';
 
 const [db, journal, planJson] = process.argv.slice(2);
@@ -114,6 +115,7 @@ function liveState(): WorldState {
   }
   known = characters;
   const ground: Record<string, number> = {};
+  const walls: Record<string, number> = {};
   for (const instance of instances) {
     if (!instance.map.meta.persistence.entities) continue;
     let n = 0;
@@ -122,8 +124,9 @@ function liveState(): WorldState {
       if (g?.item === GEM) n += g.count;
     }
     ground[`${instance.mapId}/${instance.instanceKey}`] = n;
+    walls[`${instance.mapId}/${instance.instanceKey}`] = wallCount(instance.tileOverrides());
   }
-  return { characters, ground };
+  return { characters, ground, walls };
 }
 
 // Every tick ends with a journal line, and an `atTick` plan dies after its tick.
@@ -175,6 +178,11 @@ const gemSlot = (bot: Bot): number =>
     .self()
     .get(Bag)
     ?.slots.findIndex((s) => s?.item === GEM) ?? -1;
+const gemCount = (bot: Bot): number =>
+  bot
+    .self()
+    .get(Bag)
+    ?.slots.reduce((n, s) => n + (s?.item === GEM ? s.count : 0), 0) ?? 0;
 const groundGem = (): number => {
   const instance = world.instance();
   for (const e of instance?.entities.with(GroundItem) ?? [])
@@ -192,6 +200,13 @@ for (let cycle = 0; ; cycle++) {
   await ok(dropper, 'inventory:drop', { bag: gemSlot(dropper), count: 1 });
   await world.advance({ ticks: 1 });
   await ok(finder, 'inventory:pickUp', { entity: groundGem() });
+  // Pay a gem for a wall; with three up, the poorer player takes the first down for its gem.
+  const [richer, poorer] = gemCount(ada) >= gemCount(bob) ? [ada, bob] : [bob, ada];
+  const up = (world.instance()?.tileOverrides() ?? []).map((t) => t.x);
+  const free = Array.from({ length: 10 }, (_, i) => 1 + ((cycle + i) % 10)).find((x) => !up.includes(x)) ?? 1;
+  await ok(richer, 'crash:wall', { x: free });
+  await world.advance({ ticks: 3 });
+  if (up.length >= 2) await ok(poorer, 'crash:wall', { x: up[0] });
   // Trade a gem for two coins, saved at once; the buyer alternates.
   const [buyer, seller] = cycle % 2 === 0 ? [ada, bob] : [bob, ada];
   await ok(ada, 'trade:request', { entity: id(bob) });

@@ -15,6 +15,7 @@
     "@flagstone-engine/protocol": "workspace:*",
     "@flagstone-engine/schema": "workspace:*",
     "@flagstone-engine/server": "workspace:*",
+    "@flagstone-engine/sim": "workspace:*",
     "@flagstone-engine/stats": "workspace:*",
     "@flagstone-engine/testkit": "workspace:*",
     "vitest": "5.1.2"

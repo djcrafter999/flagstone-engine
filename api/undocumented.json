@@ -189,7 +189,6 @@
   "@flagstone-engine/server:HostOptions",
   "@flagstone-engine/server:InspectResult",
   "@flagstone-engine/server:InstanceRecord",
-  "@flagstone-engine/server:InstanceSave",
   "@flagstone-engine/server:LiveEditingOptions",
   "@flagstone-engine/server:MigrationStatus",
   "@flagstone-engine/server:ModuleHostOptions",

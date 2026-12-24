@@ -145,6 +145,27 @@ Measured in headless Chromium with software WebGL (SwiftShader), both
 pinned to the same 2 cores of the cloud VM above, on 2026-12-14:
 **p95 3 ms**. The same test passes in CI for every release.
 
+## Saves
+
+`tools/load/scenarios/saves.load.ts` measures `server.save()`, which runs
+inside a tick, on maps of 200x200 tiles that already hold changed tiles and
+saved entities. SQLite file, Node.js 24.24, 4-vCPU cloud VM, 2026-12-24,
+median of 7:
+
+| Already saved | Changed since the last save | 1.2.2 | 1.3.0 |
+|---|---|---:|---:|
+| 1,000 tiles | 1 tile | 2.2 ms | under 0.1 ms |
+| 10,000 tiles | 1 tile | 23.6 ms | under 0.1 ms |
+| 30,000 tiles | 1 tile | 76.5 ms | under 0.1 ms |
+| 5,000 entities | 1 entity | 15.7 ms | under 0.1 ms |
+| 10,000 tiles and 5,000 entities | 1 tile | 38.3 ms | under 0.1 ms |
+| 20 maps with 10,000 tiles each | 1 tile on every map | 521 ms | 0.2 ms |
+| nothing | 1,000 tiles | 1.5 ms | 1.3 ms |
+| nothing | 10,000 tiles | 16.6 ms | 14.5 ms |
+
+What counts is how much changes within one save interval (10 seconds by
+default), over all maps together: about 1.5 ms per 1,000 tiles.
+
 ## Run it yourself
 
 From a checkout of the repository:
@@ -152,7 +173,7 @@ From a checkout of the repository:
 ```sh
 pnpm install
 pnpm build
-pnpm test:load                         # all three load tests, about 8 minutes
+pnpm test:load                         # all load tests, about 8 minutes
 taskset -c 0,1 pnpm test:load          # Linux: pinned to two cores
 LOAD_MINUTES=1 pnpm test:load          # a shorter WebSocket run
 LOAD_BOTS=200 pnpm test:load           # more players

@@ -6,6 +6,37 @@ come with upgrade notes.
 
 ## Unreleased
 
+## 1.3.0 - 2026-12-24
+
+- Fixed: a long walk around walls or over uneven ground stopped for good
+  (`core:moveBlocked`) at the first entity standing in its way, even with
+  free tiles beside it. 1.2.2 brought this in when it bounded the re-plan's
+  search. A walker that finds no new way to its goal within that bound now
+  looks for the nearest way back onto its own path, and walks on from there.
+- Fixed (`bots`): `moveTo` answered `stopped` while the bot's walk was only
+  waiting for a slower walker in front of it (since 1.2.2). Scenario tests
+  could fail on it.
+- Changed: a save writes only the tiles and entities that changed since the
+  last one, not everything the map has saved. One changed tile on a map
+  with 10,000 of them took 24 ms of a 50 ms tick and now takes under
+  0.1 ms. Saved worlds load as before, in both directions: nothing about
+  the database format changed.
+- Added: `MapInstance.watchTiles` and `EntityStore.watchChanges` report
+  every change to an instance's tile overrides and components. A custom
+  `Storage` that sets `savesChanges` receives `tileChanges` and
+  `entityChanges` in `InstanceSave`; one that does not gets whole states,
+  as before.
+- Fixed: a private instance that was entered again before its last save was
+  written lost the changes of that save.
+- Fixed: saved entities on a map lost the data of a module that was turned
+  off. It is kept, as it is for characters.
+- Changed: the `CLAUDE.md` that `flagstone new` writes says to search the
+  open and closed engine issues before reporting one, not only the open
+  ones.
+- Changed: the sample project instructions in "Start a game with Claude
+  Code" have Claude merge its own pull requests once their checks pass,
+  instead of leaving the merge to you.
+
 ## 1.2.2 - 2026-12-21
 
 - Fixed: a walker whose next tile was taken re-planned with a search over

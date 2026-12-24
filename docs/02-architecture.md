@@ -204,7 +204,9 @@ progress}`, `Sprite {spriteId, animation}`, `Blocker {movement, sight}`,
 `accounts`, `sessions`, `characters` (core columns + JSON of persisted
 components), `instances`, `instance_entities`, `instance_tile_overrides`,
 `module_kv`, `audit_log`, `schema_migrations`. Each persisted component
-carries its schema version; migrations run on load.
+carries its schema version; migrations run on load. A save writes the
+characters, tiles and entities that changed since the last one, in one
+transaction (decisions 0066 and 0076).
 
 ## Client
 

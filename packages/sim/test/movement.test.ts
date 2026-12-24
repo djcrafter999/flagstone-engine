@@ -217,4 +217,62 @@ describe("walkers in each other's way (decision 0075)", () => {
     // A whole-map search expands 10 000 tiles (40 000 checks); the detour budget is 64 + 8 per tile of the path.
     expect(calls).toBeLessThan(1000);
   });
+
+  /** 100x100 with walls every 20 columns and gaps at the top and bottom in turn: 466 tiles from (2,50) to (97,50). */
+  const ZIGZAG = Array.from({ length: 100 }, (_, y) =>
+    Array.from({ length: 100 }, (_, x) => {
+      const edge = x === 0 || y === 0 || x === 99 || y === 99;
+      const wall = x % 20 === 0 && (x % 40 === 0 ? y > 3 : y < 96);
+      return edge || wall ? '#' : '.';
+    }).join(''),
+  );
+
+  it('a long walk through walls goes round everyone who stands in its way (decision 0077)', () => {
+    const t = setup(ZIGZAG);
+    const a = t.spawn(2, 50);
+    const blocked: unknown[] = [];
+    t.world.onEvent(MoveBlockedEvent, (_i, e) => blocked.push(e));
+    expect(t.send(a, 'core:moveTo', { x: 97, y: 50 })).toEqual({ ok: true });
+    const path = t.instance.entities.get(a, Movement)?.path ?? [];
+    expect(path.length).toBeGreaterThan(400);
+    // Alone, in a row of three, and close to a corner.
+    for (const i of [3, 60, 150, 151, 152, 300, 440]) {
+      const p = path[i];
+      if (p === undefined) throw new Error('short path');
+      t.spawn(p.x, p.y);
+    }
+    t.run(4 * (path.length + 40));
+    expect(t.pos(a)).toEqual({ x: 97, y: 50 });
+    expect(blocked).toEqual([]);
+  });
+
+  it('a walk over open ground with uneven move costs goes round a walker on its first tile (decision 0077)', () => {
+    // From Cinderwatch: one row of mud makes the search for a new way to the goal outgrow its budget.
+    const t = setup(Array.from({ length: 26 }, (_, y) => (y === 1 ? '~' : '.').repeat(26)));
+    const a = t.spawn(24, 24);
+    t.spawn(24, 23);
+    expect(t.send(a, 'core:moveTo', { x: 0, y: 0 })).toEqual({ ok: true });
+    t.run(4 * 60);
+    expect(t.pos(a)).toEqual({ x: 0, y: 0 });
+  });
+
+  it('still stops at a taken door that is the only way on, after two bounded searches', () => {
+    const rows = ZIGZAG.map((row, y) => (y === 2 || y === 3 ? `${row.slice(0, 40)}#${row.slice(41)}` : row));
+    const t = setup(rows); // one tile, (40,1), is left of the first gap at the top
+    const a = t.spawn(38, 1);
+    t.spawn(40, 1);
+    const blocked: unknown[] = [];
+    t.world.onEvent(MoveBlockedEvent, (_i, e) => blocked.push(e));
+    let calls = 0;
+    const isFree = t.instance.isFree.bind(t.instance);
+    t.instance.isFree = (...args: Parameters<typeof isFree>) => {
+      calls++;
+      return isFree(...args);
+    };
+    expect(t.send(a, 'core:moveTo', { x: 45, y: 1 })).toEqual({ ok: true });
+    t.run(20);
+    expect(blocked).toHaveLength(1);
+    expect(t.pos(a)).toEqual({ x: 39, y: 1 });
+    expect(calls).toBeLessThan(1500);
+  });
 });

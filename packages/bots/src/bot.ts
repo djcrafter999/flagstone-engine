@@ -268,7 +268,9 @@ export class Bot {
           if (this.mapId() !== map) return true;
           const me = this.self();
           if (me.x === x && me.y === y && me.floor === floor && !me.moving) return true;
-          still = me.moving ? 0 : still + 1;
+          // Standing with a path left is waiting for a walker to clear the next tile (decision 0075).
+          const waiting = (me.get(Movement)?.path.length ?? 0) > 0;
+          still = me.moving || waiting ? 0 : still + 1;
           return still > 2;
         },
         { what: `arrival at (${x}, ${y})`, timeoutTicks },

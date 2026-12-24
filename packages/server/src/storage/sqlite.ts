@@ -103,6 +103,7 @@ function isUniqueViolation(e: unknown): boolean {
 /** Opens (and by default migrates) a SQLite database in WAL mode. */
 export class SqliteStorage implements Storage {
   readonly path: string;
+  readonly savesChanges: boolean = true;
   private readonly db: DatabaseSync;
   private readonly statements = new Map<string, StatementSync>();
 
@@ -397,6 +398,55 @@ export class SqliteStorage implements Storage {
           t.tile,
         );
       }
+    }
+    if (i.entityChanges) {
+      for (const key of i.entityChanges.removed)
+        this.run(
+          'DELETE FROM instance_entities WHERE map_id = ? AND instance = ? AND entity_key = ?',
+          i.mapId,
+          i.instance,
+          key,
+        );
+      for (const e of i.entityChanges.set)
+        this.run(
+          `INSERT INTO instance_entities (map_id, instance, entity_key, x, y, floor, components)
+           VALUES (?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT (map_id, instance, entity_key) DO UPDATE
+           SET x = excluded.x, y = excluded.y, floor = excluded.floor, components = excluded.components`,
+          i.mapId,
+          i.instance,
+          e.key,
+          e.x,
+          e.y,
+          e.floor,
+          JSON.stringify(e.components),
+        );
+    }
+    if (i.tileChanges) {
+      for (const t of i.tileChanges.removed)
+        this.run(
+          `DELETE FROM instance_tile_overrides
+           WHERE map_id = ? AND instance = ? AND floor = ? AND layer = ? AND x = ? AND y = ?`,
+          i.mapId,
+          i.instance,
+          t.floor,
+          t.layer,
+          t.x,
+          t.y,
+        );
+      for (const t of i.tileChanges.set)
+        this.run(
+          `INSERT INTO instance_tile_overrides (map_id, instance, floor, layer, x, y, tile)
+           VALUES (?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT (map_id, instance, floor, layer, x, y) DO UPDATE SET tile = excluded.tile`,
+          i.mapId,
+          i.instance,
+          t.floor,
+          t.layer,
+          t.x,
+          t.y,
+          t.tile,
+        );
     }
   }
 

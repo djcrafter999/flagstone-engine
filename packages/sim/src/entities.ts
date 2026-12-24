@@ -27,6 +27,7 @@ export class EntityStore {
 
   private readonly allocate: () => EntityId;
   private readonly watchers = new Map<string, ((id: EntityId) => void)[]>();
+  private readonly changeWatchers: ((id: EntityId, def: ComponentDef) => void)[] = [];
   private readonly destroyWatchers: ((id: EntityId) => void)[] = [];
 
   /** `allocate` is shared across instances so IDs are unique in the world. */
@@ -46,6 +47,11 @@ export class EntityStore {
     const list = this.watchers.get(def.id) ?? [];
     list.push(fn);
     this.watchers.set(def.id, list);
+  }
+
+  /** Calls `fn` after every `set` of any component. Used to know what to save. */
+  watchChanges(fn: (id: EntityId, def: ComponentDef) => void): void {
+    this.changeWatchers.push(fn);
   }
 
   /** Calls `fn` before an entity is destroyed (or moved to another store). */
@@ -116,6 +122,7 @@ export class EntityStore {
       set.add(def.id);
     }
     for (const fn of this.watchers.get(def.id) ?? []) fn(id);
+    for (const fn of this.changeWatchers) fn(id, def);
   }
 
   /** All living entities, ascending. */

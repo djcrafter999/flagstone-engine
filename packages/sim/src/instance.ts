@@ -40,6 +40,15 @@ export const TileChangedEvent = defineEvent({
   broadcast: true,
 });
 
+/** A tile override that was set, or removed (`tile` null) (`MapInstance.watchTiles`). */
+export interface TileOverrideChange {
+  readonly x: number;
+  readonly y: number;
+  readonly floor: number;
+  readonly layer: string;
+  readonly tile: number | null;
+}
+
 const featureKey = (x: number, y: number, floor: number): string => `${floor}:${x},${y}`;
 
 /**
@@ -63,6 +72,7 @@ export class MapInstance {
   private readonly features = new Map<string, PlacedEntity[]>();
   /** Tile overrides of this instance: `floor:x,y:layer` -> tile ID. */
   private readonly overrides = new Map<string, number>();
+  private readonly tileWatchers: ((change: TileOverrideChange) => void)[] = [];
 
   constructor(world: World, map: MapDef, instanceKey: string) {
     this.world = world;
@@ -284,11 +294,19 @@ export class MapInstance {
       throw new Error(`(${x}, ${y}) floor ${floor} is outside the map.`);
     if (!this.map.meta.layers.some((l) => l.id === layer)) throw new Error(`Unknown layer '${layer}'.`);
     const key = `${floor}:${x},${y}:${layer}`;
-    if (tile === getTile(this.map, floor, layer, x, y)) this.overrides.delete(key);
-    else this.overrides.set(key, tile);
+    const before = this.overrides.get(key);
+    const override = tile === getTile(this.map, floor, layer, x, y) ? undefined : tile;
+    if (override === undefined) this.overrides.delete(key);
+    else this.overrides.set(key, override);
+    if (override !== before) for (const fn of this.tileWatchers) fn({ x, y, floor, layer, tile: override ?? null });
     this.grid.recompute(this.world.project, this.map, x, y, floor, (l) => this.tileAt(x, y, floor, l));
     this.events.emit(TileChangedEvent, { x, y, floor, layer, tile });
     this.evictFromBlocked([{ x, y, floor }]);
+  }
+
+  /** Calls `fn` after every change to this instance's tile overrides. Used to know what to save. */
+  watchTiles(fn: (change: TileOverrideChange) => void): void {
+    this.tileWatchers.push(fn);
   }
 
   /** Removes this instance's override of a tile, so the template's tile shows again. */

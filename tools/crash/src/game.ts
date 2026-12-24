@@ -1,10 +1,20 @@
 import { combat } from '@flagstone-engine/combat';
 import { inventory } from '@flagstone-engine/inventory';
 import { Bag, GroundItem } from '@flagstone-engine/inventory/shared';
-import type { SaveBatch, SavedComponents, Storage } from '@flagstone-engine/server';
+import {
+  defineServer,
+  type InstanceSave,
+  type SaveBatch,
+  type SavedComponents,
+  type SavedEntity,
+  type SavedTileOverride,
+  type Storage,
+} from '@flagstone-engine/server';
+import { defineIntent, defineModule } from '@flagstone-engine/sim';
 import { stats } from '@flagstone-engine/stats';
 import { asciiGame, type GameFolderSpec } from '@flagstone-engine/testkit';
 import { trade } from '@flagstone-engine/trade';
+import { z } from 'zod';
 
 /** The crash test's game: one room that keeps what lies on its floor, two players, gems and coins. */
 export const TICK_RATE = 20;
@@ -16,9 +26,35 @@ export const GEM = 'test:gem';
 export const START_GEMS = 10;
 export const START_COINS = 100;
 
+/**
+ * Walls that cost a gem: `crash:wall` puts a wall tile on the map and takes
+ * a gem from the bag, or takes the wall down and gives the gem back. Both
+ * change in one tick, so a save that splits the map's tiles from the
+ * characters shows up as a gem too many or too few.
+ */
+export const WALL = 2;
+const WALL_ROW = 3;
+const WallIntent = defineIntent({ name: 'crash:wall', schema: z.strictObject({ x: z.number().int().min(1).max(10) }) });
+const walls = defineServer(
+  defineModule({ id: 'crash', version: '1.0.0', dependsOn: ['inventory'], intents: { WallIntent } }),
+  (ctx) => {
+    const items = ctx.use('inventory');
+    ctx.intent(WallIntent, (instance, entity, { x }) => {
+      if (instance.tileAt(x, WALL_ROW, 0, 'ground') === WALL) {
+        instance.clearTile(x, WALL_ROW, 0, 'ground');
+        items.give(entity, GEM, 1);
+      } else {
+        if (!items.take(entity, GEM, 1)) return { ok: false, code: 'no_gem' };
+        instance.setTile(x, WALL_ROW, 0, 'ground', WALL);
+      }
+      return { ok: true };
+    });
+  },
+);
+
 export function crashGame(): GameFolderSpec {
   return asciiGame(['############', '#..........#', '#..........#', '#..........#', '############'], {
-    persistence: { entities: true },
+    persistence: { entities: true, tiles: true },
     config: {
       tickRate: TICK_RATE,
       modules: [
@@ -26,6 +62,7 @@ export function crashGame(): GameFolderSpec {
         [inventory, { decayMs: 24 * 3_600_000 }],
         [combat, {}],
         [trade, {}],
+        [walls, {}],
       ],
       server: { lingerMs: 0, saveIntervalMs: SAVE_INTERVAL_MS },
     },
@@ -41,10 +78,11 @@ export interface CharacterState {
   readonly coins: number;
 }
 
-/** Characters by name and gems on the ground by `<map>/<instance>`. */
+/** Characters by name, and gems on the ground plus gems spent on walls by `<map>/<instance>`. */
 export interface WorldState {
   readonly characters: Readonly<Record<string, CharacterState>>;
   readonly ground: Readonly<Record<string, number>>;
+  readonly walls: Readonly<Record<string, number>>;
 }
 
 export function characterState(place: { x: number; y: number }, bag: unknown): CharacterState {
@@ -66,7 +104,23 @@ export function groundGems(entities: readonly { components: SavedComponents }[])
   return n;
 }
 
-/** What a save batch writes, in the same terms. */
+export const wallCount = (tiles: readonly { tile: number }[]): number => tiles.filter((t) => t.tile === WALL).length;
+
+/** An instance's tiles and entities once `save` is written over what the database holds now. */
+function afterSave(save: InstanceSave, storage: Storage): { entities: SavedEntity[]; tiles: SavedTileOverride[] } {
+  const now = storage.loadInstance(save.mapId, save.instance);
+  const gone = new Set(save.entityChanges?.removed);
+  const set = save.entityChanges?.set ?? [];
+  for (const e of set) gone.add(e.key);
+  const at = (t: { x: number; y: number }): string => `${t.x},${t.y}`;
+  const cells = new Set([...(save.tileChanges?.removed ?? []), ...(save.tileChanges?.set ?? [])].map(at));
+  return {
+    entities: [...(save.entities ?? now?.entities ?? []).filter((e) => !gone.has(e.key)), ...set],
+    tiles: [...(save.tiles ?? now?.tiles ?? []).filter((t) => !cells.has(at(t))), ...(save.tileChanges?.set ?? [])],
+  };
+}
+
+/** What the database holds of a save batch's records once it is written, in the same terms. */
 export function batchState(batch: SaveBatch, storage: Storage): WorldState {
   const characters: Record<string, CharacterState> = {};
   for (const c of batch.characters ?? []) {
@@ -74,9 +128,13 @@ export function batchState(batch: SaveBatch, storage: Storage): WorldState {
     characters[name] = characterState(c, savedBag(c.components));
   }
   const ground: Record<string, number> = {};
-  for (const i of batch.instances ?? [])
-    if (i.entities !== undefined) ground[`${i.mapId}/${i.instance}`] = groundGems(i.entities);
-  return { characters, ground };
+  const walls: Record<string, number> = {};
+  for (const i of batch.instances ?? []) {
+    const after = afterSave(i, storage);
+    ground[`${i.mapId}/${i.instance}`] = groundGems(after.entities);
+    walls[`${i.mapId}/${i.instance}`] = wallCount(after.tiles);
+  }
+  return { characters, ground, walls };
 }
 
 /** What the database holds. */
@@ -87,18 +145,24 @@ export function storedState(storage: Storage): WorldState {
     if (c !== undefined) characters[name] = characterState(c, savedBag(c.components));
   }
   const ground: Record<string, number> = {};
+  const walls: Record<string, number> = {};
   for (const i of storage.listInstances()) {
     const record = storage.loadInstance(i.mapId, i.instance);
     ground[`${i.mapId}/${i.instance}`] = groundGems(record?.entities ?? []);
+    walls[`${i.mapId}/${i.instance}`] = wallCount(record?.tiles ?? []);
   }
-  return { characters, ground };
+  return { characters, ground, walls };
 }
 
-/** The state without empty ground records, which a database may or may not have yet. */
+const nonZero = (counts: Readonly<Record<string, number>>): Record<string, number> =>
+  Object.fromEntries(Object.entries(counts).filter(([, n]) => n > 0));
+
+/** The state without empty ground and wall records, which a database may or may not have yet. */
 export function normalized(state: WorldState): WorldState {
   return {
     characters: state.characters,
-    ground: Object.fromEntries(Object.entries(state.ground).filter(([, n]) => n > 0)),
+    ground: nonZero(state.ground),
+    walls: nonZero(state.walls),
   };
 }
 
@@ -107,13 +171,15 @@ export function applySave(state: WorldState, save: WorldState): WorldState {
   return {
     characters: { ...state.characters, ...save.characters },
     ground: { ...state.ground, ...save.ground },
+    walls: { ...state.walls, ...save.walls },
   };
 }
 
 export function totals(state: WorldState): { gems: number; coins: number } {
   const chars = Object.values(state.characters);
+  const sum = (counts: Readonly<Record<string, number>>): number => Object.values(counts).reduce((n, g) => n + g, 0);
   return {
-    gems: chars.reduce((n, c) => n + c.gems, 0) + Object.values(state.ground).reduce((n, g) => n + g, 0),
+    gems: chars.reduce((n, c) => n + c.gems, 0) + sum(state.ground) + sum(state.walls),
     coins: chars.reduce((n, c) => n + c.coins, 0),
   };
 }

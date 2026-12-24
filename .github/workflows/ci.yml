@@ -165,6 +165,9 @@ jobs:
       - run: pnpm build
       - name: Install from tarballs, new, validate, test, build, start
         run: pnpm test:install --keep "$GAME"
+      - name: What listens on ports 80 and 443
+        # Caddy needs both; a busy one fails the next step without naming who has it.
+        run: sudo ss -tulpn '( sport = :80 or sport = :443 )'
       - name: Build the image and run it behind Caddy
         working-directory: ${{ github.workspace }}/../mygame
         run: |

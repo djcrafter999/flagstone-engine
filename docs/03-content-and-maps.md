@@ -156,6 +156,9 @@ are never saved with the instance.
   restores it at boot; a private instance when it is created again (its
   policy gives the same key) and saves it when it is released. The admin
   command `instance reset <map> [instance]` forgets it.
+- A save writes only the tiles and entities that changed since the last
+  one, so its cost follows the changes, not the size of the map
+  (`docs/performance.md`, "Saves").
 
 ### Instance policies
 

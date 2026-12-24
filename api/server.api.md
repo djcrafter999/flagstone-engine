@@ -270,7 +270,7 @@ export declare class GameServer {
     private readonly log;
     private readonly saveTicks;
     private readonly lingerTicks;
-    private readonly dirtyInstances;
+    private readonly instanceSaves;
     private readonly pendingCharacters;
     private readonly pendingInstances;
     private ticking;
@@ -308,7 +308,6 @@ export declare class GameServer {
     close(reason?: string): void;
     private trackDirty;
     private characterSave;
-    private instanceSave;
     private restoreInstance;
     private instanceReleased;
     private chunksOf;
@@ -434,6 +433,14 @@ export interface InstanceSave {
     readonly instance: string;
     readonly entities?: readonly SavedEntity[];
     readonly tiles?: readonly SavedTileOverride[];
+    readonly entityChanges?: {
+        readonly set: readonly SavedEntity[];
+        readonly removed: readonly string[];
+    };
+    readonly tileChanges?: {
+        readonly set: readonly SavedTileOverride[];
+        readonly removed: readonly SavedTileCell[];
+    };
 }
 ```
 
@@ -709,6 +716,10 @@ export interface SavedEntity {
 ```
 
 ```ts
+export type SavedTileCell = Omit<SavedTileOverride, 'tile'>;
+```
+
+```ts
 export interface SavedTileOverride {
     readonly floor: number;
     readonly layer: string;
@@ -787,6 +798,7 @@ export type SessionResult = {
 ```ts
 export declare class SqliteStorage implements Storage {
     readonly path: string;
+    readonly savesChanges: boolean;
     private readonly db;
     private readonly statements;
     constructor(options: SqliteStorageOptions);
@@ -881,6 +893,7 @@ export interface Storage {
     characterByName(name: string): CharacterRecord | undefined;
     createCharacter(c: NewCharacter, now: number): CharacterRecord | 'name_taken';
     deleteCharacter(id: number): void;
+    readonly savesChanges?: boolean;
     save(batch: SaveBatch, now: number): void;
     loadInstance(mapId: string, instance: string): InstanceRecord | undefined;
     listInstances(): readonly {
