@@ -147,4 +147,30 @@ describe('admin commands', () => {
     ).toThrow(/already registered/);
     world.close();
   });
+
+  it('checks the aliases of a command when it is registered (#151)', () => {
+    const command = (name: string, aliases: string[], role: 'player' | 'admin' = 'player') => ({
+      name,
+      role,
+      usage: '',
+      description: '',
+      aliases,
+      run: () => ({ ok: true, output: name }),
+    });
+    const commands = new AdminCommands();
+    commands.register(command('loop:plan', ['plan', 'p2']));
+    expect(commands.get('plan')?.name).toBe('loop:plan');
+    expect(() => commands.register(command('other:plan', ['x', 'plan']))).toThrow(
+      "Command 'other:plan' has the alias 'plan', which the command 'loop:plan' already uses. Choose another.",
+    );
+    // A refused command leaves nothing behind.
+    expect(commands.get('other:plan')).toBeUndefined();
+    expect(commands.get('x')).toBeUndefined();
+    expect(() => commands.register(command('a:kick', ['kick']))).toThrow(/the command 'kick' already uses/);
+    expect(() => commands.register(command('a:help', ['help']))).toThrow(/the command 'help' already uses/);
+    expect(() => commands.register(command('plan', []))).toThrow(/already an alias of 'loop:plan'/);
+    expect(() => commands.register(command('a:b', ['a:c']))).toThrow(/Use lowercase letters/);
+    expect(() => commands.register(command('a:b', ['Plan']))).toThrow(/Use lowercase letters/);
+    expect(() => commands.register(command('a:b', ['b'], 'admin'))).toThrow(/Only player commands take aliases/);
+  });
 });

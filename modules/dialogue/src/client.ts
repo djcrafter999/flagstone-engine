@@ -18,6 +18,9 @@ declare module '@flagstone-engine/client' {
   }
 }
 
+/** The second click of a double click doesn't answer a question shown this short a time ago. */
+const DOUBLE_CLICK_MS = 500;
+
 /** Clicks on an NPC with something to say talk instead of targeting it. */
 const CLICK_PRIORITY = 10;
 
@@ -48,8 +51,8 @@ export const dialogue = defineClient(dialogueModule, (ctx): DialogueClientApi =>
     pending = id;
     void ctx.send(MoveToIntent, { x: it.x, y: it.y, floor: it.floor });
   };
-  const choose = (choice: number): void => {
-    void ctx.send(ChooseIntent, { choice });
+  const answer = (choice: number, turn: number | undefined): void => {
+    void ctx.send(ChooseIntent, { choice, ...(turn === undefined ? {} : { turn }) });
   };
 
   ctx.onEntityClick((id) => {
@@ -107,6 +110,7 @@ export const dialogue = defineClient(dialogueModule, (ctx): DialogueClientApi =>
         text.textContent = open.text;
         text.dataset.dialogueText = '';
         text.style.cssText = 'white-space:pre-wrap;margin-bottom:8px';
+        const shownAt = performance.now();
         const list = document.createElement('div');
         list.style.cssText = 'display:flex;flex-direction:column;gap:3px';
         open.choices.forEach((c, i) => {
@@ -116,7 +120,10 @@ export const dialogue = defineClient(dialogueModule, (ctx): DialogueClientApi =>
           b.dataset.choice = String(i);
           b.style.cssText =
             'text-align:left;background:#1a1d27;color:#dde;border:1px solid #445;border-radius:4px;padding:3px 6px;cursor:pointer';
-          b.addEventListener('click', () => choose(i));
+          b.addEventListener('click', (event) => {
+            if (event.detail > 1 && performance.now() - shownAt < DOUBLE_CLICK_MS) return;
+            answer(i, open.turn);
+          });
           list.append(b);
         });
         el.replaceChildren(name, text, list);
@@ -126,5 +133,5 @@ export const dialogue = defineClient(dialogueModule, (ctx): DialogueClientApi =>
     },
   });
 
-  return { talkable, talk, choose };
+  return { talkable, talk, choose: (choice) => answer(choice, me()?.get(OpenDialogue)?.turn) };
 });

@@ -34,6 +34,8 @@ interface Session {
   readonly speaker: EntityId | null;
   node: string;
   shown: Shown[];
+  /** Which showing this is (see `OpenDialogue`). */
+  turn: number;
 }
 
 const fail = (code: string): Result => ({ ok: false, code });
@@ -58,6 +60,8 @@ export const dialogue = defineServer(dialogueModule, (ctx): DialogueApi => {
   const conditions = new Map<string, (scope: DialogueScope) => boolean>();
   const actions = new Map<string, (scope: DialogueScope) => void>();
   const sessions = new Map<EntityId, Session>();
+  /** Counts the nodes shown, to all players together, so no two showings share a number. */
+  let turns = 0;
   const warned = new Set<string>();
   const warnOnce = (key: string, line: string): void => {
     if (warned.has(key)) return;
@@ -189,9 +193,19 @@ export const dialogue = defineServer(dialogueModule, (ctx): DialogueApi => {
       texts.push(config.endText);
     }
     s.shown = shown;
+    turns += 1;
+    s.turn = turns;
     const name = speakerName(d, scope.instance, s.speaker);
     const text = n.text.replaceAll('{player}', playerName(player)).replaceAll('{speaker}', name);
-    const view: OpenDialogueValue = { dialogue: s.dialogue, node, speaker: s.speaker, name, text, choices: texts };
+    const view: OpenDialogueValue = {
+      dialogue: s.dialogue,
+      node,
+      speaker: s.speaker,
+      name,
+      text,
+      choices: texts,
+      turn: turns,
+    };
     scope.instance.entities.set(player, OpenDialogue, view);
   };
 
@@ -201,7 +215,7 @@ export const dialogue = defineServer(dialogueModule, (ctx): DialogueApi => {
     if (d === undefined) return fail('unknown_dialogue');
     if (instance === undefined) return fail('no_entity');
     end(player);
-    const s: Session = { dialogue: id, speaker, node: '', shown: [] };
+    const s: Session = { dialogue: id, speaker, node: '', shown: [], turn: 0 };
     sessions.set(player, s);
     const npcId = speaker === null ? undefined : npc?.npcOf(speaker);
     instance.events.emit(DialogueStarted, { player, dialogue: id, speaker, npc: npcId ?? null });
@@ -235,9 +249,10 @@ export const dialogue = defineServer(dialogueModule, (ctx): DialogueApi => {
     return open(player, id, speaker);
   };
 
-  const choose = (player: EntityId, choice: number): Result => {
+  const choose = (player: EntityId, choice: number, turn?: number): Result => {
     const s = sessions.get(player);
     if (s === undefined) return fail('not_talking');
+    if (turn !== undefined && turn !== s.turn) return fail('not_shown');
     const shown = s.shown[choice];
     const d = content.get(s.dialogue);
     const n = d?.nodes[s.node];
@@ -276,8 +291,8 @@ export const dialogue = defineServer(dialogueModule, (ctx): DialogueApi => {
     const r = talk(entity, speaker as EntityId);
     return r.ok ? OK : reject(r.code);
   });
-  ctx.intent(ChooseIntent, (_instance, entity, { choice }) => {
-    const r = choose(entity, choice);
+  ctx.intent(ChooseIntent, (_instance, entity, { choice, turn }) => {
+    const r = choose(entity, choice, turn);
     return r.ok ? OK : reject(r.code);
   });
   ctx.intent(CloseIntent, (_instance, entity) => {

@@ -51,7 +51,7 @@ export const CombatConfigSchema = z.strictObject({
     .describe(
       'Damage formula ({ attacker, target, attack, defense, rng }) => number; default max(1, attack - defense / 2 + 0..2).',
     ),
-  /** Where and how the dead come back: { delayMs, map?, x?, y?, floor, restore }. */
+  /** Where and how the dead come back: { delayMs, map?, x?, y?, floor, restore, resources }. */
   respawn: z
     .strictObject({
       /** Time from death to respawn. */
@@ -63,6 +63,17 @@ export const CombatConfigSchema = z.strictObject({
       floor: z.number().int().default(0),
       /** Share of each resource restored on respawn (0..1). */
       restore: z.number().min(0).max(1).default(1).describe('Share of each resource restored on respawn (0..1).'),
+      /** Per resource, instead of `restore`: a share (0..1), or `keep` to leave it as it is, e.g. `{ hunger: 'keep' }`. */
+      resources: z
+        .record(z.string(), z.union([z.number().min(0).max(1), z.literal('keep')]))
+        .refine((r) => r['health'] !== 'keep', {
+          path: ['health'],
+          message: "Health cannot be kept: a dead player has none. Use a share, e.g. 0.5, or leave it to 'restore'.",
+        })
+        .default({})
+        .describe(
+          "Per resource, instead of `restore`: a share (0..1), or `keep` to leave it as it is, e.g. `{ hunger: 'keep' }`.",
+        ),
     })
     .prefault({}),
   /** Intent name prefixes the dead may still send. */

@@ -46,7 +46,12 @@ tab's channel (All: local). Local lines also float over the speaker.
 | `/g <text>` | Global. |
 | `/w`, `/t`, `/whisper`, `/tell <name> <text>` | Whisper. |
 | `/r <text>` | Answers the last whisper. |
+| `/p <text>`, `/gu <text>` | Party and guild, with those modules. |
 | `/<anything else>` | Runs as a command line (`/help` lists those your role may run). |
+
+A module gives players a short command with `aliases` (`/plan` for
+`loop:plan`). The words above come first: an alias with one of those names
+works for bots and the console but not from the chat window.
 
 ## API (`ctx.use('chat')`)
 

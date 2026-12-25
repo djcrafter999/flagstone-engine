@@ -23,8 +23,16 @@ Definitions come from `@flagstone-engine/combat/shared`.
 | `combatMs` | 6000 | In combat this long after the last hit dealt or taken. |
 | `regenInCombat` | false | Whether health regenerates in combat. |
 | `damage` | `max(1, attack - defense / 2 + 0..2)` | `({ attacker, target, attack, defense, rng }) => number`. |
-| `respawn` | start position, 3 s, full | `{ delayMs, map?, x?, y?, floor, restore }`. |
+| `respawn` | start position, 3 s, full | `{ delayMs, map?, x?, y?, floor, restore, resources }`, below. |
 | `deadMayUse` | `['chat:']` | Intent prefixes the dead may still send; others are rejected with `dead`. |
+
+On respawn each resource goes to `restore` (0..1) times its maximum, and
+to at least 1. `respawn.resources` says otherwise for one resource: its own
+share, or `'keep'` to leave it as it is. Health cannot be kept.
+
+```ts
+[combat, { respawn: { restore: 0.5, resources: { hunger: 'keep', rage: 0 } } }]
+```
 
 ## Rules
 

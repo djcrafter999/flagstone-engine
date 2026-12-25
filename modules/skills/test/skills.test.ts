@@ -1,12 +1,12 @@
 import { combat } from '@flagstone-engine/combat';
 import { npc } from '@flagstone-engine/npc';
 import type { EntityId } from '@flagstone-engine/schema';
-import { Movement, Position, Transient } from '@flagstone-engine/sim';
+import { type AnyScriptDef, defineScript, Movement, Position, Transient } from '@flagstone-engine/sim';
 import { stats } from '@flagstone-engine/stats';
 import { asciiGame, startGame } from '@flagstone-engine/testkit';
 import { describe, expect, it } from 'vitest';
 import { skills } from '../src/server.ts';
-import { circleTiles, KnownSkills, SkillLanded, Statuses } from '../src/shared.ts';
+import { CastInterrupted, circleTiles, KnownSkills, SkillLanded, Statuses } from '../src/shared.ts';
 
 // A wall stands at (6, 3).
 const ROOM = [
@@ -53,6 +53,25 @@ const SKILLS: Record<string, unknown> = {
   poison: { name: 'Poison', range: 3, effects: [{ status: 'test:poison' }] },
   stun: { name: 'Stun', range: 3, effects: [{ status: 'test:stun' }] },
   blink: { name: 'Blink', targeting: 'tile', range: 5, effects: [{ teleport: true }] },
+  ritual: {
+    name: 'Ritual',
+    range: 5,
+    cost: { mana: 5 },
+    cooldownMs: 3000,
+    requires: 'test:gate',
+    refusals: { no_water: 'You need to stand near water.' },
+    effects: [{ damage: 3 }],
+  },
+  chant: {
+    name: 'Chant',
+    targeting: 'self',
+    affects: 'allies',
+    castMs: 1000,
+    cost: { mana: 5 },
+    cooldownMs: 3000,
+    requires: 'test:gate',
+    effects: [{ heal: 1 }],
+  },
   late: { name: 'Late', learnAtLevel: 2, targeting: 'self', effects: [{ heal: 1 }] },
 };
 
@@ -81,7 +100,27 @@ const files = () => ({
   'content/statuses/stun.json': { name: 'Stun', durationMs: 1000, prevents: ['move', 'cast'] },
 });
 
-async function game(config: Record<string, unknown> = {}) {
+interface Asked {
+  caster: EntityId;
+  skill: string;
+  x: number;
+  y: number;
+  floor: number;
+  target: EntityId | null;
+}
+
+/** What the `requires` script of Ritual and Chant answers, and what it was asked. */
+const gate = { answer: (): unknown => undefined, asked: [] as Asked[] };
+const scripts: AnyScriptDef[] = [
+  defineScript<Asked>('test:gate', (_ctx, args) => {
+    gate.asked.push(args);
+    return gate.answer();
+  }),
+];
+
+async function game(config: Record<string, unknown> = {}, log: (line: string) => void = () => {}) {
+  gate.answer = () => undefined;
+  gate.asked = [];
   const startingSkills = Object.keys(SKILLS)
     .filter((k) => k !== 'late')
     .map((k) => `test:${k}`);
@@ -91,7 +130,10 @@ async function game(config: Record<string, unknown> = {}) {
     [npc, { factions: { monsters: { hostileTo: [] } } }],
     [skills, { startingSkills, globalCooldownMs: 0, damage: ({ amount }: { amount: number }) => amount, ...config }],
   ];
-  const world = await startGame(asciiGame(ROOM, { config: { modules, server: { lingerMs: 0 } }, files: files() }));
+  const world = await startGame(asciiGame(ROOM, { config: { modules, server: { lingerMs: 0 } }, files: files() }), {
+    scripts,
+    log,
+  });
   const instance = world.instance();
   if (instance === undefined) throw new Error('no instance');
   const api = world.server.modules.use('skills');
@@ -235,6 +277,100 @@ describe('skills module', () => {
 
     expect(await bot.intent('skills:use', { skill: 'test:blink', x: 5, y: 7 })).toEqual({ ok: true });
     expect(instance.entities.get(me, Position)).toMatchObject({ x: 5, y: 7 });
+    world.close();
+  });
+
+  it('refuses through `requires` before it costs anything, for a player, an NPC and a module (#135)', async () => {
+    const { world, instance, api, s, spawn, health } = await game();
+    const bot = await world.bot('ada');
+    const me = bot.self().id as EntityId;
+    const dummy = spawn(4, 1);
+    const full = health(dummy);
+    const mana = (e: EntityId) => s.resource(e, 'mana')?.current ?? -1;
+    const [mine, theirs] = [mana(me), mana(dummy)];
+    const refused = { ok: false, code: 'no_water' };
+
+    gate.answer = () => 'no_water';
+    expect(await bot.intent('skills:use', { skill: 'test:ritual', entity: dummy })).toEqual(refused);
+    expect(gate.asked).toEqual([{ caster: me, skill: 'test:ritual', x: 4, y: 1, floor: 0, target: dummy }]);
+    expect(api.use(me, 'test:ritual', { entity: dummy })).toEqual(refused);
+    expect(api.use(dummy, 'test:chant', null, { learned: false })).toEqual(refused);
+    expect(gate.asked[2]).toMatchObject({ caster: dummy, target: dummy });
+    expect([mana(me), mana(dummy), health(dummy)]).toEqual([mine, theirs, full]);
+    expect([api.cooldown(me, 'test:ritual'), api.cooldown(dummy, 'test:chant')]).toEqual([0, 0]);
+
+    // Refused at the start, a cast never begins.
+    const casts = () => bot.events().filter((e) => e.name === 'skills:castStarted').length;
+    expect(await bot.intent('skills:use', { skill: 'test:chant' })).toEqual(refused);
+    await world.advance({ ticks: 2 });
+    expect(casts()).toBe(0);
+
+    // The engine's own checks come first: the script is not asked for a target out of range.
+    const asked = gate.asked.length;
+    expect(api.use(me, 'test:ritual', { entity: spawn(13, 8) })).toEqual({ ok: false, code: 'out_of_range' });
+    expect(gate.asked).toHaveLength(asked);
+
+    gate.answer = () => undefined;
+    expect(await bot.intent('skills:use', { skill: 'test:ritual', entity: dummy })).toEqual({ ok: true });
+    expect(mana(me)).toBe(mine - 5);
+    expect(health(dummy)).toBe(full - 3);
+    expect(api.cooldown(me, 'test:ritual')).toBe(3000);
+    expect(instance.entities.exists(dummy)).toBe(true);
+    world.close();
+  });
+
+  it('asks `requires` again when a cast ends; a refusal there interrupts it unpaid (#135)', async () => {
+    const { world, instance, api, s } = await game();
+    const bot = await world.bot('ada');
+    const me = bot.self().id as EntityId;
+    const mana = s.resource(me, 'mana')?.current ?? 0;
+    const interrupted: string[] = [];
+    instance.events.on(CastInterrupted, (e) => interrupted.push(e.reason));
+
+    expect(await bot.intent('skills:use', { skill: 'test:chant' })).toEqual({ ok: true });
+    gate.answer = () => 'no_water';
+    await world.advance({ ms: 500 });
+    expect(gate.asked).toHaveLength(1); // not while the cast runs
+    await world.advance({ ms: 600 });
+    expect(gate.asked).toHaveLength(2);
+    expect(gate.asked[1]).toEqual(gate.asked[0]);
+    expect(interrupted).toEqual(['no_water']);
+    expect(s.resource(me, 'mana')?.current).toBe(mana);
+    expect(api.cooldown(me, 'test:chant')).toBe(0);
+
+    gate.answer = () => undefined;
+    expect(await bot.intent('skills:use', { skill: 'test:chant' })).toEqual({ ok: true });
+    await world.advance({ ms: 1100 });
+    expect(s.resource(me, 'mana')?.current).toBe(mana - 5);
+    expect(interrupted).toHaveLength(1);
+    world.close();
+  });
+
+  it('refuses and logs once when a `requires` script throws or answers with no code (#135)', async () => {
+    const lines: string[] = [];
+    const { world, api, s } = await game({}, (line) => lines.push(line));
+    const bot = await world.bot('ada');
+    const me = bot.self().id as EntityId;
+    const mana = s.resource(me, 'mana')?.current;
+    const failed = { ok: false, code: 'requires_failed' };
+    const said = () => lines.filter((l) => l.includes("'test:gate'"));
+
+    gate.answer = () => {
+      throw new Error('boom');
+    };
+    expect(api.use(me, 'test:ritual', { entity: me })).toEqual({ ok: false, code: 'bad_target' });
+    expect(await bot.intent('skills:use', { skill: 'test:chant' })).toEqual(failed);
+    expect(await bot.intent('skills:use', { skill: 'test:chant' })).toEqual(failed);
+    expect(said()).toHaveLength(1);
+    expect(said()[0]).toContain("Skill 'test:chant' was refused: its requires script 'test:gate' threw: boom.");
+    for (const answer of [true, false, '', 0]) {
+      gate.answer = () => answer;
+      expect(api.use(me, 'test:chant', null)).toEqual(failed);
+    }
+    expect(said()).toHaveLength(4); // a boolean twice is one problem
+    gate.answer = () => null;
+    expect(api.use(me, 'test:chant', null)).toEqual({ ok: true });
+    expect(s.resource(me, 'mana')?.current).toBe(mana);
     world.close();
   });
 

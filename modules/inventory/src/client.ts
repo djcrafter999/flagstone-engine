@@ -2,15 +2,21 @@ import { defineClient } from '@flagstone-engine/client';
 import { MoveToIntent } from '@flagstone-engine/sim';
 import {
   Bag,
+  CloseContainerIntent,
+  ContainerWindow,
+  type ContainerWindowValue,
   DropIntent,
   Equipment,
   GroundItem,
   type Item,
   inventoryModule,
   MoveIntent,
+  OpenContainerIntent,
   PickedUp,
   PickUpIntent,
   type SlotRef,
+  StoreIntent,
+  type StoreRef,
   UseIntent,
 } from './shared.ts';
 
@@ -23,6 +29,8 @@ export interface InventoryClientApi {
   readonly currencyName: string;
   /** Picks up a ground item, walking next to it first if needed. */
   pickUp(entity: number): void;
+  /** Opens a container (a built chest), walking next to it first if needed. */
+  openContainer(entity: number): void;
 }
 
 declare module '@flagstone-engine/client' {
@@ -34,6 +42,18 @@ declare module '@flagstone-engine/client' {
 const SLOT_CSS =
   'width:36px;height:36px;border:1px solid #556;border-radius:4px;background:#1a1d27;position:relative;display:flex;align-items:center;justify-content:center;cursor:default';
 
+/** A slot of the bag, the equipment or the open container. */
+type AnyRef = SlotRef | StoreRef;
+
+const CONTAINER_REASONS: Readonly<Record<string, string>> = {
+  too_far: 'Too far away',
+  not_yours: 'Not yours',
+  not_your_plot: 'Not your plot',
+  not_here: 'It cannot be used here',
+  stack_full: 'That stack is full',
+  bad_slot: 'Nothing more fits there',
+};
+
 /** The inventory module's browser part: list it in `modules` in flagstone.config.ts. */
 export const inventory = defineClient(inventoryModule, (ctx): InventoryClientApi => {
   const { config } = ctx;
@@ -41,10 +61,11 @@ export const inventory = defineClient(inventoryModule, (ctx): InventoryClientApi
   const name = (id: string): string => items.get(id)?.name ?? id;
 
   /** One slot: icon, count, tooltip; drag source and drop target. */
-  const slotView = (ref: SlotRef, stack: { item: string; count: number } | null, label: string): HTMLElement => {
+  const slotView = (ref: AnyRef, stack: { item: string; count: number } | null, label: string): HTMLElement => {
     const el = document.createElement('div');
     el.style.cssText = SLOT_CSS;
-    el.dataset.slot = 'bag' in ref ? `bag:${ref.bag}` : `equip:${ref.equip}`;
+    el.dataset.slot =
+      'bag' in ref ? `bag:${ref.bag}` : 'equip' in ref ? `equip:${ref.equip}` : `container:${ref.container}`;
     if (stack !== null) {
       const def = items.get(stack.item);
       el.dataset.item = stack.item;
@@ -69,9 +90,23 @@ export const inventory = defineClient(inventoryModule, (ctx): InventoryClientApi
     el.addEventListener('drop', (e) => {
       e.preventDefault();
       const from = parseRef(e.dataTransfer?.getData('application/x-tw-slot'));
-      if (from !== null) void ctx.send(MoveIntent, { from, to: ref });
+      if (from !== null) move(from, ref);
     });
     return el;
+  };
+  const move = (from: AnyRef, to: AnyRef): void => {
+    if (!('container' in from) && !('container' in to)) {
+      void ctx.send(MoveIntent, { from, to });
+      return;
+    }
+    // Equipment goes through the bag.
+    const open = container();
+    if (open !== null && !('equip' in from) && !('equip' in to))
+      void ctx.send(StoreIntent, { entity: open.entity, from, to }).then(said);
+  };
+  const said = (r: { ok: boolean; code?: string }): void => {
+    const self = ctx.self();
+    if (!r.ok && self !== null) ctx.floatText(self, CONTAINER_REASONS[r.code ?? ''] ?? r.code ?? 'No', '#ff9e9e', 1200);
   };
 
   const own = () => {
@@ -79,7 +114,59 @@ export const inventory = defineClient(inventoryModule, (ctx): InventoryClientApi
     return self === null ? undefined : ctx.entity(self);
   };
 
-  ctx.panel({
+  // The open container, above the bag so stacks can be dragged between them.
+  const container = (): ContainerWindowValue | null => own()?.get(ContainerWindow) ?? null;
+  const containerPanel = ctx.panel({
+    id: 'inventory:container',
+    title: 'Container',
+    position: 'bottom-right',
+    mount(el) {
+      const name = document.createElement('div');
+      name.dataset.containerName = '';
+      name.style.cssText = 'font-weight:bold;margin-bottom:4px';
+      const grid = document.createElement('div');
+      grid.style.cssText =
+        'display:grid;grid-template-columns:repeat(5,36px);gap:3px;max-height:35vh;overflow-y:auto;padding-right:2px';
+      el.append(name, grid);
+      let last = 'null';
+      let shown: number | null = null;
+      ctx.onFrame(() => {
+        const open = container();
+        if (open !== null && open.entity === shown && !containerPanel.isOpen) {
+          // The player closed the window with its x.
+          shown = null;
+          void ctx.send(CloseContainerIntent, {});
+          return;
+        }
+        const key = JSON.stringify(open);
+        if (key === last) return;
+        last = key;
+        if (open === null) {
+          shown = null;
+          containerPanel.close();
+          grid.replaceChildren();
+          return;
+        }
+        name.textContent = open.name;
+        grid.replaceChildren(
+          ...open.slots.map((s, i) => {
+            const slot = slotView({ container: i }, s, '');
+            // Left from when it had more slots: it can only be emptied.
+            if (i >= open.size) slot.style.borderColor = '#a55';
+            return slot;
+          }),
+        );
+        if (open.entity !== shown) {
+          shown = open.entity;
+          containerPanel.open();
+          bagPanel.open();
+        }
+      });
+      return undefined;
+    },
+  });
+
+  const bagPanel = ctx.panel({
     id: 'inventory:bag',
     title: 'Bag (I)',
     key: 'KeyI',
@@ -150,17 +237,31 @@ export const inventory = defineClient(inventoryModule, (ctx): InventoryClientApi
 
   // Click a ground item to pick it up; walk next to it first when it is too far.
   let pending: number | null = null;
-  const inRange = (target: number): boolean => {
+  let pendingContainer: number | null = null;
+  const inRange = (target: number, range = config.pickupRange): boolean => {
     const me = own()?.position;
     const it = ctx.entity(target)?.position;
     return (
       me !== undefined &&
       it !== undefined &&
       me.floor === it.floor &&
-      Math.max(Math.abs(me.x - it.x), Math.abs(me.y - it.y)) <= config.pickupRange
+      Math.max(Math.abs(me.x - it.x), Math.abs(me.y - it.y)) <= range
     );
   };
+  const openContainer = (target: number): void => {
+    pending = null;
+    if (inRange(target, config.containerRange)) {
+      pendingContainer = null;
+      void ctx.send(OpenContainerIntent, { entity: target }).then(said);
+      return;
+    }
+    const it = ctx.entity(target)?.position;
+    if (it === undefined) return;
+    pendingContainer = target;
+    void ctx.send(MoveToIntent, { x: it.x, y: it.y, floor: it.floor });
+  };
   const pickUp = (target: number): void => {
+    pendingContainer = null;
     if (inRange(target)) {
       pending = null;
       void ctx.send(PickUpIntent, { entity: target });
@@ -175,6 +276,11 @@ export const inventory = defineClient(inventoryModule, (ctx): InventoryClientApi
     if (ctx.entity(id)?.get(GroundItem) === undefined) return false;
     pickUp(id);
     return true;
+  });
+  ctx.onFrame(() => {
+    if (pendingContainer === null) return;
+    if (ctx.entity(pendingContainer) === undefined) pendingContainer = null;
+    else if (inRange(pendingContainer, config.containerRange)) openContainer(pendingContainer);
   });
   ctx.onFrame(() => {
     if (pending === null) return;
@@ -200,16 +306,17 @@ export const inventory = defineClient(inventoryModule, (ctx): InventoryClientApi
       : bag.slots.reduce((n, s) => n + (s !== null && s.item === id ? s.count : 0), 0);
   };
 
-  return { item: (id) => items.get(id), currency, currencyName: config.currency.name, pickUp };
+  return { item: (id) => items.get(id), currency, currencyName: config.currency.name, pickUp, openContainer };
 });
 
-function parseRef(text: string | undefined): SlotRef | null {
+function parseRef(text: string | undefined): AnyRef | null {
   if (text === undefined || text === '') return null;
   try {
     const v: unknown = JSON.parse(text);
     if (typeof v === 'object' && v !== null) {
       if ('bag' in v && typeof v.bag === 'number') return { bag: v.bag };
       if ('equip' in v && typeof v.equip === 'string') return { equip: v.equip };
+      if ('container' in v && typeof v.container === 'number') return { container: v.container };
     }
   } catch {
     // not one of ours

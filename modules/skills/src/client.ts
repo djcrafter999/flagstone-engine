@@ -74,7 +74,11 @@ export const skills = defineClient(skillsModule, (ctx): SkillsClientApi => {
     prevented: 'Cannot cast now',
     casting: 'Already casting',
     moved: 'Interrupted',
+    requires_failed: 'Cannot use now',
   };
+  /** The line for a refusal: the skill's own, else the built-in one. */
+  const reason = (skill: string, code: string): string | undefined =>
+    content.get(skill)?.refusals?.[code] ?? REASONS[code];
 
   const use = (id: string, at?: { x: number; y: number }): void => {
     const skill = content.get(id);
@@ -83,7 +87,7 @@ export const skills = defineClient(skillsModule, (ctx): SkillsClientApi => {
     if (skill.targeting === 'entity') {
       const target = ctx.has('combat') ? ctx.use('combat').target() : null;
       if (target === null) {
-        toast(REASONS.no_target ?? 'No target');
+        toast(reason(id, 'no_target') ?? 'No target');
         return;
       }
       data = { skill: id, entity: target };
@@ -96,7 +100,7 @@ export const skills = defineClient(skillsModule, (ctx): SkillsClientApi => {
       data = { skill: id, x: tile.x, y: tile.y };
     }
     void ctx.send(UseIntent, data).then((r) => {
-      if (!r.ok) toast(REASONS[r.code] ?? r.code);
+      if (!r.ok) toast(reason(id, r.code) ?? r.code);
     });
   };
 
@@ -154,7 +158,7 @@ export const skills = defineClient(skillsModule, (ctx): SkillsClientApi => {
     }
   });
   ctx.on(CastInterrupted, (e) => {
-    if (e.caster === ctx.self()) toast(REASONS[e.reason] ?? 'Interrupted');
+    if (e.caster === ctx.self()) toast(reason(e.skill, e.reason) ?? 'Interrupted');
   });
   ctx.on(StatusApplied, (e) => {
     const def = statusDefs.get(e.status);

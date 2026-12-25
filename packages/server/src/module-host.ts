@@ -10,6 +10,7 @@ import {
   type ModuleApis,
   type ModuleConfig,
   type ModuleDef,
+  reject,
   resolveModules,
   type SystemDef,
   type World,
@@ -17,9 +18,9 @@ import {
 import type { z } from 'zod';
 import type { AdminCommand } from './admin.ts';
 import type { PlayerInfo } from './game-server.ts';
+import { type ModuleStore, ModuleStores } from './module-stores.ts';
 import type { Storage } from './storage/storage.ts';
 
-/** A module's own persistent key-value store (the `module_kv` table). Values are JSON. */
 /** Module content of one type, read from the project on every access, so hot reload reaches modules. */
 class ContentView implements ReadonlyMap<string, unknown> {
   readonly #entries: () => ReadonlyMap<string, { readonly value: unknown }> | undefined;
@@ -52,29 +53,49 @@ class ContentView implements ReadonlyMap<string, unknown> {
   }
 }
 
-export interface ModuleStore {
-  get(key: string): unknown;
-  set(key: string, value: unknown): void;
-  delete(key: string): void;
-  /** Keys in order, optionally only those starting with `prefix`. */
-  keys(prefix?: string): readonly string[];
-}
-
 /** What a module's server part receives (05-modules.md). */
 export interface ServerContext<M extends ModuleDef> extends ModuleAccess {
   readonly module: M;
   readonly config: ModuleConfig<M>;
   readonly world: World;
+  /**
+   * The module's key-value store. A write is in the database when the call
+   * returns, so after a crash it can be ahead of characters and maps, which
+   * come back as of the last save.
+   */
   readonly store: ModuleStore;
+  /**
+   * The same store (same keys and values), except that writes commit with
+   * the next save, in one transaction with every character and map. Use it
+   * for a record that belongs to something in the world, such as an item
+   * taken or a tile built: a crash keeps both or neither. Reads, here and
+   * in `store`, see unsaved writes. Of two writes to one key, the later
+   * call wins. A custom `Storage` without `savesStore` writes at once.
+   */
+  readonly savedStore: ModuleStore;
   /** Adds a system. Its ID starts with `<module id>:`. */
   system(def: SystemDef): void;
   /** Handles one of the module's own intents. */
   intent<S extends z.ZodType>(def: IntentDef<S>, handler: IntentHandler<S>): void;
   /** Runs before every intent (any module's or the core's); return a reject code to refuse it. */
   guard(check: (instance: MapInstance, entity: EntityId, intent: string) => string | undefined): void;
+  /**
+   * Runs before one intent (any module's or the core's) with its validated
+   * data; return a reject code to refuse it. It comes after the guards for
+   * every intent, just before the handler, so nothing is paid or moved yet.
+   * It sees what players send, not calls between modules (`building.place`).
+   */
+  guard<S extends z.ZodType>(
+    def: IntentDef<S>,
+    check: (instance: MapInstance, entity: EntityId, data: z.output<S>) => string | undefined,
+  ): void;
   /** Listens to an event (any module's, or the core's) in every instance. */
   on<S extends z.ZodType>(def: EventDef<S>, listener: (instance: MapInstance, data: z.output<S>) => void): void;
-  /** Adds an admin command. Its name starts with the module ID (`stats:` or `stats-`). */
+  /**
+   * Adds a command. Its name starts with the module ID (`stats:` or
+   * `stats-`); a `player` command may add short `aliases` without it. An
+   * alias another command has stops the start.
+   */
   command(def: AdminCommand): void;
   /** Runs when a character enters the world (after its saved components are restored). */
   onPlayerEnter(listener: (instance: MapInstance, entity: EntityId) => void): void;
@@ -126,6 +147,12 @@ export interface ServerContext<M extends ModuleDef> extends ModuleAccess {
   players(): readonly PlayerInfo[];
   /** The player whose character has this name (any case). */
   findPlayer(name: string): PlayerInfo | undefined;
+  /**
+   * A character by its ID (`char:<n>`) or name (any case), also while it is
+   * not in the world. Undefined if there is none (never made, or deleted).
+   * It asks the database, so do not call it every tick.
+   */
+  character(idOrName: string): CharacterInfo | undefined;
   /** Sends an event to some players' clients now, wherever they are (`'all'`: every playing client). */
   notify<S extends z.ZodType>(event: EventDef<S>, data: z.output<S>, to: readonly EntityId[] | 'all'): void;
   /**
@@ -143,6 +170,15 @@ export interface ServerContext<M extends ModuleDef> extends ModuleAccess {
    * are skipped.
    */
   saveNow(entities: readonly EntityId[]): boolean;
+}
+
+/** A character of the game, in the world or not (`ctx.character`). */
+export interface CharacterInfo {
+  /** `char:<n>`, as in the core `PlayerControlled` component. */
+  readonly id: string;
+  readonly name: string;
+  /** Its entity while it is in the world (online or lingering), else null. */
+  readonly entity: EntityId | null;
 }
 
 /** A placed entity of a module's type on a map template. */
@@ -188,6 +224,11 @@ export interface ModuleHostOptions {
   readonly project: Project;
   readonly world: World;
   readonly storage: Storage;
+  /**
+   * Makes a module's `ctx.store` and `ctx.savedStore`, for a host that writes
+   * the latter with its saves. Default: both write to `storage` at once.
+   */
+  readonly stores?: { store(module: string): ModuleStore; savedStore(module: string): ModuleStore };
   readonly commands: { register(command: AdminCommand): void };
   readonly log: (line: string) => void;
   /** Config file name for problem locations. */
@@ -230,6 +271,8 @@ export class ModuleHost implements ModuleAccess {
     this.enabled = modules.map((m) => ({ id: m.def.id, version: m.def.version }));
     const ids = new Set(modules.map((m) => m.def.id));
     const { world } = options;
+    const direct = new ModuleStores(options.storage);
+    const stores = options.stores ?? { store: (id) => direct.store(id), savedStore: (id) => direct.store(id) };
     for (const m of modules) for (const c of Object.values(m.def.components ?? {})) world.components.register(c);
     // Scripts asked for while modules are still being set up (an NPC spawner's
     // onSpawn at boot) run once every module's API is enabled, so they may use any.
@@ -248,7 +291,8 @@ export class ModuleHost implements ModuleAccess {
         module: def,
         config: m.config as ModuleConfig<ModuleDef>,
         world,
-        store: storeFor(options.storage, id),
+        store: stores.store(id),
+        savedStore: stores.savedStore(id),
         has: (other) => ids.has(other),
         use: <K extends keyof ModuleApis>(other: K): ModuleApis[K] => {
           if (!declared.has(other))
@@ -267,11 +311,19 @@ export class ModuleHost implements ModuleAccess {
           world.intents.register(i, handler);
         },
         on: (event, listener) => world.onEvent(event, listener),
-        guard: (check) =>
-          world.intents.guard((instance, intent) => {
-            const code = check(instance, intent.entity, intent.name);
-            return code === undefined ? undefined : { ok: false, code };
-          }),
+        guard: (
+          first: IntentDef | ((instance: MapInstance, entity: EntityId, intent: string) => string | undefined),
+          check?: (instance: MapInstance, entity: EntityId, data: never) => string | undefined,
+        ) => {
+          const refuse = (code: string | undefined) => (code === undefined ? undefined : reject(code));
+          if (typeof first === 'function')
+            world.intents.guard((instance, intent) => refuse(first(instance, intent.entity, intent.name)));
+          else if (check !== undefined)
+            // The registry parses the data with the definition's schema, which `check` is typed by.
+            world.intents.guardIntent(first, (instance, entity, data) =>
+              refuse(check(instance, entity, data as never)),
+            );
+        },
         command: (c) => {
           own(c.name, 'command');
           options.commands.register(c);
@@ -320,6 +372,16 @@ export class ModuleHost implements ModuleAccess {
         findPlayer: (name) => {
           const lower = name.toLowerCase();
           return (options.players?.() ?? []).find((p) => p.name.toLowerCase() === lower);
+        },
+        character: (idOrName) => {
+          const [, digits] = /^char:(\d{1,15})$/.exec(idOrName) ?? [];
+          const record =
+            digits === undefined
+              ? options.storage.characterByName(idOrName)
+              : options.storage.characterById(Number(digits));
+          if (record === undefined) return undefined;
+          const player = (options.players?.() ?? []).find((p) => p.characterId === record.id);
+          return { id: `char:${record.id}`, name: record.name, entity: player?.entity ?? null };
         },
         notify: (event, data, to) => options.notify?.(event.name, data, to),
         saveNow: (entities) => options.saveNow?.(entities) ?? false,
@@ -413,13 +475,4 @@ function parsePlaced(
     if (props.success) out.push({ mapId, entity, props: props.data });
   }
   return out;
-}
-
-function storeFor(storage: Storage, module: string): ModuleStore {
-  return {
-    get: (key) => storage.kvGet(module, key),
-    set: (key, value) => storage.kvSet(module, key, value),
-    delete: (key) => storage.kvDelete(module, key),
-    keys: (prefix) => storage.kvKeys(module, prefix),
-  };
 }

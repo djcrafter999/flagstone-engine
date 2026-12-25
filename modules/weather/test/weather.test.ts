@@ -109,6 +109,17 @@ describe('weather module', () => {
     world.close();
   });
 
+  it('holds a weather set on a map with a fixed one, until the server restarts', async () => {
+    const world = await game({ weather: 'test:fog' });
+    const current = () => world.server.modules.use('weather').current('test:map');
+    expect(world.server.modules.use('weather').set('test:rain', 'test:map')).toBe(true);
+    await world.advance({ seconds: 600 });
+    expect(current()).toBe('test:rain');
+    world.restart();
+    expect(current()).toBe('test:fog');
+    world.close();
+  });
+
   it('rejects an unknown weather in the map property', async () => {
     await expect(game({ weather: 'test:hail' })).rejects.toThrow(/TW1212/);
   });

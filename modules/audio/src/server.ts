@@ -25,9 +25,16 @@ export const audio = defineServer(audioModule, (ctx): AudioApi => {
         return true;
       }
       // An entity: the players in its copy of the map. A point: the players on
-      // that map, in every copy of it (a perParty map has no shared copy).
-      const instance = typeof at === 'number' ? world.instanceOf(at as EntityId) : undefined;
-      if (typeof at === 'number' && instance === undefined) return false;
+      // that map, in every copy of it (a perParty map has no shared copy)
+      // unless the point names one.
+      const oneCopy = typeof at === 'number' || at.instance !== undefined;
+      const instance =
+        typeof at === 'number'
+          ? world.instanceOf(at as EntityId)
+          : at.instance === undefined
+            ? undefined
+            : world.instances.get(at.map as MapId, at.instance);
+      if (oneCopy && instance === undefined) return false;
       const map = typeof at === 'number' ? undefined : (at.map as MapId);
       if (map !== undefined && !world.project.maps.has(map)) return false;
       const players = ctx
@@ -35,7 +42,7 @@ export const audio = defineServer(audioModule, (ctx): AudioApi => {
         .filter((p) => {
           if (!p.online) return false;
           const there = world.instanceOf(p.entity);
-          return instance !== undefined ? there === instance : there?.mapId === map;
+          return oneCopy ? there === instance : there?.mapId === map;
         })
         .map((p) => p.entity);
       ctx.notify(PlaySound, { id, at: where }, players);

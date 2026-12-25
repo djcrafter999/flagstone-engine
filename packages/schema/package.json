@@ -1,6 +1,6 @@
 {
   "name": "@flagstone-engine/schema",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Content and map schemas (zod), IDs, validation, JSON Schema export.",
   "license": "MIT",
   "repository": {

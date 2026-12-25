@@ -1,6 +1,8 @@
+import { building } from '@flagstone-engine/building';
 import { combat } from '@flagstone-engine/combat';
 import { inventory } from '@flagstone-engine/inventory';
-import { Bag, GroundItem } from '@flagstone-engine/inventory/shared';
+import { Bag, Container, GroundItem } from '@flagstone-engine/inventory/shared';
+import type { EntityId } from '@flagstone-engine/schema';
 import {
   defineServer,
   type InstanceSave,
@@ -10,7 +12,7 @@ import {
   type SavedTileOverride,
   type Storage,
 } from '@flagstone-engine/server';
-import { defineIntent, defineModule } from '@flagstone-engine/sim';
+import { defineIntent, defineModule, PlayerControlled } from '@flagstone-engine/sim';
 import { stats } from '@flagstone-engine/stats';
 import { asciiGame, type GameFolderSpec } from '@flagstone-engine/testkit';
 import { trade } from '@flagstone-engine/trade';
@@ -34,11 +36,50 @@ export const START_COINS = 100;
  */
 export const WALL = 2;
 const WALL_ROW = 3;
+/**
+ * `crash:bank` with `put` takes a gem from the bag and counts it in the
+ * module's saved store, and without gives it back. A record that commits
+ * apart from the bag shows up as a gem too many or too few.
+ */
+const BankIntent = defineIntent({ name: 'crash:bank', schema: z.strictObject({ put: z.boolean() }) });
+/**
+ * A built chest that both players use, by its window (`inventory:store`)
+ * and by `crash:chest`, which takes a gem from the bag and puts it in with
+ * the server calls. The chest and the bags are saved together or not at all.
+ */
+export const CHEST = 'test:chest';
+export const CHEST_AT = { x: 3, y: 1, floor: 0 };
+const ChestIntent = defineIntent({
+  name: 'crash:chest',
+  schema: z.strictObject({ entity: z.number().int().positive() }),
+});
 const WallIntent = defineIntent({ name: 'crash:wall', schema: z.strictObject({ x: z.number().int().min(1).max(10) }) });
 const walls = defineServer(
-  defineModule({ id: 'crash', version: '1.0.0', dependsOn: ['inventory'], intents: { WallIntent } }),
+  defineModule({
+    id: 'crash',
+    version: '1.0.0',
+    dependsOn: ['inventory', 'building'],
+    intents: { WallIntent, BankIntent, ChestIntent },
+  }),
   (ctx) => {
     const items = ctx.use('inventory');
+    const store = ctx.savedStore;
+    ctx.use('building').setContainerRule(() => undefined);
+    ctx.intent(ChestIntent, (_instance, entity, { entity: chest }) => {
+      if (!items.take(entity, GEM, 1)) return { ok: false, code: 'no_gem' };
+      if (items.containers.put(chest as EntityId, GEM, 1) === 0) return { ok: true };
+      items.give(entity, GEM, 1);
+      return { ok: false, code: 'full' };
+    });
+    ctx.intent(BankIntent, (instance, entity, { put }) => {
+      const key = instance.entities.get(entity, PlayerControlled)?.characterId ?? '';
+      const count = Number(store.get(key) ?? 0) + (put ? 1 : -1);
+      if (count < 0 || (put && !items.take(entity, GEM, 1))) return { ok: false, code: 'no_gem' };
+      if (count === 0) store.delete(key);
+      else store.set(key, count);
+      if (!put) items.give(entity, GEM, 1);
+      return { ok: true };
+    });
     ctx.intent(WallIntent, (instance, entity, { x }) => {
       if (instance.tileAt(x, WALL_ROW, 0, 'ground') === WALL) {
         instance.clearTile(x, WALL_ROW, 0, 'ground');
@@ -49,8 +90,20 @@ const walls = defineServer(
       }
       return { ok: true };
     });
+    return { bank: () => Object.fromEntries(store.keys().map((k) => [k, Number(store.get(k))])) } satisfies CrashApi;
   },
 );
+
+interface CrashApi {
+  /** Gems in the bank by character, saved or not. */
+  bank(): Record<string, number>;
+}
+
+declare module '@flagstone-engine/sim' {
+  interface ModuleApis {
+    crash: CrashApi;
+  }
+}
 
 export function crashGame(): GameFolderSpec {
   return asciiGame(['############', '#..........#', '#..........#', '#..........#', '############'], {
@@ -62,11 +115,15 @@ export function crashGame(): GameFolderSpec {
         [inventory, { decayMs: 24 * 3_600_000 }],
         [combat, {}],
         [trade, {}],
+        [building, {}],
         [walls, {}],
       ],
       server: { lingerMs: 0, saveIntervalMs: SAVE_INTERVAL_MS },
     },
-    files: { 'content/items/gem.json': { name: 'Gem', stackable: true, maxStack: 99 } },
+    files: {
+      'content/items/gem.json': { name: 'Gem', stackable: true, maxStack: 99 },
+      'content/buildables/chest.json': { name: 'Chest', object: { sprite: 'test:hero' }, container: { slots: 2 } },
+    },
   });
 }
 
@@ -78,11 +135,13 @@ export interface CharacterState {
   readonly coins: number;
 }
 
-/** Characters by name, and gems on the ground plus gems spent on walls by `<map>/<instance>`. */
+/** Characters by name, gems on the ground, in chests and spent on walls by `<map>/<instance>`, and gems in the bank by character ID. */
 export interface WorldState {
   readonly characters: Readonly<Record<string, CharacterState>>;
   readonly ground: Readonly<Record<string, number>>;
+  readonly chests: Readonly<Record<string, number>>;
   readonly walls: Readonly<Record<string, number>>;
+  readonly bank: Readonly<Record<string, number>>;
 }
 
 export function characterState(place: { x: number; y: number }, bag: unknown): CharacterState {
@@ -100,6 +159,16 @@ export function groundGems(entities: readonly { components: SavedComponents }[])
     if (data === undefined) continue;
     const g = GroundItem.schema.parse(data);
     if (g.item === GEM) n += g.count;
+  }
+  return n;
+}
+
+export function chestGems(entities: readonly { components: SavedComponents }[]): number {
+  let n = 0;
+  for (const e of entities) {
+    const data = e.components[Container.id]?.data;
+    if (data === undefined) continue;
+    for (const s of Container.schema.parse(data).slots) if (s?.item === GEM) n += s.count;
   }
   return n;
 }
@@ -128,13 +197,18 @@ export function batchState(batch: SaveBatch, storage: Storage): WorldState {
     characters[name] = characterState(c, savedBag(c.components));
   }
   const ground: Record<string, number> = {};
+  const chests: Record<string, number> = {};
   const walls: Record<string, number> = {};
   for (const i of batch.instances ?? []) {
     const after = afterSave(i, storage);
     ground[`${i.mapId}/${i.instance}`] = groundGems(after.entities);
+    chests[`${i.mapId}/${i.instance}`] = chestGems(after.entities);
     walls[`${i.mapId}/${i.instance}`] = wallCount(after.tiles);
   }
-  return { characters, ground, walls };
+  const bank: Record<string, number> = {};
+  for (const { key } of batch.store?.removed ?? []) bank[key] = 0;
+  for (const { key, value } of batch.store?.set ?? []) bank[key] = Number(value);
+  return { characters, ground, chests, walls, bank };
 }
 
 /** What the database holds. */
@@ -145,24 +219,29 @@ export function storedState(storage: Storage): WorldState {
     if (c !== undefined) characters[name] = characterState(c, savedBag(c.components));
   }
   const ground: Record<string, number> = {};
+  const chests: Record<string, number> = {};
   const walls: Record<string, number> = {};
   for (const i of storage.listInstances()) {
     const record = storage.loadInstance(i.mapId, i.instance);
     ground[`${i.mapId}/${i.instance}`] = groundGems(record?.entities ?? []);
+    chests[`${i.mapId}/${i.instance}`] = chestGems(record?.entities ?? []);
     walls[`${i.mapId}/${i.instance}`] = wallCount(record?.tiles ?? []);
   }
-  return { characters, ground, walls };
+  const bank = Object.fromEntries(storage.kvKeys('crash').map((k) => [k, Number(storage.kvGet('crash', k))]));
+  return { characters, ground, chests, walls, bank };
 }
 
 const nonZero = (counts: Readonly<Record<string, number>>): Record<string, number> =>
   Object.fromEntries(Object.entries(counts).filter(([, n]) => n > 0));
 
-/** The state without empty ground and wall records, which a database may or may not have yet. */
+/** The state without empty ground, wall and bank records, which a database may or may not have yet. */
 export function normalized(state: WorldState): WorldState {
   return {
     characters: state.characters,
     ground: nonZero(state.ground),
+    chests: nonZero(state.chests),
     walls: nonZero(state.walls),
+    bank: nonZero(state.bank),
   };
 }
 
@@ -171,7 +250,9 @@ export function applySave(state: WorldState, save: WorldState): WorldState {
   return {
     characters: { ...state.characters, ...save.characters },
     ground: { ...state.ground, ...save.ground },
+    chests: { ...state.chests, ...save.chests },
     walls: { ...state.walls, ...save.walls },
+    bank: { ...state.bank, ...save.bank },
   };
 }
 
@@ -179,7 +260,12 @@ export function totals(state: WorldState): { gems: number; coins: number } {
   const chars = Object.values(state.characters);
   const sum = (counts: Readonly<Record<string, number>>): number => Object.values(counts).reduce((n, g) => n + g, 0);
   return {
-    gems: chars.reduce((n, c) => n + c.gems, 0) + sum(state.ground) + sum(state.walls),
+    gems:
+      chars.reduce((n, c) => n + c.gems, 0) +
+      sum(state.ground) +
+      sum(state.chests) +
+      sum(state.walls) +
+      sum(state.bank),
     coins: chars.reduce((n, c) => n + c.coins, 0),
   };
 }

@@ -41,6 +41,8 @@ export {
 } from './instance.ts';
 export {
   defineIntent,
+  type GuardFailure,
+  type IntentCheck,
   type IntentDef,
   type IntentHandler,
   type IntentOutcome,

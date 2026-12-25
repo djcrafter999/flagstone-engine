@@ -304,4 +304,6 @@ test('two editors and a player: a painted wall reaches everyone and moves the pl
   await expect(app).toHaveAttribute('data-state', 'closed', { timeout: 10_000 });
   await ben.locator('[data-admin-view="audit"]').click();
   await expect(ben.locator('[data-log="audit"]')).toContainText('kick wanda');
+  // Pages left open keep rendering and slow this worker's next tests.
+  for (const page of [ann, ben, player]) await page.context().close();
 });

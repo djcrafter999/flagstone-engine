@@ -137,7 +137,7 @@ Range of the per-minute tick times over 5 simulated minutes:
 The browser test in `e2e/tests/smoke.spec.ts` runs the starter game's
 town at night in the rain, by a campfire, with all four effect modules
 (`lighting`, `particles`, `weather`, `audio`), and checks that the 95th
-percentile of the client's frame time over 300 frames is under 16 ms (60
+percentile of the client's frame time over 100 frames is under 16 ms (60
 frames a second). Frame time is the main thread's CPU time per frame
 (`?stats` in the page URL shows it); GPU time is not included.
 

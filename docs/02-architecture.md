@@ -140,7 +140,8 @@ progress}`, `Sprite {spriteId, animation}`, `Blocker {movement, sight}`,
 - Line of sight: Bresenham over `blocksSight` flags and blocking entities.
 - Scheduler: run a callback after N ms (converted to ticks) or every N ms.
 - Transient entities: entities with a lifetime, used for projectiles/effects.
-- Seeded RNG, content registry lookup, per-module key-value store.
+- Seeded RNG, content registry lookup, per-module key-value store,
+  written at once or with the next save (decision 0081).
 
 ### Maps, floors, chunks, instances
 

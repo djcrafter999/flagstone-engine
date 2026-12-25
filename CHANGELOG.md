@@ -6,6 +6,100 @@ come with upgrade notes.
 
 ## Unreleased
 
+## 1.4.0 - 2026-12-25
+
+- Fixed (`dialogue`): a double click on an answer, or a click that arrives
+  late, no longer answers the next question too. `dialogue:open` has a
+  `turn`, a number that goes up each time a node is shown, and
+  `dialogue:choose` takes it: an answer to a node that is no longer shown is
+  refused with `not_shown`. The dialogue window sends it. A panel of your own
+  should too; without `turn` the intent works as before.
+- Fixed: walkers in a crowd could wait for each other for good, without a
+  `core:moveBlocked`. A walker that stepped aside now walks on after 10
+  steps at most, and one that waits behind others looks for another way
+  after 10 seconds, or stops with `core:moveBlocked`. Games that sent
+  waiting walkers off again themselves can drop that.
+- Docs: the module guide has a chapter on changing the world from a module:
+  tiles, transfers, moving a module's own entities, blocking a tile, what is
+  saved and when, timers over a restart, weather, private copies and
+  refusing what players do. The building README says what happens to a built
+  tile that the game changes.
+- Added (`building`, `inventory`): containers. A buildable object with
+  `container: { slots }` holds items: click it to open it beside the bag and
+  drag stacks either way, several players at once. Whoever may build on its
+  plot may open it, off plots only its builder; `setContainerRule` replaces
+  that rule. It cannot be taken down while it holds something. Contents are
+  saved in one transaction with the bags. `inventory.containers` has server
+  calls to read, put, take and empty, and makes a module's own entities
+  containers; the events are `inventory:itemStored` and
+  `inventory:itemTaken`. An entity that a game destroys itself takes its
+  items with it: call `containers.empty` first to keep them.
+- Added (`building`): server calls to manage plots, for rent, eviction,
+  inheritance and sale. `plot` and `plots` read claims, `freePlot` frees
+  one, `givePlot` hands one to a character or guild, and `allowOnPlot`
+  allows or disallows a character. They work by instance and plot ID, also
+  while the players are offline. `mayBuild(entity, at)` answers who may
+  build at a tile, `addRule` lets a game refuse a build, and the event
+  `building:plotChanged` tells of every change.
+- Added: `ctx.character(idOrName)` finds a character's ID, name and entity,
+  also while it is not in the world.
+- Fixed (`building`): a built tile removed just before a server crash came
+  back without its record, and nobody could remove it or build there. The
+  records of built tiles and plots are now written with the save that
+  writes the tile and the bag. Tiles that an earlier version already left
+  this way stay; an admin clears them in the live editor.
+- Added: `ctx.savedStore`, a module's key-value store with writes that
+  commit with the next save, in one transaction with characters and maps.
+  A module that takes an item and notes it keeps both or neither after a
+  crash. It has the same calls and keys as `ctx.store`, which still writes
+  at once. A custom `Storage` that sets `savesStore` receives these writes
+  as `store` in `SaveBatch` (a subclass of `SqliteStorage` that builds its
+  own batch must pass `store` on); one that does not gets them at once.
+- Changed: `saveNow` called during a module's `setup` saves at the end of
+  the first tick, once the maps are tracked.
+- Added: a module can refuse one intent by its data.
+  `ctx.guard(PlaceIntent, (instance, entity, data) => code)` gets the
+  validated, typed data of that intent just before its handler runs, for
+  example to keep players from building on a road or dropping a soulbound
+  item. `ctx.guard(check)` works as before and runs first. In `sim`,
+  `IntentRegistry.guardIntent` does the same.
+- Changed: when a game's guard throws, the engine refuses that intent with
+  `guard_failed` (`invalid_data` if its data is not valid) and logs the
+  error, at most once a minute per intent. `IntentRegistry.onGuardFailed`
+  reports each one.
+- Added (`inventory`): `slots(entity)` reads the slots of a bag in order,
+  and `replace(entity, slot, item, count?)` swaps what is in a slot for
+  another item that stays there, for upgrades and cleansing.
+- Added: the documentation is online at
+  <https://djcrafter999.github.io/flagstone-engine/>, rebuilt with every
+  release.
+- Added (`skills`): a skill can refuse before it costs anything. Its
+  `requires` script is asked just before the cost, and again when a cast
+  ends, and returns nothing or a refusal code; `refusals` holds the line
+  the player sees for each code. It holds for players, NPCs and
+  `skills.use` from a module. No cost is paid and no cooldown starts.
+- Added (`npc`): `respawn: false` on an `npc_spawner` keeps its NPCs dead
+  (until a restart or a new copy of the map), and `corpseMs` in an NPC's
+  content sets how long its corpse stays.
+- Added (`npc`): `spawn` takes `{ level }` as its last argument, so an NPC
+  appears at that level with the health and attributes of it.
+- Added (`combat`): `respawn.resources` sets what respawn does to one
+  resource: a share of its own instead of `restore`, or `'keep'` to leave
+  it as it is, so hunger survives a death.
+- Added: a command with `role: 'player'` takes short `aliases`, so
+  `aliases: ['plan']` on `loop:plan` lets players type `/plan`. `/help`
+  lists them. An alias that another command already uses stops the start.
+- Added (`audio`): `play` at a point takes an `instance`, which keeps the
+  sound in that copy of the map. Without it the sound still reaches the
+  players on the map in every copy.
+- Changed: the `Dockerfile` and systemd unit that `flagstone new` writes set
+  `MALLOC_MMAP_THRESHOLD_=1048576`, so the server returns password-hashing
+  buffers to the system after logins: about 70 MB less memory for a new game
+  with 20 players. An existing game adds the line itself
+  (`docs/deploy.md`, "Memory after logins").
+- The browser test for frame times at night in the rain no longer runs out
+  of time on machines that draw only a few frames a second.
+
 ## 1.3.0 - 2026-12-24
 
 - Fixed: a long walk around walls or over uneven ground stopped for good

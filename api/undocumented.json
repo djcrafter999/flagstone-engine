@@ -192,7 +192,6 @@
   "@flagstone-engine/server:LiveEditingOptions",
   "@flagstone-engine/server:MigrationStatus",
   "@flagstone-engine/server:ModuleHostOptions",
-  "@flagstone-engine/server:ModuleStore",
   "@flagstone-engine/server:NewAuditEntry",
   "@flagstone-engine/server:NewCharacter",
   "@flagstone-engine/server:NewEditLogEntry",

@@ -30,6 +30,11 @@ const distance = (a: { x: number; y: number }, b: { x: number; y: number }): num
 export const combat = defineServer(combatModule, (ctx): CombatApi => {
   const { config, world } = ctx;
   const stats: StatsApi = ctx.use('stats');
+  for (const r of Object.keys(config.respawn.resources))
+    if (!(r in stats.config.resources))
+      throw new Error(
+        `combat: respawn.resources names '${r}', which is not a resource of the stats module. Use one of: ${Object.keys(stats.config.resources).join(', ')}.`,
+      );
   /** Decides player against player; forbidden unless a module (pvp) replaces it. */
   let pvp: (attacker: EntityId, target: EntityId) => boolean = () => false;
   const rules: AttackRule[] = [
@@ -145,7 +150,11 @@ export const combat = defineServer(combatModule, (ctx): CombatApi => {
     if (instance === undefined || !stateOf(instance, entity).dead) return;
     for (const r of Object.keys(stats.config.resources)) {
       const v = stats.resource(entity, r);
-      if (v !== undefined) stats.set(entity, r, Math.max(1, Math.round(v.max * config.respawn.restore)));
+      const own = config.respawn.resources[r];
+      if (v === undefined || own === 'keep') continue;
+      // A resource's own share may be 0; `restore` leaves at least 1, and so does health (0 is dead).
+      const least = own === undefined || r === 'health' ? 1 : 0;
+      stats.set(entity, r, Math.max(least, Math.round(v.max * (own ?? config.respawn.restore))));
     }
     setState(instance, entity, { dead: false, inCombat: false });
     lastHit.delete(entity);

@@ -52,9 +52,21 @@ export const inventoryModule = defineModule({
   `ctx.use('<module>')` into scope. Entry files do not re-export `shared`.
 - Besides registration, the server context offers `content(type)`,
   `placed(entityType)`, `runScript`, `players()`, `findPlayer(name)`,
+  `character(idOrName)` (a character who may be offline; decision 0082),
   `notify(event, data, to)` (send an event to some players now),
-  `guard(check)` (refuse any intent, e.g. while dead), `onPlayerEnter` /
-  `onPlayerLeave`, `store` and `log` (decisions 0027, 0031). Entities a
+  `guard(check)` (refuse any intent, e.g. while dead) and
+  `guard(PlaceIntent, (instance, entity, data) => code)` (refuse one intent
+  by its validated data, e.g. building on a road; decision 0079; a guard
+  that throws refuses the intent with `guard_failed` and is logged),
+  `command({ name: 'loop:plan', role: 'player', aliases: ['plan'], ... })`
+  (`/loop:plan`, and `/plan` for short; decision 0084),
+  `onPlayerEnter` /
+  `onPlayerLeave`, `store`, `savedStore` and `log` (decisions 0027, 0031).
+  `store` and `savedStore` are the same key-value store: `store` writes at
+  once, `savedStore` with the next save, together with characters and
+  maps. Use `savedStore` for a record that belongs to something in the
+  world (an item taken, a tile built), so that a crash keeps both or
+  neither (decision 0081). Entities a
   module spawns that must not be saved with the map get the core
   `Unsaved` component (NPCs; spawners make them again).
 - Live world (M8, decision 0046): `placed(type)` is a live list, and
@@ -101,6 +113,211 @@ export const inventoryModule = defineModule({
    back, never dropped. Register component types on
    `world.components` before players join.
 
+## Changing the world from a module
+
+What a module's server part can do to the running world. All of it is
+public API (`api/sim.api.md`, `api/server.api.md`), and tests hold it
+(`packages/server/test/changing-the-world.test.ts`; the longer examples
+here come from there). `instance` is a `MapInstance`, one running copy of a
+map: handlers, listeners and systems get it, `ctx.world.instanceOf(entity)`
+finds an entity's, and `ctx.world.instances.list()` has them all.
+
+### Tiles
+
+- `setTile(x, y, floor, layer, tile)` changes one tile in this copy of the
+  map; `clearTile(x, y, floor, layer)` shows the map file's tile again. Both
+  count at once for walking and sight, and players there see them. Whoever
+  stands on a tile that becomes a wall is moved to the nearest free one. A
+  position outside the map or an unknown layer throws.
+- `tileAt(x, y, floor, layer)` reads a tile. `tileOverrides()` lists every
+  changed one; it builds and sorts the list, so don't call it every tick.
+- `tile` is a map-wide ID: 0 is empty, and a tileset's tiles start at
+  `firstGids(ctx.world.project, instance.map.meta.tilesets)[n]` (from
+  `@flagstone-engine/schema`) for the map's `n`th tileset. Changing the
+  `tilesets` list of a map shifts the IDs, so keep a tileset and an index in
+  records that must outlast that.
+- Changed tiles are saved if the map has `persistence.tiles`. If not, they
+  last until the server stops, or until a private copy closes.
+
+**Your own record of tiles.** A game that digs up thousands of tiles can
+leave `persistence.tiles` off, keep a record and set the tiles again. Shared
+maps exist when `setup` runs; private copies come later. Keep one record per
+32x32 chunk, not one per tile: it loads several times faster.
+
+```ts
+const setAgain = (instance: MapInstance): void => {
+  const prefix = `dug:${instance.key}:`;
+  for (const key of savedStore.keys(prefix)) {
+    const floor = Number(key.slice(prefix.length).split(':')[0]);
+    for (const { x, y } of dugIn(key)) instance.setTile(x, y, floor, 'ground', FLOOR);
+  }
+};
+for (const instance of world.instances.list()) setAgain(instance); // shared maps are there already
+ctx.onInstanceCreated(setAgain); // private copies come later
+
+ctx.intent(DigIntent, (instance, _entity, { x, y, floor }) => {
+  const key = `dug:${instance.key}:${floor}:${x >> 5},${y >> 5}`;
+  savedStore.set(key, [...dugIn(key), { x, y }]);
+  instance.setTile(x, y, floor, 'ground', FLOOR);
+  return OK;
+});
+```
+
+The admin command `instance reset` clears the tiles without telling the
+module, whose record brings them back at the next start. On such a map
+players can claim plots but not build (`building:place` answers `not_here`).
+
+### Blocking a tile without changing it
+
+An entity with a `Position` and `Blocker { movement: true, sight: false }`
+and no `Sprite` closes its tile: steps onto it answer `occupied`. It is
+saved on maps with `persistence.entities`. The browser does not know about
+blockers, so a player who steps at one is drawn moving a little and then
+put back; where that looks wrong, change the tile instead.
+
+### Moving entities
+
+- **To another map or tile:** `instance.requestTransfer(entity, { map, x, y,
+  floor })` moves it when the tick ends, to the nearest free tile there. On
+  the same map it stays in its copy; on another, that map's instance policy
+  picks the copy. If it can't, `core:transferFailed` says why.
+- **A walk for an entity of yours** (it needs `Position` and `Movement`):
+  `instance.queueIntent({ entity, seq: 0, name: 'core:moveTo', data: { x, y,
+  floor } })`, or `core:step`, `core:stop` and `core:face`. It runs in the
+  next tick, guards apply, and the answer goes nowhere. Listen to
+  `core:moved` and `core:moveBlocked` instead.
+- **One step, with an answer:** `ctx.world.intents.handle`, from a system
+  after `core:movement`. The step starts in this tick. A taken tile answers
+  `occupied`, with no waiting or stepping aside.
+
+```ts
+ctx.system(
+  defineSystem({
+    id: 'boulders:roll',
+    after: ['core:movement'],
+    run: (instance) => {
+      for (const entity of instance.entities.with(Boulder, Movement)) {
+        if (instance.entities.get(entity, Boulder)?.rolling !== true) continue;
+        if (instance.entities.get(entity, Movement)?.step !== null) continue;
+        const result = ctx.world.intents.handle(instance, {
+          entity,
+          seq: 0,
+          name: 'core:step',
+          data: { dir },
+        });
+        if (!result.ok) instance.entities.set(entity, Boulder, { rolling: false }); // a wall, or someone in the way
+      }
+    },
+  }),
+);
+```
+
+- **Two steps onto one tile:** intents run in the order they arrive. The
+  first gets the tile, the other `occupied`, as long as the entities have a
+  `Blocker` for movement.
+- **Stopping a walk on a tile:** in a `core:moved` listener, set `Movement`
+  again with `path: []`.
+- **Writing `Movement.step` yourself** skips every check. Do it only for
+  your own entities, in a system after `core:movement`, when `step` is null,
+  with `startTick: instance.tick` and `ticks: instance.ticksFor(mov.speedMs)`.
+  Check the tile with `instance.isFree` and set `Position.facing` yourself.
+
+### Looks
+
+Writing `Sprite` on a player or any other entity changes how everyone sees
+it. It is saved with a character, so put the old one back when a disguise
+ends.
+
+### What is saved, and when
+
+Characters, saved entities and saved tiles are written together, at most
+`server.saveIntervalMs` (10 s) after they change. After a crash the world
+is as it was at the last save (`docs/deploy.md`).
+
+| Keep it in | Written | Use it for |
+|------------|---------|------------|
+| A component with `persist: true` | with the next save | What belongs to a character, or to an entity on a map with `persistence.entities` |
+| `ctx.savedStore` | with the next save | A record that must agree with the world: an item taken, a tile dug, rent paid |
+| `ctx.store` | at once | What must survive even if the world goes back: a number never to be used again |
+
+`ctx.saveNow(entities)` saves at the end of this tick. It takes the players
+who must be in that save, and always writes every other unsaved change too,
+so `ctx.saveNow([])` is enough after a change to the map or `savedStore`.
+Every call is a save, so keep it for what a player must never lose or get
+twice.
+
+Saved components on map entities are restored after every module's `setup`;
+read them in a system's first run, not in `setup`.
+
+### Time
+
+- `instance.scheduler` (`after(ms, fn)`, `every(ms, fn)`) and tick counts
+  start again when the server does. For a timer that goes on, save the time
+  left and count it down. Time while the server is off does not count.
+
+```ts
+const saved = savedStore.get('left');
+let left = typeof saved === 'number' ? saved : 10_000;
+const everyMs = 1000;
+ctx.system(
+  defineSystem({
+    id: 'bell:count',
+    every: world.ticksFor(everyMs),
+    run: (instance) => {
+      if (instance.mapId !== world.config.startMap || instance.instanceKey !== 'shared' || left <= 0) return;
+      left -= everyMs;
+      savedStore.set('left', left);
+      if (left <= 0) ring();
+    },
+  }),
+);
+```
+
+A system runs once per running copy of a map, hence the check for one of
+them.
+
+- **Weather:** on a map whose `weather` property is one fixed kind,
+  `weather.set(id, map)` holds until the server restarts. Keep the choice in
+  `savedStore` and set it again in a system's first run.
+
+### Private copies of a map
+
+A module with an instance policy of its own closes a copy with
+`ctx.world.instances.release(mapId, instanceKey)`. It answers false for a
+shared map and while a player is inside. Asked from a system, the copy
+closes at the start of the next tick. A map with `persistence` is saved
+first and comes back with the same key.
+
+### Refusing what players do
+
+- `ctx.guard(PlaceIntent, (instance, entity, data) => code)` refuses one
+  intent by its data, before anything is paid or moved. Guards see what
+  players send, not what modules call.
+- `ctx.use('building').addRule(rule)` refuses a build for modules too, and
+  `mayBuild(entity, at)` answers for a tile (`modules/building`).
+- A skill's `requires` script refuses it before the cost, for players, NPCs
+  and modules (`modules/skills`).
+- To keep an item in the bag, guard every way out of it that the game has:
+  `DropIntent` and, with containers, `StoreIntent` in both `from` and `to`
+  (`modules/inventory` has the code), and what `shops` and `trade` offer.
+
+### Items and plots
+
+- `inventory.containers` makes entities of your own hold items (`addKind`)
+  and reads, fills and empties any container. Destroying an entity destroys
+  what is in it: call `containers.empty` first, in the same tick.
+- `building` frees, hands over and shares plots while their owners are away
+  (`freePlot`, `givePlot`, `allowOnPlot`); `setContainerRule` decides who
+  opens a built chest. `ctx.character(idOrName)` finds a character who is
+  offline.
+- When a game changes a tile that a player built, that build stops
+  counting (`modules/building`, "Tiles that the game changes").
+
+### Trying it with a slow connection
+
+`flagstone dev --lag-ms 200` adds 200 ms of round trip for everyone, and
+`/ws?lag=200` for one connection, on a dev server only.
+
 ## Module catalogue
 
 Order reflects the roadmap. "Deps" are hard dependencies; "opt" are optional
@@ -117,7 +334,8 @@ with sources and durations (used later by equipment and status effects).
 Item content type (stackable, weight optional, tags, equip slot, stat
 modifiers, use script). Bags, equipment slots (configurable), ground items
 with ownership window and decay, loot tables, currency as an item or a
-counter (config). UI: bag and equipment panels with drag and drop, ground
+counter (config). Containers: entities that hold items, saved with the map
+(decision 0083). UI: bag, container and equipment panels with drag and drop, ground
 item tooltips.
 
 **combat** - deps: stats.
@@ -149,7 +367,8 @@ conditions and quests (decision 0037).
 Skill content type: cost, cooldown, cast time, range, targeting (self,
 entity, tile, direction), shape (single, line, cone, circle), effects
 (damage, heal, apply status, teleport, summon, script). Projectiles as
-transient entities that travel tile to tile on ticks. Status effects
+transient entities that travel tile to tile on ticks. An optional
+`requires` script refuses a skill before it costs anything. Status effects
 (duration, stacking rule, periodic effect, modifiers). Learned skills,
 hotbar. UI: hotbar, cast bar, status icons.
 
@@ -195,7 +414,10 @@ at the same place. Admin commands `instances:list`, `instances:close`.
 object, with an item cost); `building:place` / `remove` on maps with
 `persistence.tiles` (objects also `persistence.entities`); placed entity
 type `building_plot`, an area one player claims and allows others on
-(`requirePlot` for housing-only games). UI: build window (key U) with a
+(`requirePlot` for housing-only games). Server calls read, free and hand
+over plots, also of offline players, and rules refuse builds (decision
+0082). A buildable with `container: { slots }` holds items for whoever may
+build on its plot (decision 0083). UI: build window (key U) with a
 ghost preview.
 
 ### M9 (client-side effect modules)

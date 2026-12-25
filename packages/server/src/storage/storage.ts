@@ -141,10 +141,21 @@ export interface EditLogEntry {
 
 export type NewEditLogEntry = Omit<EditLogEntry, 'id'>;
 
+/**
+ * Unsaved writes of the modules' key-value stores (`ctx.savedStore`), at
+ * most one per key. Sent only to a storage that says `savesStore`.
+ */
+export interface ModuleStoreSave {
+  /** Keys to add or replace, with their JSON values. */
+  readonly set: readonly { readonly module: string; readonly key: string; readonly value: unknown }[];
+  readonly removed: readonly { readonly module: string; readonly key: string }[];
+}
+
 /** One batch written in a single transaction: a save loses all or nothing. */
 export interface SaveBatch {
   readonly characters?: readonly CharacterSave[];
   readonly instances?: readonly InstanceSave[];
+  readonly store?: ModuleStoreSave;
 }
 
 export interface Storage {
@@ -179,6 +190,11 @@ export interface Storage {
    * server sends the whole state of every changed instance.
    */
   readonly savesChanges?: boolean;
+  /**
+   * True if `save` writes the batch's `store`. Without it the server writes
+   * `ctx.savedStore` at once with `kvSet` and `kvDelete`, as `ctx.store`.
+   */
+  readonly savesStore?: boolean;
   /** Writes the batch's records in order, all of them or none. */
   save(batch: SaveBatch, now: number): void;
   loadInstance(mapId: string, instance: string): InstanceRecord | undefined;

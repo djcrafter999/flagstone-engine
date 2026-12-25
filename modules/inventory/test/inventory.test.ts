@@ -1,10 +1,22 @@
 import type { EntityId } from '@flagstone-engine/schema';
-import { defineScript, Name } from '@flagstone-engine/sim';
+import { defineServer } from '@flagstone-engine/server';
+import { defineModule, defineScript, Name, Position } from '@flagstone-engine/sim';
 import { stats } from '@flagstone-engine/stats';
 import { asciiGame, startGame } from '@flagstone-engine/testkit';
 import { describe, expect, it } from 'vitest';
 import { inventory } from '../src/server.ts';
-import { Bag, bagOps, Equipment, GroundItem, ItemSchema } from '../src/shared.ts';
+import {
+  Bag,
+  bagOps,
+  Container,
+  ContainerWindow,
+  DropIntent,
+  Equipment,
+  GroundItem,
+  ItemAdded,
+  ItemRemoved,
+  ItemSchema,
+} from '../src/shared.ts';
 
 const ROOM = ['#######', '#.....#', '#.....#', '#######'];
 const ADMIN = { accountId: null, name: 'console', role: 'admin' } as const;
@@ -83,6 +95,62 @@ describe('bag arithmetic', () => {
     expect(bagOps.add([null], 's', 2, ItemSchema.parse({ name: 'S' })).left).toBe(1);
     expect(bagOps.take(r.slots, 'p', 3)).toEqual([{ item: 'p', count: 5 }, { item: 'p', count: 3 }, null]);
     expect(bagOps.take(r.slots, 'p', 12)).toBeNull();
+  });
+});
+
+describe('containers of a module of its own', () => {
+  it('an entity becomes a container by its kind; who may open it and what goes in is up to the module', async () => {
+    // A chest at (2, 1) with loot in it that only players with a sword open.
+    const vault = defineServer(
+      defineModule({ id: 'vault', version: '1.0.0', dependsOn: ['inventory'] }),
+      (ctx): Record<string, never> => {
+        const inv = ctx.use('inventory');
+        const instance = ctx.world.instances.list()[0];
+        if (instance === undefined) throw new Error('no map');
+        const chest = instance.entities.create();
+        instance.entities.set(chest, Position, { x: 2, y: 1, floor: 0, facing: 'south' });
+        inv.containers.addKind({
+          slots: (_instance, entity) => (entity === chest ? 2 : undefined),
+          refuse: (_instance, player) => (inv.count(player, 'test:sword') > 0 ? undefined : 'locked'),
+        });
+        inv.containers.put(chest, 'test:potion', 7);
+        return {};
+      },
+    );
+    const { world, api } = await game([
+      [inventory, { bagSlots: 4 }],
+      [vault, {}],
+    ]);
+    const bot = await world.bot('ada');
+    const me = bot.self().id as EntityId;
+    const chest = world.instance()?.entities.with(Container)[0] as EntityId;
+    expect(api.containers.slots(chest)).toEqual([
+      { item: 'test:potion', count: 5 },
+      { item: 'test:potion', count: 2 },
+    ]);
+    expect(api.containers.slots(me)).toBeUndefined();
+    expect(api.containers.open(me, chest)).toEqual({ ok: false, code: 'locked' });
+    api.give(me, 'test:sword');
+    expect(api.containers.open(me, chest)).toEqual({ ok: true });
+    expect(api.containers.opened(me)).toBe(chest);
+    // Put, take and what cannot be done.
+    expect(api.containers.take(chest, 'test:potion', 6)).toBe(true);
+    expect(api.containers.take(chest, 'test:potion', 2)).toBe(false);
+    expect(api.containers.take(chest, 'test:potion', -1)).toBe(false);
+    expect(api.containers.put(chest, 'test:nothing', 2)).toBe(2);
+    expect(api.containers.put(chest, 'test:potion', -3)).toBe(-3);
+    expect(api.containers.put(chest, 'test:potion', 1.5)).toBe(1.5);
+    expect(api.containers.slots(chest)).toEqual([{ item: 'test:potion', count: 1 }, null]);
+    await world.advance({ ticks: 1 });
+    // Without a name the window says what it is.
+    expect(bot.self().get(ContainerWindow)).toMatchObject({ name: 'Container', slots: [{ count: 1 }, null] });
+    // The window follows a change of access within a quarter of a second.
+    api.take(me, 'test:sword');
+    await world.advance({ ticks: 6 });
+    expect(bot.self().get(ContainerWindow)).toBeNull();
+    api.containers.close(me);
+    expect(api.containers.opened(me)).toBeNull();
+    world.close();
   });
 });
 
@@ -201,6 +269,79 @@ describe('inventory with stats', () => {
     await world.advance({ ticks: 1 });
     const again = await world.bot('ada');
     expect(s.value(again.self().id as EntityId, 'strength')).toBe(8);
+    world.close();
+  });
+});
+
+describe('refusing a drop', () => {
+  it('a module keeps one item in the bag, by what is in the slot', async () => {
+    const soulbound = defineServer(
+      defineModule({ id: 'soulbound', version: '1.0.0', dependsOn: ['inventory'] }),
+      (ctx): Record<string, never> => {
+        const inv = ctx.use('inventory');
+        ctx.guard(DropIntent, (_instance, entity, { bag }) =>
+          inv.slots(entity)[bag]?.item === 'test:sword' ? 'soulbound' : undefined,
+        );
+        return {};
+      },
+    );
+    const { world, api } = await game([
+      [inventory, {}],
+      [soulbound, {}],
+    ]);
+    const bot = await world.bot('ada');
+    const me = bot.self().id as EntityId;
+    expect(api.slots(me)).toEqual(Array.from({ length: 20 }, () => null));
+    api.give(me, 'test:sword');
+    api.give(me, 'test:potion', 2);
+    expect(await bot.intent('inventory:drop', { bag: 0 })).toEqual({ ok: false, code: 'soulbound' });
+    expect(api.slots(me).slice(0, 3)).toEqual([
+      { item: 'test:sword', count: 1 },
+      { item: 'test:potion', count: 2 },
+      null,
+    ]);
+    expect(await bot.intent('inventory:drop', { bag: 1 })).toEqual({ ok: true });
+    expect(api.slots(me)[1]).toBeNull();
+    expect([...(world.instance()?.entities.with(GroundItem) ?? [])]).toHaveLength(1);
+    expect(api.slots(999_999 as EntityId)).toEqual([]);
+    world.close();
+  });
+});
+
+describe('replacing an item', () => {
+  it('puts the new item in the same slot, or changes nothing', async () => {
+    const { world, api } = await game([[inventory, {}]]);
+    const bot = await world.bot('ada');
+    const me = bot.self().id as EntityId;
+    const log: string[] = [];
+    world.server.world.onEvent(ItemRemoved, (_i, e) => log.push(`-${e.count} ${e.item}`));
+    world.server.world.onEvent(ItemAdded, (_i, e) => log.push(`+${e.count} ${e.item}`));
+    api.give(me, 'test:hat');
+    api.give(me, 'test:sword');
+    api.give(me, 'test:potion', 3);
+    await world.advance({ ticks: 1 });
+    log.length = 0;
+
+    expect(api.replace(me, 0, 'test:sword')).toBe(true);
+    await world.advance({ ticks: 1 });
+    expect(log).toEqual(['-1 test:hat', '+1 test:sword']);
+    expect(api.replace(me, 1, 'test:potion', 5)).toBe(true);
+    const now = [
+      { item: 'test:sword', count: 1 },
+      { item: 'test:potion', count: 5 },
+      { item: 'test:potion', count: 3 },
+      null,
+    ];
+    expect(api.slots(me).slice(0, 4)).toEqual(now);
+
+    expect(api.replace(me, 3, 'test:hat')).toBe(false); // empty slot
+    expect(api.replace(me, -1, 'test:hat')).toBe(false);
+    expect(api.replace(me, 20, 'test:hat')).toBe(false);
+    expect(api.replace(me, 0, 'test:nothing')).toBe(false);
+    expect(api.replace(me, 2, 'test:hat')).toBe(false); // three hats do not fit in a slot
+    expect(api.replace(me, 0, 'test:potion', 6)).toBe(false);
+    expect(api.replace(me, 0, 'test:potion', 0)).toBe(false);
+    expect(api.slots(me).slice(0, 4)).toEqual(now);
     world.close();
   });
 });

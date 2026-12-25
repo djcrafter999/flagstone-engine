@@ -100,9 +100,9 @@ interface DialogueApi {
   dialogue(id): Dialogue | undefined;
   open(player, dialogue, speaker?): Result;   // unknown_dialogue
   talk(player, speaker): Result;              // no_target, nothing_to_say, too_far
-  choose(player, choice): Result;             // not_talking, no_such_choice, unavailable
+  choose(player, choice, turn?): Result;      // not_talking, not_shown, no_such_choice, unavailable
   close(player): void;
-  current(player): { dialogue, node, speaker, name, text, choices } | undefined;
+  current(player): { dialogue, node, speaker, name, text, choices, turn } | undefined;
   attach(entity, dialogue | null): void;      // give any entity a dialogue
   condition(name, (scope) => boolean): void;
   action(name, (scope) => void): void;
@@ -120,8 +120,11 @@ the dialogue decides what to say.
 - `dialogue:talkable` `{ dialogue }` on entities that can be talked to
   (everyone nearby).
 - `dialogue:open` (the open conversation, or null; sent to the owner).
-- Intents `dialogue:talk` `{ entity }`, `dialogue:choose` `{ choice }`,
-  `dialogue:close` `{}`.
+- Intents `dialogue:talk` `{ entity }`, `dialogue:choose` `{ choice, turn? }`,
+  `dialogue:close` `{}`. `turn` is the number in `dialogue:open`, which goes
+  up each time a node is shown. Send it from your own panel: an answer to a
+  node that is no longer shown is then refused (`not_shown`). Without it the
+  answer goes to whatever is shown when it arrives.
 - Events `dialogue:started` `{ player, dialogue, speaker, npc }`,
   `dialogue:chose` `{ player, dialogue, node, choice }`, `dialogue:ended`.
 

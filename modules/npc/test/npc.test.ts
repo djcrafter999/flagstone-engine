@@ -5,6 +5,7 @@ import type { EntityId } from '@flagstone-engine/schema';
 import { worldSync } from '@flagstone-engine/server';
 import { defineScript, Position } from '@flagstone-engine/sim';
 import { stats } from '@flagstone-engine/stats';
+import { LeveledUp } from '@flagstone-engine/stats/shared';
 import { asciiGame, startGame } from '@flagstone-engine/testkit';
 import { describe, expect, it } from 'vitest';
 import { npc } from '../src/server.ts';
@@ -248,6 +249,56 @@ describe('npc module', () => {
     expect(api.list(instance)).toHaveLength(0);
     await world.advance({ seconds: 2 });
     expect(api.list(instance)).toHaveLength(1);
+    world.close();
+  });
+
+  it('does not replace dead NPCs with respawn: false, but each new copy of the map has them (#153)', async () => {
+    const { world, instance, api } = await game(ALL(), files({}, { respawn: false }));
+    const c = world.server.modules.use('combat');
+    c.damage(null, api.list(instance)[0] as EntityId, 1000);
+    expect(api.list(instance)).toHaveLength(0);
+    await world.advance({ seconds: 10 });
+    expect(api.list(instance)).toHaveLength(0);
+    expect(instance.entities.with(NpcTag)).toHaveLength(0);
+    const copy = world.server.world.instances.create(instance.mapId, 'copy');
+    expect(api.list(copy)).toHaveLength(1);
+    // Despawned, not killed: not replaced either.
+    api.despawn(api.list(copy)[0] as EntityId);
+    await world.advance({ seconds: 10 });
+    expect(api.list(copy)).toHaveLength(0);
+    world.close();
+  });
+
+  it("keeps a corpse as long as the NPC's own corpseMs says, and replaces it when it is gone", async () => {
+    const { world, instance, api } = await game(ALL(), files({ corpseMs: 4000 }));
+    const c = world.server.modules.use('combat');
+    c.damage(null, api.list(instance)[0] as EntityId, 1000);
+    // The config says 500 ms, and the spawner replaces after 2 s: the corpse outlasts both.
+    await world.advance({ ms: 3800 });
+    expect(instance.entities.with(NpcTag)).toHaveLength(1);
+    expect(api.list(instance)).toHaveLength(0);
+    await world.advance({ ms: 500 });
+    expect(api.list(instance)).toHaveLength(1);
+    expect(instance.entities.with(NpcTag)).toHaveLength(1);
+    world.close();
+  });
+
+  it('spawns an NPC at a given level, without a level-up (#154)', async () => {
+    const { world, instance, api } = await game(ALL(), files({ level: 2, attributes: { agility: 3 } }));
+    const s = world.server.modules.use('stats');
+    const ups: unknown[] = [];
+    instance.events.on(LeveledUp, (e) => ups.push(e));
+    const at = { x: 3, y: 3, floor: 0 };
+    const usual = api.spawn(instance, 'test:rat', at) as EntityId;
+    const strong = api.spawn(instance, 'test:rat', at, { level: 6 }) as EntityId;
+    await world.advance({ ticks: 1 });
+    expect([s.level(usual), s.level(strong)]).toEqual([2, 6]);
+    // Defaults: 10 health per level, and 4 for each point of stamina, one per level.
+    const health = (id: EntityId) => s.resource(id, 'health') ?? { current: 0, max: 0 };
+    expect(health(strong).max - health(usual).max).toBe(4 * (10 + 4));
+    expect(health(strong).current).toBe(health(strong).max);
+    expect(s.value(strong, 'agility')).toBe(3);
+    expect(ups).toEqual([]);
     world.close();
   });
 

@@ -33,7 +33,7 @@ test('a capture script plays the starter and writes a GIF (#72)', async () => {
     (error: { stdout?: string }) => ({ stdout: error.stdout ?? '' }),
   );
   const report = JSON.parse(result.stdout) as { ok: boolean; files?: string[]; pageErrors?: string[] };
-  expect(report).toMatchObject({ ok: true, pageErrors: [] });
+  expect(report, result.stdout).toMatchObject({ ok: true, pageErrors: [] });
   const gif = join(out, 'rat-fight.gif');
   expect(existsSync(gif)).toBe(true);
   expect(readFileSync(gif).subarray(0, 6).toString()).toBe('GIF89a');

@@ -42,6 +42,8 @@ export const PLACEHOLDER_ITEMS: readonly PlaceholderItem[] = [
   { name: 'frost', code: 'FR', color: [150, 210, 250, 255], shape: 'round' },
   { name: 'heal', code: 'HL', color: [110, 210, 110, 255], shape: 'square' },
   { name: 'venom', code: 'VE', color: [120, 190, 60, 255], shape: 'bottle' },
+  // A thing to build (building module).
+  { name: 'chest', code: 'CH', color: [176, 118, 62, 255], shape: 'helm' },
 ];
 /** Icons per row in the item sheet. */
 export const ITEM_COLUMNS = 4;

@@ -229,6 +229,8 @@ const OpenDialogueSchema = z.strictObject({
   name: z.string(),
   text: z.string(),
   choices: z.array(z.string()),
+  /** Goes up each time a node is shown, also the same one again; an answer names it. */
+  turn: z.number().int().describe('Goes up each time a node is shown, also the same one again; an answer names it.'),
 });
 export type OpenDialogueValue = z.output<typeof OpenDialogueSchema>;
 
@@ -243,10 +245,14 @@ export const OpenDialogue = defineComponent({
 
 /** Talk to an entity that has a dialogue. */
 export const TalkIntent = defineIntent({ name: 'dialogue:talk', schema: z.strictObject({ entity: z.number().int() }) });
-/** Pick one of the shown answers (index into `choices`). */
+/**
+ * Pick one of the shown answers (index into `choices`). With the `turn` of
+ * the `OpenDialogue` it answers, a late click is refused (`not_shown`)
+ * instead of answering whatever is shown by then.
+ */
 export const ChooseIntent = defineIntent({
   name: 'dialogue:choose',
-  schema: z.strictObject({ choice: z.number().int().min(0).max(63) }),
+  schema: z.strictObject({ choice: z.number().int().min(0).max(63), turn: z.number().int().optional() }),
 });
 /** Leave the conversation. */
 export const CloseIntent = defineIntent({ name: 'dialogue:close', schema: z.strictObject({}) });
@@ -302,8 +308,11 @@ export interface DialogueApi {
   open(player: EntityId, dialogue: string, speaker?: EntityId | null): { ok: true } | { ok: false; code: string };
   /** Talks to an entity as a player would (range and talkable checks); `ok` when a dialogue opened. */
   talk(player: EntityId, speaker: EntityId): { ok: true } | { ok: false; code: string };
-  /** Picks an answer as the player would. */
-  choose(player: EntityId, choice: number): { ok: true } | { ok: false; code: string };
+  /**
+   * Picks an answer as the player would. With `turn` (from `current`) it is
+   * refused with `not_shown` once something else is shown.
+   */
+  choose(player: EntityId, choice: number, turn?: number): { ok: true } | { ok: false; code: string };
   close(player: EntityId): void;
   /** What the player sees now, or undefined when not talking. */
   current(player: EntityId): OpenDialogueValue | undefined;

@@ -153,6 +153,7 @@ export interface AudioApi {
         y: number;
         floor: number;
         map: string;
+        instance?: string;
     } | null, to?: readonly number[]): boolean;
 }
 ```

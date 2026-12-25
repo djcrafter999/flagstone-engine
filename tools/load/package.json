@@ -7,6 +7,7 @@
   "type": "module",
   "devDependencies": {
     "@flagstone-engine/bots": "workspace:*",
+    "@flagstone-engine/building": "workspace:*",
     "@flagstone-engine/chat": "workspace:*",
     "@flagstone-engine/combat": "workspace:*",
     "@flagstone-engine/instances": "workspace:*",

@@ -222,7 +222,10 @@ dialogue config's `range`) opens it. Talking counts for a quest's
 and stops at walls), and `effects`: `{ "damage": n, "scale": 0.5,
 "stat": "intellect" }`, `{ "heal": n }`, `{ "status": id, "chance" }`,
 `{ "removeStatus": id }`, `{ "teleport": true }`, `{ "summon": npc, "count" }`,
-`{ "script": id }`. `learnAtLevel` teaches it on level-up. Players start
+`{ "script": id }`. `requires` names a script that may refuse the skill
+before it costs anything (return a code such as `no_water`, or nothing to
+allow it), and `refusals` the line shown per code (`{ "no_water": "You need
+to stand near water." }`). `learnAtLevel` teaches it on level-up. Players start
 with the config's `skills: { startingSkills: [...] }` (in `kitRpg({ skills:
 { startingSkills: ['mygame:firebolt'] } })`), use them with keys 1-9 (hold
 to aim at a tile), and drag them from the skill book (`K`). Bots send
@@ -353,7 +356,8 @@ export const shrine = defineScript<{ entity: EntityId; trigger: string }>('mygam
 - Scripts named by dialogue (`script` conditions and actions) get
   `{ player, speaker, dialogue, args }`; quest `onStart` / `onComplete`
   get `{ entity, quest }`; skill `script` effects get `{ caster, skill,
-  x, y, floor, targets }`.
+  x, y, floor, targets }`, and a skill's `requires` gets `{ caster, skill,
+  x, y, floor, target }`.
 
 ## Scenario tests
 

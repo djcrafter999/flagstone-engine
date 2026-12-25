@@ -46,6 +46,7 @@ export declare const npc: import("@flagstone-engine/client").ClientModule<import
                 swingMs: import("zod").ZodOptional<import("zod").ZodNumber>;
             }, import("zod/v4/core").$strict>>;
             loot: import("zod").ZodOptional<import("zod").ZodString>;
+            corpseMs: import("zod").ZodOptional<import("zod").ZodNumber>;
             behaviour: import("zod").ZodPrefault<import("zod").ZodObject<{
                 aggroRadius: import("zod").ZodDefault<import("zod").ZodNumber>;
                 wander: import("zod").ZodDefault<import("zod").ZodNumber>;
@@ -69,6 +70,7 @@ export declare const npc: import("@flagstone-engine/client").ClientModule<import
             count: import("zod").ZodDefault<import("zod").ZodNumber>;
             radius: import("zod").ZodDefault<import("zod").ZodNumber>;
             respawnMs: import("zod").ZodDefault<import("zod").ZodNumber>;
+            respawn: import("zod").ZodDefault<import("zod").ZodBoolean>;
         }, import("zod/v4/core").$strict>;
     };
     readonly events: {
@@ -122,6 +124,7 @@ export declare const npc: import("@flagstone-engine/server").ServerModule<import
                 swingMs: import("zod").ZodOptional<import("zod").ZodNumber>;
             }, import("zod/v4/core").$strict>>;
             loot: import("zod").ZodOptional<import("zod").ZodString>;
+            corpseMs: import("zod").ZodOptional<import("zod").ZodNumber>;
             behaviour: import("zod").ZodPrefault<import("zod").ZodObject<{
                 aggroRadius: import("zod").ZodDefault<import("zod").ZodNumber>;
                 wander: import("zod").ZodDefault<import("zod").ZodNumber>;
@@ -145,6 +148,7 @@ export declare const npc: import("@flagstone-engine/server").ServerModule<import
             count: import("zod").ZodDefault<import("zod").ZodNumber>;
             radius: import("zod").ZodDefault<import("zod").ZodNumber>;
             respawnMs: import("zod").ZodDefault<import("zod").ZodNumber>;
+            respawn: import("zod").ZodDefault<import("zod").ZodBoolean>;
         }, import("zod/v4/core").$strict>;
     };
     readonly events: {
@@ -209,7 +213,7 @@ export interface NpcApi {
         x: number;
         y: number;
         floor: number;
-    }): EntityId | null;
+    }, options?: NpcSpawnOptions): EntityId | null;
     npcOf(entity: EntityId): string | undefined;
     state(entity: EntityId): NpcState | undefined;
     despawn(entity: EntityId): void;
@@ -258,6 +262,7 @@ export declare const NpcSchema: z.ZodObject<{
         swingMs: z.ZodOptional<z.ZodNumber>;
     }, z.core.$strict>>;
     loot: z.ZodOptional<z.ZodString>;
+    corpseMs: z.ZodOptional<z.ZodNumber>;
     behaviour: z.ZodPrefault<z.ZodObject<{
         aggroRadius: z.ZodDefault<z.ZodNumber>;
         wander: z.ZodDefault<z.ZodNumber>;
@@ -274,6 +279,12 @@ export declare const NpcSchema: z.ZodObject<{
     onDeath: z.ZodOptional<z.ZodString>;
     onThink: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>;
+```
+
+```ts
+export interface NpcSpawnOptions {
+    readonly level?: number;
+}
 ```
 
 ```ts
@@ -307,6 +318,7 @@ export declare const SpawnerSchema: z.ZodObject<{
     count: z.ZodDefault<z.ZodNumber>;
     radius: z.ZodDefault<z.ZodNumber>;
     respawnMs: z.ZodDefault<z.ZodNumber>;
+    respawn: z.ZodDefault<z.ZodBoolean>;
 }, z.core.$strict>;
 ```
 
@@ -344,6 +356,7 @@ export declare const npcModule: import("@flagstone-engine/sim").ModuleDef<{
                 swingMs: z.ZodOptional<z.ZodNumber>;
             }, z.core.$strict>>;
             loot: z.ZodOptional<z.ZodString>;
+            corpseMs: z.ZodOptional<z.ZodNumber>;
             behaviour: z.ZodPrefault<z.ZodObject<{
                 aggroRadius: z.ZodDefault<z.ZodNumber>;
                 wander: z.ZodDefault<z.ZodNumber>;
@@ -367,6 +380,7 @@ export declare const npcModule: import("@flagstone-engine/sim").ModuleDef<{
             count: z.ZodDefault<z.ZodNumber>;
             radius: z.ZodDefault<z.ZodNumber>;
             respawnMs: z.ZodDefault<z.ZodNumber>;
+            respawn: z.ZodDefault<z.ZodBoolean>;
         }, z.core.$strict>;
     };
     readonly events: {

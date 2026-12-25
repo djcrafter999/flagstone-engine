@@ -104,6 +104,7 @@ function isUniqueViolation(e: unknown): boolean {
 export class SqliteStorage implements Storage {
   readonly path: string;
   readonly savesChanges: boolean = true;
+  readonly savesStore: boolean = true;
   private readonly db: DatabaseSync;
   private readonly statements = new Map<string, StatementSync>();
 
@@ -342,6 +343,8 @@ export class SqliteStorage implements Storage {
     this.transaction(() => {
       for (const c of batch.characters ?? []) this.saveCharacter(c, now);
       for (const i of batch.instances ?? []) this.saveInstance(i, now);
+      for (const { module, key } of batch.store?.removed ?? []) this.kvDelete(module, key);
+      for (const { module, key, value } of batch.store?.set ?? []) this.kvSet(module, key, value);
     });
   }
 

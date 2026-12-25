@@ -48,8 +48,12 @@ Map property `music`: a sound ID, or `{ "sound": "mygame:town", "volume": 0.6 }`
 
 ## API
 
-Server (`ctx.use('audio')`): `play(id, entity | { x, y, floor, map } | null, to?)`
-(default: the players on that map; `null` and no `to`: everyone).
+Server (`ctx.use('audio')`): `play(id, entity | { x, y, floor, map, instance? } | null, to?)`.
+Without `to`, a sound at an entity reaches the players in its copy of the
+map, and one at a point the players on that map in every copy of it. Name
+the copy with `instance` (`instance.instanceKey`) to keep the sound there, as
+on a `perParty` map. `null` and no `to`: everyone. It answers `false` when
+the sound, entity, map or copy does not exist.
 
 Browser: `play(id, at?)`, `loop(name, id | null)` (named loops: the weather
 module's rain), `volumes()`, `setVolume(kind, value)`, `unlocked()`.

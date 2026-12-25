@@ -47,6 +47,8 @@ takes it to a public server with Docker and TLS.
 
 ## Documentation
 
+Read it online at <https://djcrafter999.github.io/flagstone-engine/>.
+
 - [Deploying a game](docs/deploy.md),
   [performance and load tests](docs/performance.md),
   [security](docs/10-security.md),

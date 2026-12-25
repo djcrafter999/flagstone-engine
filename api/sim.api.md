@@ -197,6 +197,14 @@ export declare const FloorPointSchema: z.ZodObject<{
 ```
 
 ```ts
+export interface GuardFailure {
+    readonly entity: EntityId;
+    readonly intent: string;
+    readonly error: unknown;
+}
+```
+
+```ts
 export declare const INDEX_CHUNK = 16;
 ```
 
@@ -252,6 +260,10 @@ export interface InstanceTickResult {
 ```
 
 ```ts
+export type IntentCheck<S extends z.ZodType> = (instance: MapInstance, entity: EntityId, data: z.output<S>) => IntentResult | undefined;
+```
+
+```ts
 export interface IntentDef<S extends z.ZodType = z.ZodType> {
     readonly name: string;
     readonly schema: S;
@@ -275,11 +287,16 @@ export interface IntentOutcome {
 export declare class IntentRegistry {
     private readonly intents;
     private readonly guards;
+    private readonly checks;
+    private readonly failureListeners;
     guard(check: (instance: MapInstance, intent: QueuedIntent) => IntentResult | undefined): void;
+    guardIntent<S extends z.ZodType>(def: IntentDef<S>, check: IntentCheck<S>): void;
+    onGuardFailed(listener: (failure: GuardFailure) => void): void;
     register<S extends z.ZodType>(def: IntentDef<S>, handler: IntentHandler<S>): void;
     def(name: string): IntentDef | undefined;
     names(): string[];
     handle(instance: MapInstance, intent: QueuedIntent): IntentResult;
+    private ask;
 }
 ```
 

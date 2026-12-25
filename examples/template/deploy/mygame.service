@@ -10,6 +10,9 @@ Wants=network-online.target
 User=flagstone
 WorkingDirectory=/srv/mygame
 Environment=NODE_ENV=production
+# Returns freed blocks of 1 MB and up to the system; without it glibc keeps about
+# 70 MB of password-hashing buffers after players log in (docs/deploy.md).
+Environment=MALLOC_MMAP_THRESHOLD_=1048576
 ExecStart=/usr/bin/node node_modules/@flagstone-engine/cli/dist/bin.js start --port 3000 --trust-proxy --json
 Restart=on-failure
 KillSignal=SIGTERM

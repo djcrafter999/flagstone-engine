@@ -39,14 +39,22 @@ export interface AdminCommand {
   /** Arguments, e.g. `<player> [reason...]`. */
   readonly usage: string;
   readonly description: string;
+  /** Short names for a `player` command: `plan` lets players type `/plan` for `loop:plan`. */
+  readonly aliases?: readonly string[];
   run(args: readonly string[], actor: Actor, host: AdminHost): CommandResult;
 }
 
 const rank = (role: Role): number => ROLES.indexOf(role);
 
+const helpLine = (c: AdminCommand): string => {
+  const short = (c.aliases ?? []).map((a) => `/${a}`).join(', ');
+  return `${c.name} ${c.usage} - ${c.description}${short === '' ? '' : ` (${short})`}`;
+};
+
 /** Commands by name. Modules add theirs with `register`. */
 export class AdminCommands {
   private readonly commands = new Map<string, AdminCommand>();
+  private readonly byAlias = new Map<string, AdminCommand>();
 
   constructor(commands: readonly AdminCommand[] = CORE_COMMANDS) {
     for (const c of commands) this.register(c);
@@ -55,11 +63,29 @@ export class AdminCommands {
   register(command: AdminCommand): void {
     if (!/^[a-z][a-z0-9_:-]*$/.test(command.name)) throw new Error(`Bad command name '${command.name}'.`);
     if (this.commands.has(command.name)) throw new Error(`Command ${command.name} is already registered.`);
+    const holder = this.byAlias.get(command.name);
+    if (holder !== undefined)
+      throw new Error(`Command ${command.name} is already an alias of '${holder.name}'. Rename one of them.`);
+    const aliases = new Set(command.aliases);
+    for (const alias of aliases) this.checkAlias(command, alias);
     this.commands.set(command.name, command);
+    for (const alias of aliases) this.byAlias.set(alias, command);
   }
 
+  private checkAlias(command: AdminCommand, alias: string): void {
+    const what = `Command '${command.name}' has the alias '${alias}'`;
+    if (command.role !== 'player')
+      throw new Error(`${what}, but needs the ${command.role} role. Only player commands take aliases: remove it.`);
+    if (!/^[a-z][a-z0-9_-]*$/.test(alias))
+      throw new Error(`${what}. Use lowercase letters, digits, _ and -, starting with a letter.`);
+    const taken =
+      alias === 'help' || alias === command.name || this.commands.has(alias) ? alias : this.byAlias.get(alias)?.name;
+    if (taken !== undefined) throw new Error(`${what}, which the command '${taken}' already uses. Choose another.`);
+  }
+
+  /** A command by its name or an alias. */
   get(name: string): AdminCommand | undefined {
-    return this.commands.get(name);
+    return this.commands.get(name) ?? this.byAlias.get(name);
   }
 
   /** The commands an actor may run, by name. */
@@ -72,12 +98,14 @@ export class AdminCommands {
   /** Parses `line` (`/kick bob spamming` or `kick bob spamming`) and runs it if the actor's role allows. */
   run(line: string, actor: Actor, host: AdminHost): CommandResult & { command: string; args: string[] } {
     const [first = '', ...args] = line.trim().replace(/^\//, '').split(/\s+/);
-    const command = first.toLowerCase();
+    const typed = first.toLowerCase();
+    const def = this.get(typed);
+    // An alias is answered and logged under the command's own name.
+    const command = def?.name ?? typed;
     if (command === '' || command === 'help') {
-      const list = this.available(actor.role).map((c) => `${c.name} ${c.usage} - ${c.description}`);
+      const list = this.available(actor.role).map(helpLine);
       return { command: 'help', args, ok: true, output: list.length > 0 ? list.join('\n') : 'No commands.' };
     }
-    const def = this.commands.get(command);
     if (def === undefined) return { command, args, ok: false, output: `Unknown command '${command}'. Try help.` };
     if (rank(actor.role) < rank(def.role)) {
       return { command, args, ok: false, output: `${command} needs the ${def.role} role.` };

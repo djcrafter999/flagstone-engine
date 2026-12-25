@@ -9,6 +9,9 @@ RUN npm ci --no-audit --no-fund \
 
 FROM node:26-slim
 ENV NODE_ENV=production
+# Returns freed blocks of 1 MB and up to the system; without it glibc keeps about
+# 70 MB of password-hashing buffers after players log in (docs/deploy.md).
+ENV MALLOC_MMAP_THRESHOLD_=1048576
 WORKDIR /game
 COPY --from=build --chown=node:node /game /game
 RUN mkdir -p /game/data && chown node:node /game/data

@@ -44,16 +44,17 @@ export {
 } from './live-editing.ts';
 export { CONFIG_FILE } from './load.ts';
 export {
+  type CharacterInfo,
   defineServer,
   ModuleHost,
   type ModuleHostOptions,
   ModuleSetupError,
-  type ModuleStore,
   type PlacedChange,
   type PlacedOf,
   type ServerContext,
   type ServerModule,
 } from './module-host.ts';
+export type { ModuleStore } from './module-stores.ts';
 export { followPlaced } from './placed-markers.ts';
 export {
   folderWriter,
@@ -84,6 +85,7 @@ export {
   type EditLogEntry,
   type InstanceRecord,
   type InstanceSave,
+  type ModuleStoreSave,
   type NewAuditEntry,
   type NewCharacter,
   type NewEditLogEntry,

@@ -7,6 +7,12 @@ import {
   Bag,
   type BagValue,
   bagOps,
+  CloseContainerIntent,
+  Container,
+  type ContainerKind,
+  type ContainersApi,
+  ContainerWindow,
+  type ContainerWindowValue,
   CurrencyChanged,
   DropIntent,
   Equipment,
@@ -16,13 +22,18 @@ import {
   type Item,
   ItemAdded,
   ItemRemoved,
+  ItemStored,
+  ItemTaken,
   ItemUsed,
   inventoryModule,
   MoveIntent,
+  OpenContainerIntent,
   PickedUp,
   PickUpIntent,
   type SlotRef,
   type Stack,
+  StoreIntent,
+  type StoreRef,
   UseIntent,
 } from './shared.ts';
 
@@ -76,6 +87,21 @@ export const inventory = defineServer(inventoryModule, (ctx): InventoryApi => {
     if (slots === null) return false;
     setBag(instance, entity, { ...bag, slots });
     instance.events.emit(ItemRemoved, { entity, item: itemId, count });
+    return true;
+  };
+
+  const replace = (entity: EntityId, slot: number, itemId: string, count?: number): boolean => {
+    const instance = world.instanceOf(entity);
+    const def = items.get(itemId);
+    if (instance === undefined || def === undefined) return false;
+    const bag = bagOf(instance, entity);
+    const old = bag.slots[slot];
+    if (old === null || old === undefined) return false;
+    const n = count ?? old.count;
+    if (!Number.isInteger(n) || n < 1 || n > (def.stackable ? def.maxStack : 1)) return false;
+    setBag(instance, entity, { ...bag, slots: bag.slots.with(slot, { item: itemId, count: n }) });
+    instance.events.emit(ItemRemoved, { entity, item: old.item, count: old.count });
+    instance.events.emit(ItemAdded, { entity, item: itemId, count: n });
     return true;
   };
 
@@ -290,6 +316,203 @@ export const inventory = defineServer(inventoryModule, (ctx): InventoryApi => {
     return OK;
   });
 
+  // Containers: the contents are on the container's entity, who may use it is up to its kind.
+  const kinds: ContainerKind[] = [];
+  interface ContainerView {
+    kind: ContainerKind;
+    /** Slots that take items; `slots` is longer while more than that are filled. */
+    size: number;
+    slots: (Stack | null)[];
+  }
+  const containerAt = (instance: MapInstance, container: EntityId): ContainerView | undefined => {
+    if (!instance.entities.exists(container)) return undefined;
+    for (const kind of kinds) {
+      const size = kind.slots(instance, container);
+      if (size === undefined) continue;
+      const stored = instance.entities.get(container, Container)?.slots ?? [];
+      const length = Math.max(size, stored.findLastIndex((s) => s !== null) + 1);
+      if (length === 0) return undefined;
+      return { kind, size, slots: Array.from({ length }, (_, i) => stored[i] ?? null) };
+    }
+    return undefined;
+  };
+  const refuseContainer = (
+    instance: MapInstance,
+    player: EntityId,
+    container: EntityId,
+    view = containerAt(instance, container),
+  ): string | undefined => {
+    if (view === undefined) return 'not_a_container';
+    const me = instance.entities.get(player, Position);
+    const it = instance.entities.get(container, Position);
+    if (me === undefined || it === undefined || me.floor !== it.floor) return 'too_far';
+    if (Math.max(Math.abs(me.x - it.x), Math.abs(me.y - it.y)) > config.containerRange) return 'too_far';
+    return view.kind.refuse?.(instance, player, container);
+  };
+  const openedBy = (instance: MapInstance, player: EntityId): EntityId | null =>
+    (instance.entities.get(player, ContainerWindow)?.entity as EntityId | undefined) ?? null;
+  /** Shows a player the container they have open as it is now, or closes it if they may not use it any more. */
+  const showContainer = (instance: MapInstance, player: EntityId, container: EntityId): void => {
+    const view = containerAt(instance, container);
+    let next: ContainerWindowValue | null = null;
+    if (view !== undefined && refuseContainer(instance, player, container, view) === undefined)
+      next = {
+        entity: container,
+        name: instance.entities.get(container, Name)?.name ?? 'Container',
+        size: view.size,
+        slots: view.slots,
+      };
+    if (JSON.stringify(instance.entities.get(player, ContainerWindow) ?? null) !== JSON.stringify(next))
+      instance.entities.set(player, ContainerWindow, next);
+  };
+  const setContainer = (instance: MapInstance, container: EntityId, slots: (Stack | null)[]): void => {
+    instance.entities.set(container, Container, { slots });
+    for (const player of instance.entities.with(ContainerWindow))
+      if (openedBy(instance, player) === container) showContainer(instance, player, container);
+  };
+  const closeContainer = (instance: MapInstance, player: EntityId): void => {
+    if (openedBy(instance, player) !== null) instance.entities.set(player, ContainerWindow, null);
+  };
+
+  const containers: ContainersApi = {
+    addKind: (kind) => {
+      kinds.push(kind);
+    },
+    slots: (container) => {
+      const instance = world.instanceOf(container);
+      return instance === undefined ? undefined : containerAt(instance, container)?.slots;
+    },
+    put: (container, itemId, count = 1) => {
+      const instance = world.instanceOf(container);
+      const view = instance === undefined ? undefined : containerAt(instance, container);
+      const def = items.get(itemId);
+      if (instance === undefined || view === undefined || def === undefined) return count;
+      if (!Number.isInteger(count) || count <= 0) return count;
+      const r = bagOps.add(view.slots.slice(0, view.size), itemId, count, def);
+      if (r.left < count) {
+        setContainer(instance, container, [...r.slots, ...view.slots.slice(view.size)]);
+        instance.events.emit(ItemStored, { container, entity: null, item: itemId, count: count - r.left });
+      }
+      return r.left;
+    },
+    take: (container, itemId, count = 1) => {
+      const instance = world.instanceOf(container);
+      const view = instance === undefined ? undefined : containerAt(instance, container);
+      if (instance === undefined || view === undefined || !Number.isInteger(count) || count <= 0) return false;
+      const slots = bagOps.take(view.slots, itemId, count);
+      if (slots === null) return false;
+      setContainer(instance, container, slots);
+      instance.events.emit(ItemTaken, { container, entity: null, item: itemId, count });
+      return true;
+    },
+    empty: (container) => {
+      const instance = world.instanceOf(container);
+      const view = instance === undefined ? undefined : containerAt(instance, container);
+      const out = view?.slots.filter((s) => s !== null) ?? [];
+      if (instance === undefined || out.length === 0) return [];
+      setContainer(instance, container, []);
+      for (const { item, count } of out) instance.events.emit(ItemTaken, { container, entity: null, item, count });
+      return out.map((s) => ({ ...s }));
+    },
+    open: (player, container) => {
+      const instance = world.instanceOf(player);
+      if (instance === undefined || !instance.entities.has(player, Bag)) return { ok: false, code: 'no_bag' };
+      const code = refuseContainer(instance, player, container);
+      if (code !== undefined) return { ok: false, code };
+      showContainer(instance, player, container);
+      return { ok: true };
+    },
+    close: (player) => {
+      const instance = world.instanceOf(player);
+      if (instance !== undefined) closeContainer(instance, player);
+    },
+    opened: (player) => {
+      const instance = world.instanceOf(player);
+      return instance === undefined ? null : openedBy(instance, player);
+    },
+  };
+
+  ctx.intent(OpenContainerIntent, (_instance, player, { entity }) => {
+    const r = containers.open(player, entity as EntityId);
+    return r.ok ? OK : reject(r.code);
+  });
+  ctx.intent(CloseContainerIntent, (instance, player) => {
+    closeContainer(instance, player);
+    return OK;
+  });
+  ctx.intent(StoreIntent, (instance, player, { entity, from, to }) => {
+    const container = entity as EntityId;
+    if (!instance.entities.has(player, Bag)) return reject('no_bag');
+    if (openedBy(instance, player) !== container) return reject('not_open');
+    const view = containerAt(instance, container);
+    const code = refuseContainer(instance, player, container, view);
+    if (view === undefined || code !== undefined) {
+      closeContainer(instance, player);
+      return reject(code ?? 'not_a_container');
+    }
+    if ('bag' in from && 'bag' in to) return reject('bad_slot');
+    const bag = bagOf(instance, player);
+    const bagSlots = [...bag.slots];
+    const stored = [...view.slots];
+    for (const ref of [from, to])
+      if ('bag' in ref ? ref.bag >= bagSlots.length : ref.container >= stored.length) return reject('bad_slot');
+    const at = (ref: StoreRef): Stack | null => ('bag' in ref ? bagSlots[ref.bag] : stored[ref.container]) ?? null;
+    const set = (ref: StoreRef, stack: Stack | null): void => {
+      if ('bag' in ref) bagSlots[ref.bag] = stack;
+      else stored[ref.container] = stack;
+    };
+    /** Slots past the container's size are left from when it had more: they only give. */
+    const takesNothing = (ref: StoreRef): boolean => 'container' in ref && ref.container >= view.size;
+    const a = at(from);
+    if (a === null) return reject('empty_slot');
+    if (takesNothing(to)) return reject('bad_slot');
+    if ('container' in from && 'container' in to && from.container === to.container) return OK;
+    const b = at(to);
+    const def = items.get(a.item);
+    let back: Stack | null = null;
+    let moved = a.count;
+    if (b !== null && b.item === a.item && def?.stackable === true) {
+      moved = Math.min(a.count, def.maxStack - b.count);
+      if (moved <= 0) return reject('stack_full');
+      set(to, { item: a.item, count: b.count + moved });
+      set(from, moved === a.count ? null : { item: a.item, count: a.count - moved });
+    } else {
+      if (b !== null && takesNothing(from)) return reject('bad_slot');
+      back = b;
+      set(to, a);
+      set(from, b);
+    }
+    // Both sides change before anyone hears of it.
+    if ('bag' in from || 'bag' in to) setBag(instance, player, { ...bag, slots: bagSlots });
+    setContainer(instance, container, stored);
+    const tell = (stack: Stack | null, count: number, into: StoreRef): void => {
+      if (stack === null) return;
+      const { item } = stack;
+      const isStored = 'container' in into;
+      instance.events.emit(isStored ? ItemRemoved : ItemAdded, { entity: player, item, count });
+      instance.events.emit(isStored ? ItemStored : ItemTaken, { container, entity: player, item, count });
+    };
+    if ('bag' in from || 'bag' in to) {
+      tell(a, moved, to);
+      if (back !== null) tell(back, back.count, from);
+    }
+    return OK;
+  });
+
+  // Walking away, losing access or the container going closes it; new slots from a content edit show.
+  ctx.system(
+    defineSystem({
+      id: 'inventory:containers',
+      every: world.ticksFor(250),
+      run: (instance) => {
+        for (const player of instance.entities.with(ContainerWindow)) {
+          const container = openedBy(instance, player);
+          if (container !== null) showContainer(instance, player, container);
+        }
+      },
+    }),
+  );
+
   // Ground items: ownership runs out, then the item decays. Counted down once a second.
   const second = world.ticksFor(1000);
   ctx.system(
@@ -323,6 +546,8 @@ export const inventory = defineServer(inventoryModule, (ctx): InventoryApi => {
         const g = instance.entities.get(id, GroundItem);
         const pos = instance.entities.get(id, Position);
         if (g?.item === item && pos !== undefined) out.push(`ground item at ${instance.key} (${pos.x}, ${pos.y})`);
+        if (instance.entities.get(id, Container)?.slots.some((s) => s?.item === item))
+          out.push(`container${pos === undefined ? '' : ` at ${instance.key} (${pos.x}, ${pos.y})`}`);
         const bag = instance.entities.get(id, Bag);
         const eq = instance.entities.get(id, Equipment);
         const held =
@@ -386,6 +611,11 @@ export const inventory = defineServer(inventoryModule, (ctx): InventoryApi => {
       const instance = world.instanceOf(entity);
       return instance === undefined ? 0 : bagOps.count(bagOf(instance, entity).slots, item);
     },
+    slots: (entity) => {
+      const instance = world.instanceOf(entity);
+      return instance === undefined ? [] : bagOf(instance, entity).slots;
+    },
+    replace,
     currency,
     addCurrency,
     equipped: (entity) => {
@@ -394,5 +624,6 @@ export const inventory = defineServer(inventoryModule, (ctx): InventoryApi => {
     },
     spawnGround,
     dropLoot,
+    containers,
   };
 });

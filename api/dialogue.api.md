@@ -34,6 +34,7 @@ export declare const dialogue: import("@flagstone-engine/client").ClientModule<i
             name: import("zod").ZodString;
             text: import("zod").ZodString;
             choices: import("zod").ZodArray<import("zod").ZodString>;
+            turn: import("zod").ZodNumber;
         }, import("zod/v4/core").$strict>>>;
     };
     readonly contentTypes: {
@@ -286,6 +287,7 @@ export declare const dialogue: import("@flagstone-engine/client").ClientModule<i
         }, import("zod/v4/core").$strict>>;
         readonly ChooseIntent: import("@flagstone-engine/sim").IntentDef<import("zod").ZodObject<{
             choice: import("zod").ZodNumber;
+            turn: import("zod").ZodOptional<import("zod").ZodNumber>;
         }, import("zod/v4/core").$strict>>;
         readonly CloseIntent: import("@flagstone-engine/sim").IntentDef<import("zod").ZodObject<{}, import("zod/v4/core").$strict>>;
     };
@@ -334,6 +336,7 @@ export declare const dialogue: import("@flagstone-engine/server").ServerModule<i
             name: import("zod").ZodString;
             text: import("zod").ZodString;
             choices: import("zod").ZodArray<import("zod").ZodString>;
+            turn: import("zod").ZodNumber;
         }, import("zod/v4/core").$strict>>>;
     };
     readonly contentTypes: {
@@ -586,6 +589,7 @@ export declare const dialogue: import("@flagstone-engine/server").ServerModule<i
         }, import("zod/v4/core").$strict>>;
         readonly ChooseIntent: import("@flagstone-engine/sim").IntentDef<import("zod").ZodObject<{
             choice: import("zod").ZodNumber;
+            turn: import("zod").ZodOptional<import("zod").ZodNumber>;
         }, import("zod/v4/core").$strict>>;
         readonly CloseIntent: import("@flagstone-engine/sim").IntentDef<import("zod").ZodObject<{}, import("zod/v4/core").$strict>>;
     };
@@ -771,6 +775,7 @@ export declare const ChoiceSchema: z.ZodObject<{
 ```ts
 export declare const ChooseIntent: import("@flagstone-engine/sim").IntentDef<z.ZodObject<{
     choice: z.ZodNumber;
+    turn: z.ZodOptional<z.ZodNumber>;
 }, z.core.$strict>>;
 ```
 
@@ -846,7 +851,7 @@ export interface DialogueApi {
         ok: false;
         code: string;
     };
-    choose(player: EntityId, choice: number): {
+    choose(player: EntityId, choice: number, turn?: number): {
         ok: true;
     } | {
         ok: false;
@@ -1407,6 +1412,7 @@ export declare const OpenDialogue: import("@flagstone-engine/sim").ComponentDef<
     name: z.ZodString;
     text: z.ZodString;
     choices: z.ZodArray<z.ZodString>;
+    turn: z.ZodNumber;
 }, z.core.$strict>>>;
 ```
 
@@ -1448,6 +1454,7 @@ export declare const dialogueModule: import("@flagstone-engine/sim").ModuleDef<{
             name: z.ZodString;
             text: z.ZodString;
             choices: z.ZodArray<z.ZodString>;
+            turn: z.ZodNumber;
         }, z.core.$strict>>>;
     };
     readonly contentTypes: {
@@ -1700,6 +1707,7 @@ export declare const dialogueModule: import("@flagstone-engine/sim").ModuleDef<{
         }, z.core.$strict>>;
         readonly ChooseIntent: import("@flagstone-engine/sim").IntentDef<z.ZodObject<{
             choice: z.ZodNumber;
+            turn: z.ZodOptional<z.ZodNumber>;
         }, z.core.$strict>>;
         readonly CloseIntent: import("@flagstone-engine/sim").IntentDef<z.ZodObject<{}, z.core.$strict>>;
     };

@@ -85,6 +85,8 @@ async function run(name: string, plan: CrashPlan): Promise<JournalLine[]> {
     .map((line) => JSON.parse(line) as JournalLine);
 }
 
+const EVERYTHING = { gems: START_GEMS * PLAYERS.length, coins: START_COINS * PLAYERS.length };
+
 /** The checks after every kill. */
 function survived(name: string, lines: readonly JournalLine[], before: WorldState | null, after: WorldState): void {
   const ready = lines.find((l) => l.type === 'ready');
@@ -102,6 +104,8 @@ function survived(name: string, lines: readonly JournalLine[], before: WorldStat
     if (l.type === 'saving') pending = l;
     if (l.type === 'saved' && pending !== null) {
       committed = applySave(committed, pending.state);
+      // Every save on the way is a state that a crash could have left.
+      expect(totals(committed), `${name}: gems and coins in the save of tick ${pending.tick}`).toEqual(EVERYTHING);
       lastSave = { tick: pending.tick, state: committed };
       pending = null;
     }
@@ -113,10 +117,7 @@ function survived(name: string, lines: readonly JournalLine[], before: WorldStat
   expect(normalized(after), `${name}: what the database holds`).toEqual(normalized(committed));
 
   // No item duplicated or lost, whatever was cut off.
-  expect(totals(after), `${name}: gems and coins in the world`).toEqual({
-    gems: START_GEMS * PLAYERS.length,
-    coins: START_COINS * PLAYERS.length,
-  });
+  expect(totals(after), `${name}: gems and coins in the world`).toEqual(EVERYTHING);
 
   // At most one save interval of progress lost: the database is the world as
   // it was at the end of a tick no more than SAVE_TICKS before the last one.

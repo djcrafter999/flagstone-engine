@@ -2,7 +2,7 @@
  * One run of the crash test (tools/crash/test/crash.test.ts), in its own
  * process so that it can die as a server does: boots the crash game on a
  * SQLite file, plays ada and bob in simulated time (walk, drop, pick up,
- * build walls, trade, log out and back in) and dies by SIGKILL where the plan says.
+ * use a chest together, build walls, bank gems, trade, log out and back in) and dies by SIGKILL where the plan says.
  * Appends one JSON line per tick and two per save (before, after) to the journal,
  * synchronously, so the journal holds everything up to the kill.
  *
@@ -10,13 +10,15 @@
  */
 import { appendFileSync } from 'node:fs';
 import type { Bot } from '@flagstone-engine/bots';
-import { Bag, GroundItem } from '@flagstone-engine/inventory/shared';
+import { Bag, Container, GroundItem } from '@flagstone-engine/inventory/shared';
 import type { EntityId } from '@flagstone-engine/schema';
 import { type SaveBatch, SqliteStorage } from '@flagstone-engine/server';
-import { Position } from '@flagstone-engine/sim';
+import { Name, PlayerControlled, Position } from '@flagstone-engine/sim';
 import { startGame } from '@flagstone-engine/testkit';
 import {
   batchState,
+  CHEST,
+  CHEST_AT,
   type CharacterState,
   type CrashPlan,
   characterState,
@@ -47,15 +49,16 @@ function die(): never {
 
 /** The batch as given, except that its last record is followed by death, before COMMIT. */
 function dyingBatch(batch: SaveBatch): SaveBatch {
-  const instances = [...(batch.instances ?? [])];
-  const records = instances.values.bind(instances);
-  Object.defineProperty(instances, Symbol.iterator, {
+  const set = [...(batch.store?.set ?? [])];
+  const records = set.values.bind(set);
+  // The storage writes the store's keys last.
+  Object.defineProperty(set, Symbol.iterator, {
     value: function* () {
       yield* records();
       die();
     },
   });
-  return { characters: batch.characters ?? [], instances };
+  return { ...batch, store: { set, removed: batch.store?.removed ?? [] } };
 }
 
 const storage = new SqliteStorage({ path: db });
@@ -115,6 +118,7 @@ function liveState(): WorldState {
   }
   known = characters;
   const ground: Record<string, number> = {};
+  const chests: Record<string, number> = {};
   const walls: Record<string, number> = {};
   for (const instance of instances) {
     if (!instance.map.meta.persistence.entities) continue;
@@ -124,9 +128,13 @@ function liveState(): WorldState {
       if (g?.item === GEM) n += g.count;
     }
     ground[`${instance.mapId}/${instance.instanceKey}`] = n;
+    let inside = 0;
+    for (const id of instance.entities.with(Container))
+      for (const s of instance.entities.get(id, Container)?.slots ?? []) if (s?.item === GEM) inside += s.count;
+    chests[`${instance.mapId}/${instance.instanceKey}`] = inside;
     walls[`${instance.mapId}/${instance.instanceKey}`] = wallCount(instance.tileOverrides());
   }
-  return { characters, ground, walls };
+  return { characters, ground, chests, walls, bank: server.modules.use('crash').bank() };
 }
 
 // Every tick ends with a journal line, and an `atTick` plan dies after its tick.
@@ -155,6 +163,8 @@ if (firstRun) {
     inventory.give(id(bot), GEM, START_GEMS);
     inventory.addCurrency(id(bot), START_COINS);
   }
+  const built = server.modules.use('building').place(id(ada), CHEST, CHEST_AT);
+  if (!built.ok) throw new Error(`no chest: ${built.code}`);
   intervalSave(true);
 }
 known = { ...storedState(storage).characters };
@@ -190,16 +200,53 @@ const groundGem = (): number => {
   throw new Error('no gem on the ground');
 };
 
+const chest = (): number => {
+  const e = world
+    .instance()
+    ?.entities.with(Name)
+    .find((n) => world.instance()?.entities.get(n, Name)?.name === 'Chest');
+  if (e === undefined) throw new Error('no chest');
+  return e;
+};
+const poorerFirst = (): [Bot, Bot] => (gemCount(ada) < gemCount(bob) ? [ada, bob] : [bob, ada]);
+
 for (let cycle = 0; ; cycle++) {
   // Walk: progress that only the interval save keeps.
   await walk(bob, 2, 2);
   await walk(ada, 9, 2);
   await walk(ada, 3, 2);
+  // Killed while a player's gems were all in the chest: the poorer player takes them out first.
+  await world.advance({ ticks: 1 });
+  const [taker] = poorerFirst();
+  const inside = inventory.containers.slots(chest() as EntityId)?.[0]?.count ?? 0;
+  if (inside > 1 || (inside === 1 && gemCount(taker) === 0)) {
+    const entity = chest();
+    const into = gemSlot(taker) >= 0 ? gemSlot(taker) : (taker.self().get(Bag)?.slots.indexOf(null) ?? 0);
+    await ok(taker, 'inventory:openContainer', { entity });
+    await ok(taker, 'inventory:store', { entity, from: { container: 0 }, to: { bag: into } });
+    await world.advance({ ticks: 1 });
+  }
   // Change the map: one drops a gem and the other picks it up (they take turns).
   const [dropper, finder] = cycle % 2 === 0 ? [ada, bob] : [bob, ada];
   await ok(dropper, 'inventory:drop', { bag: gemSlot(dropper), count: 1 });
   await world.advance({ ticks: 1 });
   await ok(finder, 'inventory:pickUp', { entity: groundGem() });
+  // Both open the chest: the poorer player puts all their gems in, the richer one adds
+  // a gem, and the poorer takes everything out again. One gem stays in for the next cycle.
+  await world.advance({ ticks: 1 });
+  const [storer, giver] = poorerFirst();
+  const entity = chest();
+  for (const bot of [storer, giver]) await ok(bot, 'inventory:openContainer', { entity });
+  const held = gemSlot(storer);
+  // None left (the last one was just dropped): the richer player's gem is all there is to take.
+  const slot = held >= 0 ? held : (storer.self().get(Bag)?.slots.indexOf(null) ?? 0);
+  if (held >= 0) await ok(storer, 'inventory:store', { entity, from: { bag: slot }, to: { container: 0 } });
+  await world.advance({ ticks: 2 });
+  await ok(giver, 'crash:chest', { entity });
+  await world.advance({ ticks: 2 });
+  await ok(storer, 'inventory:store', { entity, from: { container: 0 }, to: { bag: slot } });
+  await ok(giver, 'crash:chest', { entity });
+  await world.advance({ ticks: 1 });
   // Pay a gem for a wall; with three up, the poorer player takes the first down for its gem.
   const [richer, poorer] = gemCount(ada) >= gemCount(bob) ? [ada, bob] : [bob, ada];
   const up = (world.instance()?.tileOverrides() ?? []).map((t) => t.x);
@@ -207,6 +254,11 @@ for (let cycle = 0; ; cycle++) {
   await ok(richer, 'crash:wall', { x: free });
   await world.advance({ ticks: 3 });
   if (up.length >= 2) await ok(poorer, 'crash:wall', { x: up[0] });
+  // Bank a gem; the other player takes theirs out, so records come and go.
+  await ok(dropper, 'crash:bank', { put: true });
+  const banked = server.modules.use('crash').bank();
+  const theirs = server.world.instances.list()[0]?.entities.get(id(finder), PlayerControlled)?.characterId;
+  if (theirs !== undefined && (banked[theirs] ?? 0) > 0) await ok(finder, 'crash:bank', { put: false });
   // Trade a gem for two coins, saved at once; the buyer alternates.
   const [buyer, seller] = cycle % 2 === 0 ? [ada, bob] : [bob, ada];
   await ok(ada, 'trade:request', { entity: id(bob) });

@@ -88,7 +88,9 @@ test('talking to the mayor gives a quest the tracker shows; the hotbar casts; th
   await expect(window).toBeVisible();
   await expect(window).toContainText('Mayor Hilde');
   await expect(window).toContainText('Welcome to town, smoke.');
-  await window.getByRole('button', { name: '1. I can help with rats.' }).click();
+  // A double click answers this question only, not also the one it leads to (#219).
+  await window.getByRole('button', { name: '1. I can help with rats.' }).dblclick();
+  await expect(window).toContainText('Splendid! They live in the meadows');
   const tracker = page.locator('[data-panel="quests:tracker"]');
   await expect(tracker).toContainText('A Rat Problem');
   await expect(tracker).toContainText('Kill Rat 0/2');
@@ -409,11 +411,37 @@ async function brightness(page: Page, dx: number, dy: number): Promise<number> {
   return sum / n;
 }
 
+/** Frames the night-in-rain test measures: enough for a p95, few enough for a runner that draws 1 frame a second. */
+const MEASURED_FRAMES = 100;
+
+/**
+ * Frame times (ms, rounded) of the next `count` frames the client draws. The client writes `data-frame-ms` once
+ * per frame; its own `data-frame-p95` covers the last 300 frames, which takes minutes to fill at 3 frames a second
+ * (#86).
+ */
+function nextFrameTimes(page: Page, count: number): Promise<number[]> {
+  return app(page).evaluate(
+    (el, n) =>
+      new Promise<number[]>((resolve) => {
+        const times: number[] = [];
+        const observer = new MutationObserver(() => {
+          times.push(Number(el.getAttribute('data-frame-ms')));
+          if (times.length < n) return;
+          observer.disconnect();
+          resolve(times);
+        });
+        observer.observe(el, { attributeFilter: ['data-frame-ms'] });
+      }),
+    count,
+  );
+}
+
 test('at night in the rain the town is dark but lit by the campfire, and frames stay under 16 ms (M9)', async ({
   page,
 }) => {
-  // Software WebGL on CI runners draws slowly; 300 frames may take a while.
-  test.setTimeout(150_000);
+  // Software WebGL on CI runners draws slowly (3 frames a second in some release runs), so the measured
+  // frames and the screenshots may take a while.
+  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   /** Frames the client drew per second over `ms`. */
@@ -452,15 +480,10 @@ test('at night in the rain the town is dark but lit by the campfire, and frames 
     const renderer = (await app(page).getAttribute('data-renderer')) ?? '?';
     const about = `renderer ${renderer}; frames per second: day ${dayFps}, night in rain ${nightFps}`;
 
-    // Frame time over 300 frames drawn after the effects were on.
-    const start = Number((await app(page).getAttribute('data-frames')) ?? 0);
-    await expect
-      .poll(async () => Number((await app(page).getAttribute('data-frames')) ?? 0), {
-        timeout: 100_000,
-        message: `300 frames at night in rain; ${about}`,
-      })
-      .toBeGreaterThan(start + 330);
-    const p95 = Number(await app(page).getAttribute('data-frame-p95'));
+    // Only frames drawn after the effects were on. How long they take to appear depends on the machine's software
+    // WebGL; the time measured is the client's own work per frame.
+    const times = (await nextFrameTimes(page, MEASURED_FRAMES)).sort((a, b) => a - b);
+    const p95 = times[Math.ceil(times.length * 0.95) - 1];
     test.info().annotations.push({
       type: 'frame time',
       description: `p95 ${p95} ms; ${about}; brightness day ${dayFar}, night ${nightFar}, fire ${nightFire}`,

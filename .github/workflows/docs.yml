@@ -1,0 +1,54 @@
+name: Documentation site
+
+# Publishes `pnpm docs:site` on GitHub Pages,
+# https://djcrafter999.github.io/flagstone-engine/ (decision 0078). A push to
+# main of the public repository is a release, so the site follows the latest
+# one. Needs Settings, Pages, Source set to "GitHub Actions" there. Every job
+# is skipped in the private development repository.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the site
+    if: github.repository == 'djcrafter999/flagstone-engine'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm docs:site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/site
+
+  deploy:
+    name: Publish on GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read # deploy-pages looks up the uploaded site
+      pages: write
+      id-token: write # deploy-pages proves which workflow built the site
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

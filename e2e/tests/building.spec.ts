@@ -103,3 +103,57 @@ test('the build window claims a plot for the player guild (#91)', async ({ page 
   await expect(panel.locator('[data-action="abandon"]')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('a built chest opens beside the bag; stacks are dragged in and out (#147)', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  // The plot may still be another test's: free it.
+  try {
+    cli('admin', 'building:unclaim', 'starter:town', 'plot_se');
+  } catch {
+    // Nobody owned it.
+  }
+  await page.goto('/?name=keeper');
+  await expect(app(page)).toHaveAttribute('data-state', 'playing', { timeout: 30_000 });
+  expect(cli('admin', 'teleport', 'keeper', '28', '29')).toMatchObject({ ok: true });
+  expect(cli('admin', 'inventory:give', 'keeper', 'starter:plank', '9')).toMatchObject({ ok: true });
+  await expect(app(page)).toHaveAttribute('data-self', '28,29');
+  await page.keyboard.press('KeyU');
+  const build = page.locator('[data-panel="building"]');
+  await build.locator('[data-action="claim"]').click();
+  await expect(build.locator('[data-plot]')).toContainText('South-east plot: yours');
+  await build.locator('[data-buildable="starter:chest"]').click();
+  const target = { x: 30, y: 30 };
+  const at = await pointAt(page, target);
+  await page.mouse.click(at.x, at.y);
+  const things = (): string => JSON.stringify(cli('inspect', 'at', '30', '30'));
+  await expect.poll(things).toContain('Chest');
+  // Close the build window, then click the chest: the player walks next to it and it opens, with the bag.
+  await page.keyboard.press('KeyU');
+  await page.mouse.click(at.x, at.y);
+  const chest = page.locator('[data-panel="inventory:container"]');
+  const bag = page.locator('[data-panel="inventory:bag"]');
+  await expect(chest).toBeVisible();
+  await expect(chest.locator('[data-container-name]')).toHaveText('Chest');
+  await expect(chest.locator('[data-slot]')).toHaveCount(10);
+  await expect(bag).toBeVisible();
+
+  const planks = '[data-item="starter:plank"]';
+  await bag.locator(planks).dragTo(chest.locator('[data-slot="container:3"]'));
+  await expect(chest.locator(`[data-slot="container:3"]${planks}`)).toHaveText('5');
+  await expect(bag.locator(planks)).toHaveCount(0);
+
+  // Taking it down is refused while it holds something.
+  await page.keyboard.press('KeyU');
+  await build.locator('[data-buildable="starter:chest"]').click();
+  const now = await pointAt(page, target);
+  await page.mouse.click(now.x, now.y, { button: 'right' });
+  await expect(chest.locator(planks)).toHaveCount(1);
+  expect(things()).toContain('Chest');
+  await chest.locator(planks).dragTo(bag.locator('[data-slot="bag:2"]'));
+  await expect(bag.locator(`[data-slot="bag:2"]${planks}`)).toHaveText('5');
+  await page.mouse.click(now.x, now.y, { button: 'right' });
+  await expect.poll(things).not.toContain('Chest');
+  await expect(chest).toBeHidden();
+  expect(errors).toEqual([]);
+});

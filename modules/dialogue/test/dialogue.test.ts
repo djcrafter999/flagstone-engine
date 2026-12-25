@@ -226,4 +226,56 @@ describe('dialogue module', () => {
     const bad = { start: 'nowhere', nodes: { a: { text: 'A', choices: [{ text: 'x', to: 'b' }] } } };
     await expect(game(ALL, files({ 'content/dialogues/bad.json': bad }))).rejects.toThrow(/No node 'nowhere'/);
   });
+
+  it('refuses an answer to a node that is no longer shown (#219)', async () => {
+    const quiz = {
+      start: 'intro',
+      nodes: {
+        intro: { text: 'Ready?', next: 'one' },
+        one: {
+          text: 'One?',
+          choices: [
+            { text: 'A', to: 'two' },
+            { text: 'Again', to: 'one' },
+          ],
+        },
+        two: { text: 'Two?', choices: [{ text: 'B', do: [{ setFlag: 'answered_two' }] }] },
+      },
+    };
+    const { world, api } = await game(ALL, files({ 'content/dialogues/quiz.json': quiz }));
+    const bot = await world.bot('ada');
+    const me = bot.self().id as EntityId;
+    const shown = async (): Promise<number> => {
+      await world.advance({ ticks: 1 });
+      return bot.self().get(OpenDialogue)?.turn ?? -1;
+    };
+    const stale = { ok: false, code: 'not_shown' };
+
+    // Two clicks on Continue: the second doesn't answer the question after it.
+    api.open(me, 'test:quiz');
+    const intro = await shown();
+    const twice = [
+      { choice: 0, turn: intro },
+      { choice: 0, turn: intro },
+    ].map((d) => bot.intent('dialogue:choose', d));
+    expect(await Promise.all(twice)).toEqual([{ ok: true }, stale]);
+    expect(api.current(me)?.node).toBe('one');
+
+    // A node that leads back to itself is a new question each time.
+    const one = await shown();
+    expect(await bot.intent('dialogue:choose', { choice: 1, turn: one })).toEqual({ ok: true });
+    expect(await bot.intent('dialogue:choose', { choice: 0, turn: one })).toEqual(stale);
+    expect(api.current(me)?.node).toBe('one');
+
+    // Opened again meanwhile: an answer to the old conversation doesn't count.
+    const old = await shown();
+    api.open(me, 'test:quiz');
+    expect(await bot.intent('dialogue:choose', { choice: 0, turn: old })).toEqual(stale);
+
+    // Without a turn (panels and bots that leave it out) the answer goes to whatever is shown.
+    expect(await bot.intent('dialogue:choose', { choice: 0 })).toEqual({ ok: true });
+    expect(await bot.intent('dialogue:choose', { choice: 0 })).toEqual({ ok: true });
+    expect(api.current(me)?.node).toBe('two');
+    expect(world.server.modules.use('flags').get(me, 'answered_two')).toBe(0);
+  });
 });

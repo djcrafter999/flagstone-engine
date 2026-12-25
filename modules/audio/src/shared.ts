@@ -126,10 +126,15 @@ export function placeSound(
 
 /** The audio module's server API: `ctx.use('audio')`. */
 export interface AudioApi {
-  /** Plays a sound for some players (default: everyone on the map of `at`), at an entity, a tile or everywhere. */
+  /**
+   * Plays a sound for some players, at an entity, a tile or everywhere.
+   * Without `to`: the players in the entity's copy of the map, those on the
+   * tile's map in every copy (or only in the copy `instance`), or everyone.
+   * False if the sound, entity, map or copy does not exist.
+   */
   play(
     id: string,
-    at: number | { x: number; y: number; floor: number; map: string } | null,
+    at: number | { x: number; y: number; floor: number; map: string; instance?: string } | null,
     to?: readonly number[],
   ): boolean;
 }

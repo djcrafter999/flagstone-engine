@@ -63,6 +63,13 @@ export const NpcSchema = z.strictObject({
     .describe('With combat: basic attack reach and speed.'),
   /** With inventory: dropped when it dies, owned by those who damaged it. */
   loot: ref('loot_tables').optional().describe('With inventory: dropped when it dies, owned by those who damaged it.'),
+  /** How long it stays after its death, instead of the config's `corpseMs`. */
+  corpseMs: z
+    .number()
+    .int()
+    .min(0)
+    .optional()
+    .describe("How long it stays after its death, instead of the config's `corpseMs`."),
   /** How it acts: aggro, wander, patrol, leash, flee. */
   behaviour: BehaviourSchema.prefault({}).describe('How it acts: aggro, wander, patrol, leash, flee.'),
   /** Scripts: `{ npc }` on spawn, `{ npc, killer, attackers }` on death, `{ npc, state }` on every think. */
@@ -86,6 +93,13 @@ export const SpawnerSchema = z.strictObject({
   radius: z.number().int().min(0).max(32).default(0).describe('Spawns within this many tiles of the spawner.'),
   /** Time from a death until a replacement appears. */
   respawnMs: z.number().int().min(0).default(30_000).describe('Time from a death until a replacement appears.'),
+  /** Whether dead NPCs are replaced; with false they stay gone until the map's copy or the server starts again. */
+  respawn: z
+    .boolean()
+    .default(true)
+    .describe(
+      "Whether dead NPCs are replaced; with false they stay gone until the map's copy or the server starts again.",
+    ),
 });
 
 /** The npc module's config: the second element of its `modules` entry. */
@@ -99,8 +113,13 @@ export const NpcConfigSchema = z.strictObject({
     .describe('Which factions each faction attacks; players are the faction `players`.'),
   /** How often NPCs decide what to do. */
   thinkMs: z.number().int().min(50).default(500).describe('How often NPCs decide what to do.'),
-  /** How long a dead NPC stays before it is removed. */
-  corpseMs: z.number().int().min(0).default(3000).describe('How long a dead NPC stays before it is removed.'),
+  /** How long a dead NPC stays before it is removed, unless its content has a `corpseMs`. */
+  corpseMs: z
+    .number()
+    .int()
+    .min(0)
+    .default(3000)
+    .describe('How long a dead NPC stays before it is removed, unless its content has a `corpseMs`.'),
 });
 export type NpcConfig = z.output<typeof NpcConfigSchema>;
 
@@ -143,16 +162,30 @@ export const npcModule = defineModule({
 
 export type NpcState = 'idle' | 'wander' | 'patrol' | 'chase' | 'return' | 'flee' | 'dead';
 
+/** Options of `spawn`; omitted values come from the NPC's content. */
+export interface NpcSpawnOptions {
+  /** With stats: its level, a whole number from 1 (at most the stats module's `maxLevel`). */
+  readonly level?: number;
+}
+
 /** The npc module's public server API: `ctx.use('npc')`. */
 export interface NpcApi {
   readonly config: NpcConfig;
   npc(id: string): Npc | undefined;
-  /** Spawns an NPC near a tile; null if there is no room. */
-  spawn(instance: MapInstance, npc: string, at: { x: number; y: number; floor: number }): EntityId | null;
+  /**
+   * Spawns an NPC near a tile, at the level in its content or the one given;
+   * null if there is no room.
+   */
+  spawn(
+    instance: MapInstance,
+    npc: string,
+    at: { x: number; y: number; floor: number },
+    options?: NpcSpawnOptions,
+  ): EntityId | null;
   /** The NPC content ID of an entity, if it is an NPC. */
   npcOf(entity: EntityId): string | undefined;
   state(entity: EntityId): NpcState | undefined;
-  /** Removes an NPC now (its spawner makes a new one later). */
+  /** Removes an NPC now (its spawner makes a new one later, unless it has `respawn: false`). */
   despawn(entity: EntityId): void;
   /** Whether faction `a` attacks faction `b`. */
   hostile(a: string, b: string): boolean;

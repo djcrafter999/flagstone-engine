@@ -77,6 +77,7 @@ function tryStart(instance: MapInstance, id: EntityId, next: FloorPoint, rest: r
       return 'occupied';
   }
   if (instance.isOccupied(next.x, next.y, floor, id)) return 'occupied';
+  waiting.get(instance)?.behind.delete(id);
   const ticks = instance.ticksFor(mov.speedMs * instance.grid.moveCost(next.x, next.y, floor));
   instance.entities.set(id, Position, { ...pos, facing: facingFor(dx, dy) });
   instance.entities.set(id, Movement, {
@@ -162,25 +163,54 @@ function replan(instance: MapInstance, id: EntityId, from: FloorPoint, path: rea
   return [...back, ...path.slice((planned.get(key(joined)) ?? path.length) + 1)];
 }
 
-/**
- * Walkers that stepped aside for another (decision 0075): who they wait for
- * and the tile they left, by instance. Not saved; a walker that loses this
- * simply walks on.
- */
-const yielding = new WeakMap<MapInstance, Map<EntityId, { readonly other: EntityId; readonly tile: string }>>();
+/** Steps (of the slower of the two) that a walker stays aside for another before it walks on (decision 0087). */
+const YIELD_STEPS = 10;
+/** How long a walker waits behind others that are moving on before it looks for another way (decision 0087). */
+const MAX_WAIT_MS = 10_000;
 
-function yieldsOf(instance: MapInstance): Map<EntityId, { readonly other: EntityId; readonly tile: string }> {
-  let map = yielding.get(instance);
-  if (map === undefined) {
-    map = new Map();
-    yielding.set(instance, map);
-  }
-  return map;
+/** What a walker waits for, and since which tick. */
+interface Waits {
+  /** Walkers that stepped aside for another (decision 0075): who for, and the tile they left. */
+  readonly yields: Map<EntityId, { readonly other: EntityId; readonly tile: string; readonly since: number }>;
+  /** Walkers whose next tile is taken by walkers that are moving on: the first tick they waited. */
+  readonly behind: Map<EntityId, number>;
 }
 
-/** True while a walker that stepped aside still waits for the other to pass the tile it left. */
+/** By instance. Not saved; a walker that loses this simply walks on. */
+const waiting = new WeakMap<MapInstance, Waits>();
+
+function waitsOf(instance: MapInstance): Waits {
+  let waits = waiting.get(instance);
+  if (waits === undefined) {
+    waits = { yields: new Map(), behind: new Map() };
+    waiting.set(instance, waits);
+  }
+  return waits;
+}
+
+/** A new move or a stop: the walker waits for nobody any more. */
+function stopWaiting(instance: MapInstance, id: EntityId): void {
+  const waits = waiting.get(instance);
+  waits?.yields.delete(id);
+  waits?.behind.delete(id);
+}
+
+/** True while a walker may go on waiting behind others that are moving on; starts counting on the first call. */
+function mayWait(instance: MapInstance, id: EntityId): boolean {
+  const { behind } = waitsOf(instance);
+  const since = behind.get(id) ?? instance.tick;
+  behind.set(id, since);
+  return instance.tick - since < instance.ticksFor(MAX_WAIT_MS);
+}
+
+/**
+ * True while a walker that stepped aside still waits for the other to pass the
+ * tile it left. The wait is limited: in a crowd the other can be waiting for
+ * this walker in turn, and then none of them would ever move (decision 0087).
+ */
 function stillYielding(instance: MapInstance, id: EntityId): boolean {
-  const y = yielding.get(instance)?.get(id);
+  const yields = waiting.get(instance)?.yields;
+  const y = yields?.get(id);
   if (y === undefined) return false;
   const m = instance.entities.get(y.other, Movement);
   const floor = instance.entities.get(y.other, Position)?.floor;
@@ -188,8 +218,10 @@ function stillYielding(instance: MapInstance, id: EntityId): boolean {
     m?.step != null &&
     floor !== undefined &&
     (key({ ...m.step.to, floor }) === y.tile || key({ ...m.step.from, floor }) === y.tile);
-  const passing = m !== undefined && (stepping || m.path.some((p) => key(p) === y.tile));
-  if (!passing) yielding.get(instance)?.delete(id);
+  const slower = Math.max(m?.speedMs ?? 0, instance.entities.get(id, Movement)?.speedMs ?? 0);
+  const inTime = instance.tick - y.since < YIELD_STEPS * instance.ticksFor(slower);
+  const passing = inTime && m !== undefined && (stepping || m.path.some((p) => key(p) === y.tile));
+  if (!passing) yields?.delete(id);
   return passing;
 }
 
@@ -244,20 +276,21 @@ function giveWay(instance: MapInstance, id: EntityId, pos: FloorPoint, path: rea
   const here = { x: pos.x, y: pos.y, floor: pos.floor };
   const mine = asideTile(instance, id, here, new Set(otherMov.path.map(key)));
   if (mine !== null && tryStart(instance, id, mine, [here, ...path]) === 'ok') {
-    yieldsOf(instance).set(id, { other, tile: key(here) });
+    waitsOf(instance).yields.set(id, { other, tile: key(here), since: instance.tick });
     return true;
   }
   const theirs = asideTile(instance, other, next, new Set([key(here), ...path.map(key)]));
   if (theirs === null || tryStart(instance, other, theirs, [next, ...otherMov.path]) !== 'ok') return false;
-  yieldsOf(instance).set(other, { other: id, tile: key(next) });
+  waitsOf(instance).yields.set(other, { other: id, tile: key(next), since: instance.tick });
   return true;
 }
 
 /**
  * True if the tile is taken only by walkers that are moving on: in the middle
  * of a step, or idle with a path and still to take their turn this tick
- * (walkers move in ascending ID order). Waiting on those always ends: steps
- * end, and a wait on a later walker never comes back round to an earlier one.
+ * (walkers move in ascending ID order). Such a wait nearly always ends by
+ * itself; `mayWait` ends the rest, behind walkers that only make way for each
+ * other in a packed alley.
  */
 function takenByMovers(instance: MapInstance, id: EntityId, at: FloorPoint, pos: FloorPoint): boolean {
   const there = blockersAt(instance, at.x, at.y, at.floor, id);
@@ -275,7 +308,7 @@ function takenByMovers(instance: MapInstance, id: EntityId, at: FloorPoint, pos:
 
 /**
  * If idle with a path, starts the next step. If the next tile is taken it
- * waits while the walkers there are moving on; otherwise it re-plans around
+ * waits while the walkers there are moving on, for a limited time; otherwise it re-plans around
  * entities once, and two walkers meeting head-on let one step aside
  * (decision 0075).
  */
@@ -286,7 +319,13 @@ function advance(instance: MapInstance, id: EntityId): void {
   const [next, ...rest] = mov.path;
   if (next === undefined || stillYielding(instance, id)) return;
   let result = tryStart(instance, id, next, rest);
-  if (result === 'occupied' && next.floor === pos.floor && takenByMovers(instance, id, next, pos)) return;
+  if (
+    result === 'occupied' &&
+    next.floor === pos.floor &&
+    takenByMovers(instance, id, next, pos) &&
+    mayWait(instance, id)
+  )
+    return;
   if (result === 'occupied') {
     const [first, ...others] = replan(instance, id, pos, mov.path);
     if (first !== undefined) result = tryStart(instance, id, first, others);
@@ -296,6 +335,7 @@ function advance(instance: MapInstance, id: EntityId): void {
     return;
   }
   if (result !== 'ok') {
+    stopWaiting(instance, id);
     instance.entities.set(id, Movement, { ...mov, path: [] });
     instance.events.emit(MoveBlockedEvent, { entity: id, x: next.x, y: next.y, reason: result });
   }
@@ -346,7 +386,7 @@ function arrive(instance: MapInstance, id: EntityId): void {
 /** Registers the core movement intents and the movement system. */
 export function registerMovement(world: World): void {
   world.intents.register(StepIntent, (instance, id, { dir }) => {
-    yielding.get(instance)?.delete(id);
+    stopWaiting(instance, id);
     const pos = instance.entities.get(id, Position);
     const mov = instance.entities.get(id, Movement);
     if (pos === undefined || mov === undefined) return reject('cannot_move');
@@ -364,7 +404,7 @@ export function registerMovement(world: World): void {
   });
 
   world.intents.register(MoveToIntent, (instance, id, { x, y, floor }) => {
-    yielding.get(instance)?.delete(id);
+    stopWaiting(instance, id);
     const pos = instance.entities.get(id, Position);
     const mov = instance.entities.get(id, Movement);
     if (pos === undefined || mov === undefined) return reject('cannot_move');
@@ -382,7 +422,7 @@ export function registerMovement(world: World): void {
   });
 
   world.intents.register(StopIntent, (instance, id) => {
-    yielding.get(instance)?.delete(id);
+    stopWaiting(instance, id);
     const mov = instance.entities.get(id, Movement);
     if (mov === undefined) return reject('cannot_move');
     if (mov.path.length > 0) instance.entities.set(id, Movement, { ...mov, path: [] });

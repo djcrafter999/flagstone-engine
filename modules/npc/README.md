@@ -43,6 +43,7 @@ Definitions come from `@flagstone-engine/npc/shared`.
 | `xp` | 0 | XP for every player who damaged it, on death (with stats). |
 | `attack` | `{}` | `{ range?, swingMs? }` for its basic attack (with combat). |
 | `loot` | none | Loot table, owned by the players who damaged it (with inventory). |
+| `corpseMs` | the config's | How long it stays after its death. |
 | `behaviour` | `{}` | Below. |
 | `onSpawn`, `onDeath`, `onThink` | none | Script IDs: `{ npc }`, `{ npc, killer, attackers }`, `{ npc, state }`. |
 
@@ -71,7 +72,14 @@ Place `npc_spawner` entities in a map's `entities.json`:
 ```
 
 NPCs are not saved with the map (`core:unsaved`): spawners recreate them
-at boot, and replace each dead one `respawnMs` after its death.
+at boot, and replace each dead one `respawnMs` after its death (or when its
+corpse is gone, if that takes longer).
+
+`"respawn": false` keeps them dead: a chest that is opened once, a boss
+that is killed once. This holds for one copy of the map while it runs. A
+new private copy has its own, and a server restart brings them back, since
+spawners do not save what died. To keep a boss dead for good, note its
+death in your module's `ctx.store` and despawn it after a restart.
 
 ## Config
 
@@ -79,13 +87,17 @@ at boot, and replace each dead one `respawnMs` after its death.
 |-------|---------|---------|
 | `factions` | `{ monsters: { hostileTo: ["players"] } }` | Who attacks whom; players are `players`. Hostile NPC names show red, others green. |
 | `thinkMs` | 500 | How often each NPC decides what to do (spread over ticks). |
-| `corpseMs` | 3000 | How long a dead NPC stays before it is removed. |
+| `corpseMs` | 3000 | How long a dead NPC stays before it is removed, unless its content says otherwise. |
 
 ## API (`ctx.use('npc')`)
 
-`spawn(instance, npc, at)`, `npcOf(entity)`, `state(entity)` (`idle`,
+`spawn(instance, npc, at, { level? })`, `npcOf(entity)`, `state(entity)` (`idle`,
 `wander`, `patrol`, `chase`, `return`, `flee`, `dead`), `despawn(entity)`,
 `hostile(a, b)`, `list(instance)`, `npc(id)`, `config`.
+
+With `level` an NPC appears at that level instead of its content's, with
+the health and attributes of it and no level-up event. Attributes that the
+content sets by hand, `bonus` and `xp` stay as they are.
 
 Events: `npc:spawned`, `npc:killed` (server only). Admin command:
 `npc:spawn <npc> <x> <y> [floor] [map]`.

@@ -1,0 +1,16 @@
+{
+  "name": "Chest",
+  "object": {
+    "sprite": "starter:items",
+    "animation": "chest"
+  },
+  "container": {
+    "slots": 10
+  },
+  "cost": [
+    {
+      "item": "starter:plank",
+      "count": 4
+    }
+  ]
+}

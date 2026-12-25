@@ -112,6 +112,23 @@ play.example.com {
 `journalctl -u mygame -f` shows the logs; `sudo -u flagstone npx
 flagstone admin ...` in `/srv/mygame` runs admin commands.
 
+### Memory after logins
+
+The `Dockerfile` and the systemd unit set `MALLOC_MMAP_THRESHOLD_=1048576`,
+because each login hashes the password in a 16 MB buffer and Linux's
+allocator (glibc) otherwise keeps about 70 MB of those after they are freed.
+A new game with 20 bots, after 120 more logins, held 138 MB with the setting
+and 208 MB without it; tick times were the same, and 20 logins at one moment
+took about 10 ms longer each. While many players log in at once memory still
+rises by about 60 MB for a moment.
+
+A game made before this setting was added gets the same by adding one line
+and deploying again: `ENV MALLOC_MMAP_THRESHOLD_=1048576` after
+`ENV NODE_ENV=production` in the last stage of its `Dockerfile`, or
+`Environment=MALLOC_MMAP_THRESHOLD_=1048576` under `[Service]` in its systemd
+unit (then `systemctl daemon-reload` and restart the game). It has no effect
+on images without glibc, such as Alpine.
+
 ## 4. Backups
 
 `flagstone db backup` copies the database while the server runs (SQLite
@@ -163,16 +180,19 @@ on the same database, as Docker and systemd do on their own. Then:
   before the crash. Players may find themselves a few steps back.
 - **Nothing is duplicated or half-written.** Every save writes all
   unsaved changes together, so an item that moved between two players
-  (a trade) or between a player and the map (dropped, picked up) is
+  (a trade) or between a player and the map (dropped, picked up, put in
+  a chest) is
   saved on both sides or on neither. Trades and logouts save at once,
   so a finished trade or a player who logged out is never lost.
 
-Module data kept in `ctx.store` (a module's key-value store) is
-written when the module writes it, not with the saves.
+Modules choose how their own data (their key-value store) is written:
+`ctx.savedStore` goes with the saves, so a record never gets ahead of the
+characters and maps it belongs to; `ctx.store` is written at once. Plots
+and built tiles are written with the saves.
 
 A crash test (`tools/crash`, part of `pnpm check`) checks this on every
 change to the engine: it kills a server between saves, inside saves and
-at random moments while players walk, trade, drop and pick up items,
+at random moments while players walk, trade, drop, pick up, store and bank items,
 and restarts it on the same database each time.
 
 ## 5. Updates and upgrades

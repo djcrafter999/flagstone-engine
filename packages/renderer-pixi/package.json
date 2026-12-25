@@ -1,6 +1,6 @@
 {
   "name": "@flagstone-engine/renderer-pixi",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "PixiJS implementation of the Renderer interface.",
   "license": "MIT",
   "repository": {

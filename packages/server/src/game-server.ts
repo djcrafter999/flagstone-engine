@@ -16,6 +16,7 @@ import type { EntityId, GameConfig, MapId, Project } from '@flagstone-engine/sch
 import {
   type AnyScriptDef,
   createWorld,
+  type GuardFailure,
   type MapInstance,
   PlayerControlled,
   Position,
@@ -32,6 +33,7 @@ import { chunkKeyString, chunksInView, InstanceChunks } from './chunks.ts';
 import { InstanceSaves, withSaves } from './instance-saves.ts';
 import { type EditorRef, LiveEditing, type ProjectWriter } from './live-editing.ts';
 import { ModuleHost } from './module-host.ts';
+import { ModuleStores } from './module-stores.ts';
 import { captureComponents, restoreComponents } from './persistence.ts';
 import { SqliteStorage } from './storage/sqlite.ts';
 import type { CharacterRecord, CharacterSave, InstanceSave, Role, SavedComponent, Storage } from './storage/storage.ts';
@@ -84,6 +86,9 @@ export interface GameServerOptions {
   /** A live edit changed a map's shape or added or removed a map: the world needs a rebuild. */
   readonly onRestartNeeded?: (reasons: readonly string[]) => void;
 }
+
+/** How often a failing guard is logged, per intent. */
+const GUARD_FAILURE_LOG_MS = 60_000;
 
 /** Colours for editors' cursors, by session. */
 const EDITOR_COLORS = ['#e6194b', '#3cb44b', '#4363d8', '#f58231', '#911eb4', '#42d4f4', '#f032e6', '#bfef45'];
@@ -172,6 +177,8 @@ export class GameServer {
   private readonly now: () => number;
   private readonly tickTimes = new TickTimes();
   private readonly log: (line: string) => void;
+  /** When a failing guard was last logged, by intent name. */
+  private readonly guardFailures = new Map<string, number>();
   private readonly saveTicks: number;
   private readonly lingerTicks: number;
   /** What each running instance has to save, by instance key. */
@@ -179,8 +186,13 @@ export class GameServer {
   /** Records of characters that left and instances that closed, written with the next save. */
   private readonly pendingCharacters = new Map<number, CharacterSave>();
   private readonly pendingInstances = new Map<string, InstanceSave[]>();
-  /** A tick is running: saves it asks for wait for its end, when every change is tracked. */
-  private ticking = false;
+  /** The modules' key-value stores, with the `savedStore` writes the next save commits. */
+  private readonly stores: ModuleStores;
+  /**
+   * A tick is running, or the server is starting: saves asked for now wait
+   * for the end of the (first) tick, when every change is tracked.
+   */
+  private ticking = true;
   private saveAtTickEnd = false;
   private readonly sessions = new Map<number, Session>();
   private readonly byEntity = new Map<EntityId, Session>();
@@ -198,6 +210,7 @@ export class GameServer {
     this.project = options.project;
     this.config = options.project.config;
     this.world = createWorld({ project: options.project, seed: options.seed ?? 1 });
+    this.world.intents.onGuardFailed((failure) => this.logGuardFailure(failure));
     this.viewRadius = this.config.viewRadius;
     this.maxInvalid = options.maxInvalidMessages ?? 10;
     this.idleTicks = this.world.ticksFor(options.idleTimeoutMs ?? 60_000);
@@ -207,6 +220,7 @@ export class GameServer {
     this.messageBurst = options.messageBurst ?? 200;
     this.ownsStorage = options.storage === undefined;
     this.storage = options.storage ?? new SqliteStorage({ path: ':memory:' });
+    this.stores = new ModuleStores(this.storage);
     this.now = options.now ?? Date.now;
     this.log = options.log ?? (() => {});
     this.accounts = options.accounts ?? new Accounts({ storage: this.storage, config: this.config, now: this.now });
@@ -218,6 +232,7 @@ export class GameServer {
       project: this.project,
       world: this.world,
       storage: this.storage,
+      stores: this.stores,
       commands: this.commands,
       log: this.log,
       configFile: this.project.configFile,
@@ -241,6 +256,7 @@ export class GameServer {
     for (const instance of this.world.instances.list()) this.restoreInstance(instance);
     this.world.instances.onCreated((instance) => this.restoreInstance(instance));
     this.world.instances.onReleased((instance) => this.instanceReleased(instance));
+    this.ticking = false;
   }
 
   /**
@@ -371,6 +387,15 @@ export class GameServer {
     this.pendingShutdown = null;
     this.save(true);
     this.onShutdown(reason);
+  }
+
+  /** Logs a guard's error, at most once a minute per intent. */
+  private logGuardFailure({ intent, error }: GuardFailure): void {
+    const now = this.now();
+    if (now - (this.guardFailures.get(intent) ?? Number.NEGATIVE_INFINITY) < GUARD_FAILURE_LOG_MS) return;
+    this.guardFailures.set(intent, now);
+    const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
+    this.log(`a guard failed on intent '${intent}', which was refused: ${detail}`);
   }
 
   /** Tells the players on a map that its `properties` changed (a live edit or hot reload). */
@@ -594,7 +619,8 @@ export class GameServer {
   /**
    * Writes unsaved characters and persistent instances in one transaction
    * (`all`: every playing character), with the records of characters that
-   * left and instances that closed since the last save. Returns how many
+   * left and instances that closed since the last save, and the modules'
+   * `ctx.savedStore` writes. Returns how many
    * records were written. A failed save is logged and retried at the next
    * interval.
    *
@@ -632,12 +658,17 @@ export class GameServer {
       const save = t.next(this.storage.savesChanges !== true);
       if (save !== null) instances.push(save);
     }
-    if (characters.size + instances.length === 0) {
+    const store = this.stores.next();
+    const records = characters.size + instances.length + (store === null ? 0 : store.set.length + store.removed.length);
+    if (records === 0) {
       for (const t of trackers) t.saved();
       return 0;
     }
     try {
-      this.storage.save({ characters: [...characters.values()], instances }, this.now());
+      this.storage.save(
+        { characters: [...characters.values()], instances, ...(store === null ? {} : { store }) },
+        this.now(),
+      );
     } catch (e) {
       this.log(`save failed: ${e instanceof Error ? e.message : String(e)}`);
       return null;
@@ -646,7 +677,8 @@ export class GameServer {
     for (const t of trackers) t.saved();
     this.pendingCharacters.clear();
     this.pendingInstances.clear();
-    return characters.size + instances.length;
+    this.stores.saved();
+    return records;
   }
 
   /**

@@ -38,6 +38,9 @@ export declare const building: import("@flagstone-engine/client").ClientModule<i
                 blocks: import("zod").ZodDefault<import("zod").ZodBoolean>;
                 blocksSight: import("zod").ZodDefault<import("zod").ZodBoolean>;
             }, import("zod/v4/core").$strict>>;
+            container: import("zod").ZodOptional<import("zod").ZodObject<{
+                slots: import("zod").ZodNumber;
+            }, import("zod/v4/core").$strict>>;
             cost: import("zod").ZodDefault<import("zod").ZodArray<import("zod").ZodObject<{
                 item: import("zod").ZodString;
                 count: import("zod").ZodDefault<import("zod").ZodNumber>;
@@ -109,6 +112,20 @@ export declare const building: import("@flagstone-engine/client").ClientModule<i
             floor: import("zod").ZodNumber;
             entity: import("zod").ZodNumber;
             buildable: import("zod").ZodString;
+        }, import("zod/v4/core").$strict>>;
+        readonly PlotChanged: import("@flagstone-engine/sim").EventDef<import("zod").ZodObject<{
+            instance: import("zod").ZodString;
+            plot: import("zod").ZodString;
+            what: import("zod").ZodEnum<{
+                allowed: "allowed";
+                claimed: "claimed";
+                disallowed: "disallowed";
+                freed: "freed";
+                given: "given";
+            }>;
+            owner: import("zod").ZodNullable<import("zod").ZodString>;
+            previous: import("zod").ZodNullable<import("zod").ZodString>;
+            character: import("zod").ZodNullable<import("zod").ZodString>;
         }, import("zod/v4/core").$strict>>;
     };
 }>, BuildingClientApi>;
@@ -143,6 +160,9 @@ export declare const building: import("@flagstone-engine/server").ServerModule<i
                 blocks: import("zod").ZodDefault<import("zod").ZodBoolean>;
                 blocksSight: import("zod").ZodDefault<import("zod").ZodBoolean>;
             }, import("zod/v4/core").$strict>>;
+            container: import("zod").ZodOptional<import("zod").ZodObject<{
+                slots: import("zod").ZodNumber;
+            }, import("zod/v4/core").$strict>>;
             cost: import("zod").ZodDefault<import("zod").ZodArray<import("zod").ZodObject<{
                 item: import("zod").ZodString;
                 count: import("zod").ZodDefault<import("zod").ZodNumber>;
@@ -214,6 +234,20 @@ export declare const building: import("@flagstone-engine/server").ServerModule<i
             floor: import("zod").ZodNumber;
             entity: import("zod").ZodNumber;
             buildable: import("zod").ZodString;
+        }, import("zod/v4/core").$strict>>;
+        readonly PlotChanged: import("@flagstone-engine/sim").EventDef<import("zod").ZodObject<{
+            instance: import("zod").ZodString;
+            plot: import("zod").ZodString;
+            what: import("zod").ZodEnum<{
+                allowed: "allowed";
+                claimed: "claimed";
+                disallowed: "disallowed";
+                freed: "freed";
+                given: "given";
+            }>;
+            owner: import("zod").ZodNullable<import("zod").ZodString>;
+            previous: import("zod").ZodNullable<import("zod").ZodString>;
+            character: import("zod").ZodNullable<import("zod").ZodString>;
         }, import("zod/v4/core").$strict>>;
     };
 }>, BuildingApi>;
@@ -257,6 +291,15 @@ export declare const BuildRemoved: import("@flagstone-engine/sim").EventDef<z.Zo
 ```
 
 ```ts
+export type BuildRule = (instance: MapInstance, entity: EntityId, build: {
+    readonly buildable: string | undefined;
+    readonly x: number;
+    readonly y: number;
+    readonly floor: number;
+}) => string | undefined;
+```
+
+```ts
 export type Buildable = z.output<typeof BuildableSchema>;
 ```
 
@@ -273,6 +316,9 @@ export declare const BuildableSchema: z.ZodObject<{
         animation: z.ZodDefault<z.ZodString>;
         blocks: z.ZodDefault<z.ZodBoolean>;
         blocksSight: z.ZodDefault<z.ZodBoolean>;
+    }, z.core.$strict>>;
+    container: z.ZodOptional<z.ZodObject<{
+        slots: z.ZodNumber;
     }, z.core.$strict>>;
     cost: z.ZodDefault<z.ZodArray<z.ZodObject<{
         item: z.ZodString;
@@ -323,6 +369,38 @@ export interface BuildingApi {
         code: string;
     };
     plotOwner(instanceKey: string, plotId: string): string | null;
+    plot(instanceKey: string, plotId: string): PlotClaim | null;
+    plots(owner?: string): readonly PlotClaim[];
+    freePlot(instanceKey: string, plotId: string): {
+        ok: true;
+    } | {
+        ok: false;
+        code: string;
+    };
+    givePlot(instanceKey: string, plotId: string, owner: string): {
+        ok: true;
+    } | {
+        ok: false;
+        code: string;
+    };
+    allowOnPlot(instanceKey: string, plotId: string, character: string, allow: boolean): {
+        ok: true;
+    } | {
+        ok: false;
+        code: string;
+    };
+    mayBuild(entity: EntityId, at: {
+        x: number;
+        y: number;
+        floor: number;
+    }, buildable?: string): {
+        ok: true;
+    } | {
+        ok: false;
+        code: string;
+    };
+    addRule(rule: BuildRule): void;
+    setContainerRule(rule: ContainerRule): void;
 }
 ```
 
@@ -360,6 +438,17 @@ export declare const Built: import("@flagstone-engine/sim").ComponentDef<z.ZodOb
 ```
 
 ```ts
+export interface BuiltContainer {
+    readonly entity: EntityId;
+    readonly buildable: string;
+    readonly builder: string;
+    readonly x: number;
+    readonly y: number;
+    readonly floor: number;
+}
+```
+
+```ts
 export declare const ClaimIntent: import("@flagstone-engine/sim").IntentDef<z.ZodObject<{
     for: z.ZodOptional<z.ZodEnum<{
         guild: "guild";
@@ -369,12 +458,43 @@ export declare const ClaimIntent: import("@flagstone-engine/sim").IntentDef<z.Zo
 ```
 
 ```ts
+export type ContainerRule = (instance: MapInstance, player: EntityId, container: BuiltContainer, usual: string | undefined) => string | undefined;
+```
+
+```ts
 export declare const PlaceIntent: import("@flagstone-engine/sim").IntentDef<z.ZodObject<{
     x: z.ZodNumber;
     y: z.ZodNumber;
     floor: z.ZodNumber;
     buildable: z.ZodString;
 }, z.core.$strict>>;
+```
+
+```ts
+export declare const PlotChanged: import("@flagstone-engine/sim").EventDef<z.ZodObject<{
+    instance: z.ZodString;
+    plot: z.ZodString;
+    what: z.ZodEnum<{
+        allowed: "allowed";
+        claimed: "claimed";
+        disallowed: "disallowed";
+        freed: "freed";
+        given: "given";
+    }>;
+    owner: z.ZodNullable<z.ZodString>;
+    previous: z.ZodNullable<z.ZodString>;
+    character: z.ZodNullable<z.ZodString>;
+}, z.core.$strict>>;
+```
+
+```ts
+export interface PlotClaim {
+    readonly instance: string;
+    readonly plot: string;
+    readonly owner: string;
+    readonly ownerName: string;
+    readonly allowed: Readonly<Record<string, string>>;
+}
 ```
 
 ```ts
@@ -424,6 +544,9 @@ export declare const buildingModule: import("@flagstone-engine/sim").ModuleDef<{
                 animation: z.ZodDefault<z.ZodString>;
                 blocks: z.ZodDefault<z.ZodBoolean>;
                 blocksSight: z.ZodDefault<z.ZodBoolean>;
+            }, z.core.$strict>>;
+            container: z.ZodOptional<z.ZodObject<{
+                slots: z.ZodNumber;
             }, z.core.$strict>>;
             cost: z.ZodDefault<z.ZodArray<z.ZodObject<{
                 item: z.ZodString;
@@ -496,6 +619,20 @@ export declare const buildingModule: import("@flagstone-engine/sim").ModuleDef<{
             floor: z.ZodNumber;
             entity: z.ZodNumber;
             buildable: z.ZodString;
+        }, z.core.$strict>>;
+        readonly PlotChanged: import("@flagstone-engine/sim").EventDef<z.ZodObject<{
+            instance: z.ZodString;
+            plot: z.ZodString;
+            what: z.ZodEnum<{
+                allowed: "allowed";
+                claimed: "claimed";
+                disallowed: "disallowed";
+                freed: "freed";
+                given: "given";
+            }>;
+            owner: z.ZodNullable<z.ZodString>;
+            previous: z.ZodNullable<z.ZodString>;
+            character: z.ZodNullable<z.ZodString>;
         }, z.core.$strict>>;
     };
 }>;

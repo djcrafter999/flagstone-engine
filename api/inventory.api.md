@@ -10,6 +10,7 @@ export interface InventoryClientApi {
     currency(): number;
     readonly currencyName: string;
     pickUp(entity: number): void;
+    openContainer(entity: number): void;
 }
 ```
 
@@ -24,6 +25,7 @@ export declare const inventory: import("@flagstone-engine/client").ClientModule<
         ownershipMs: import("zod").ZodDefault<import("zod").ZodNumber>;
         decayMs: import("zod").ZodDefault<import("zod").ZodNumber>;
         pickupRange: import("zod").ZodDefault<import("zod").ZodNumber>;
+        containerRange: import("zod").ZodDefault<import("zod").ZodNumber>;
         currency: import("zod").ZodPrefault<import("zod").ZodObject<{
             name: import("zod").ZodDefault<import("zod").ZodString>;
             item: import("zod").ZodOptional<import("zod").ZodString>;
@@ -49,6 +51,21 @@ export declare const inventory: import("@flagstone-engine/client").ClientModule<
             ownedMs: import("zod").ZodNumber;
             leftMs: import("zod").ZodNumber;
         }, import("zod/v4/core").$strict>>;
+        readonly Container: import("@flagstone-engine/sim").ComponentDef<import("zod").ZodObject<{
+            slots: import("zod").ZodArray<import("zod").ZodNullable<import("zod").ZodObject<{
+                item: import("zod").ZodString;
+                count: import("zod").ZodNumber;
+            }, import("zod/v4/core").$strict>>>;
+        }, import("zod/v4/core").$strict>>;
+        readonly ContainerWindow: import("@flagstone-engine/sim").ComponentDef<import("zod").ZodNullable<import("zod").ZodObject<{
+            entity: import("zod").ZodNumber;
+            name: import("zod").ZodString;
+            size: import("zod").ZodNumber;
+            slots: import("zod").ZodArray<import("zod").ZodNullable<import("zod").ZodObject<{
+                item: import("zod").ZodString;
+                count: import("zod").ZodNumber;
+            }, import("zod/v4/core").$strict>>>;
+        }, import("zod/v4/core").$strict>>>;
     };
     readonly contentTypes: {
         items: import("zod").ZodObject<{
@@ -114,6 +131,23 @@ export declare const inventory: import("@flagstone-engine/client").ClientModule<
         readonly UseIntent: import("@flagstone-engine/sim").IntentDef<import("zod").ZodObject<{
             bag: import("zod").ZodNumber;
         }, import("zod/v4/core").$strict>>;
+        readonly OpenContainerIntent: import("@flagstone-engine/sim").IntentDef<import("zod").ZodObject<{
+            entity: import("zod").ZodNumber;
+        }, import("zod/v4/core").$strict>>;
+        readonly CloseContainerIntent: import("@flagstone-engine/sim").IntentDef<import("zod").ZodObject<{}, import("zod/v4/core").$strict>>;
+        readonly StoreIntent: import("@flagstone-engine/sim").IntentDef<import("zod").ZodObject<{
+            entity: import("zod").ZodNumber;
+            from: import("zod").ZodUnion<readonly [import("zod").ZodObject<{
+                bag: import("zod").ZodNumber;
+            }, import("zod/v4/core").$strict>, import("zod").ZodObject<{
+                container: import("zod").ZodNumber;
+            }, import("zod/v4/core").$strict>]>;
+            to: import("zod").ZodUnion<readonly [import("zod").ZodObject<{
+                bag: import("zod").ZodNumber;
+            }, import("zod/v4/core").$strict>, import("zod").ZodObject<{
+                container: import("zod").ZodNumber;
+            }, import("zod/v4/core").$strict>]>;
+        }, import("zod/v4/core").$strict>>;
     };
     readonly events: {
         readonly ItemAdded: import("@flagstone-engine/sim").EventDef<import("zod").ZodObject<{
@@ -143,6 +177,18 @@ export declare const inventory: import("@flagstone-engine/client").ClientModule<
         readonly PickedUp: import("@flagstone-engine/sim").EventDef<import("zod").ZodObject<{
             entity: import("zod").ZodNumber;
             item: import("zod").ZodNullable<import("zod").ZodString>;
+            count: import("zod").ZodNumber;
+        }, import("zod/v4/core").$strict>>;
+        readonly ItemStored: import("@flagstone-engine/sim").EventDef<import("zod").ZodObject<{
+            container: import("zod").ZodNumber;
+            entity: import("zod").ZodNullable<import("zod").ZodNumber>;
+            item: import("zod").ZodString;
+            count: import("zod").ZodNumber;
+        }, import("zod/v4/core").$strict>>;
+        readonly ItemTaken: import("@flagstone-engine/sim").EventDef<import("zod").ZodObject<{
+            container: import("zod").ZodNumber;
+            entity: import("zod").ZodNullable<import("zod").ZodNumber>;
+            item: import("zod").ZodString;
             count: import("zod").ZodNumber;
         }, import("zod/v4/core").$strict>>;
     };
@@ -162,6 +208,7 @@ export declare const inventory: import("@flagstone-engine/server").ServerModule<
         ownershipMs: import("zod").ZodDefault<import("zod").ZodNumber>;
         decayMs: import("zod").ZodDefault<import("zod").ZodNumber>;
         pickupRange: import("zod").ZodDefault<import("zod").ZodNumber>;
+        containerRange: import("zod").ZodDefault<import("zod").ZodNumber>;
         currency: import("zod").ZodPrefault<import("zod").ZodObject<{
             name: import("zod").ZodDefault<import("zod").ZodString>;
             item: import("zod").ZodOptional<import("zod").ZodString>;
@@ -187,6 +234,21 @@ export declare const inventory: import("@flagstone-engine/server").ServerModule<
             ownedMs: import("zod").ZodNumber;
             leftMs: import("zod").ZodNumber;
         }, import("zod/v4/core").$strict>>;
+        readonly Container: import("@flagstone-engine/sim").ComponentDef<import("zod").ZodObject<{
+            slots: import("zod").ZodArray<import("zod").ZodNullable<import("zod").ZodObject<{
+                item: import("zod").ZodString;
+                count: import("zod").ZodNumber;
+            }, import("zod/v4/core").$strict>>>;
+        }, import("zod/v4/core").$strict>>;
+        readonly ContainerWindow: import("@flagstone-engine/sim").ComponentDef<import("zod").ZodNullable<import("zod").ZodObject<{
+            entity: import("zod").ZodNumber;
+            name: import("zod").ZodString;
+            size: import("zod").ZodNumber;
+            slots: import("zod").ZodArray<import("zod").ZodNullable<import("zod").ZodObject<{
+                item: import("zod").ZodString;
+                count: import("zod").ZodNumber;
+            }, import("zod/v4/core").$strict>>>;
+        }, import("zod/v4/core").$strict>>>;
     };
     readonly contentTypes: {
         items: import("zod").ZodObject<{
@@ -252,6 +314,23 @@ export declare const inventory: import("@flagstone-engine/server").ServerModule<
         readonly UseIntent: import("@flagstone-engine/sim").IntentDef<import("zod").ZodObject<{
             bag: import("zod").ZodNumber;
         }, import("zod/v4/core").$strict>>;
+        readonly OpenContainerIntent: import("@flagstone-engine/sim").IntentDef<import("zod").ZodObject<{
+            entity: import("zod").ZodNumber;
+        }, import("zod/v4/core").$strict>>;
+        readonly CloseContainerIntent: import("@flagstone-engine/sim").IntentDef<import("zod").ZodObject<{}, import("zod/v4/core").$strict>>;
+        readonly StoreIntent: import("@flagstone-engine/sim").IntentDef<import("zod").ZodObject<{
+            entity: import("zod").ZodNumber;
+            from: import("zod").ZodUnion<readonly [import("zod").ZodObject<{
+                bag: import("zod").ZodNumber;
+            }, import("zod/v4/core").$strict>, import("zod").ZodObject<{
+                container: import("zod").ZodNumber;
+            }, import("zod/v4/core").$strict>]>;
+            to: import("zod").ZodUnion<readonly [import("zod").ZodObject<{
+                bag: import("zod").ZodNumber;
+            }, import("zod/v4/core").$strict>, import("zod").ZodObject<{
+                container: import("zod").ZodNumber;
+            }, import("zod/v4/core").$strict>]>;
+        }, import("zod/v4/core").$strict>>;
     };
     readonly events: {
         readonly ItemAdded: import("@flagstone-engine/sim").EventDef<import("zod").ZodObject<{
@@ -281,6 +360,18 @@ export declare const inventory: import("@flagstone-engine/server").ServerModule<
         readonly PickedUp: import("@flagstone-engine/sim").EventDef<import("zod").ZodObject<{
             entity: import("zod").ZodNumber;
             item: import("zod").ZodNullable<import("zod").ZodString>;
+            count: import("zod").ZodNumber;
+        }, import("zod/v4/core").$strict>>;
+        readonly ItemStored: import("@flagstone-engine/sim").EventDef<import("zod").ZodObject<{
+            container: import("zod").ZodNumber;
+            entity: import("zod").ZodNullable<import("zod").ZodNumber>;
+            item: import("zod").ZodString;
+            count: import("zod").ZodNumber;
+        }, import("zod/v4/core").$strict>>;
+        readonly ItemTaken: import("@flagstone-engine/sim").EventDef<import("zod").ZodObject<{
+            container: import("zod").ZodNumber;
+            entity: import("zod").ZodNullable<import("zod").ZodNumber>;
+            item: import("zod").ZodString;
             count: import("zod").ZodNumber;
         }, import("zod/v4/core").$strict>>;
     };
@@ -309,6 +400,60 @@ export declare const Bag: import("@flagstone-engine/sim").ComponentDef<z.ZodObje
 
 ```ts
 export type BagValue = z.output<typeof Bag.schema>;
+```
+
+```ts
+export declare const CloseContainerIntent: import("@flagstone-engine/sim").IntentDef<z.ZodObject<{}, z.core.$strict>>;
+```
+
+```ts
+export declare const Container: import("@flagstone-engine/sim").ComponentDef<z.ZodObject<{
+    slots: z.ZodArray<z.ZodNullable<z.ZodObject<{
+        item: z.ZodString;
+        count: z.ZodNumber;
+    }, z.core.$strict>>>;
+}, z.core.$strict>>;
+```
+
+```ts
+export interface ContainerKind {
+    slots(instance: MapInstance, container: EntityId): number | undefined;
+    refuse?(instance: MapInstance, player: EntityId, container: EntityId): string | undefined;
+}
+```
+
+```ts
+export declare const ContainerWindow: import("@flagstone-engine/sim").ComponentDef<z.ZodNullable<z.ZodObject<{
+    entity: z.ZodNumber;
+    name: z.ZodString;
+    size: z.ZodNumber;
+    slots: z.ZodArray<z.ZodNullable<z.ZodObject<{
+        item: z.ZodString;
+        count: z.ZodNumber;
+    }, z.core.$strict>>>;
+}, z.core.$strict>>>;
+```
+
+```ts
+export type ContainerWindowValue = NonNullable<z.output<typeof ContainerWindow.schema>>;
+```
+
+```ts
+export interface ContainersApi {
+    addKind(kind: ContainerKind): void;
+    slots(container: EntityId): readonly (Readonly<Stack> | null)[] | undefined;
+    put(container: EntityId, item: string, count?: number): number;
+    take(container: EntityId, item: string, count?: number): boolean;
+    empty(container: EntityId): Stack[];
+    open(player: EntityId, container: EntityId): {
+        ok: true;
+    } | {
+        ok: false;
+        code: string;
+    };
+    close(player: EntityId): void;
+    opened(player: EntityId): EntityId | null;
+}
 ```
 
 ```ts
@@ -357,11 +502,14 @@ export interface InventoryApi {
     give(entity: EntityId, item: string, count?: number): number;
     take(entity: EntityId, item: string, count?: number): boolean;
     count(entity: EntityId, item: string): number;
+    slots(entity: EntityId): readonly (Readonly<Stack> | null)[];
+    replace(entity: EntityId, slot: number, item: string, count?: number): boolean;
     currency(entity: EntityId): number;
     addCurrency(entity: EntityId, amount: number): boolean;
     equipped(entity: EntityId): Readonly<Record<string, string>>;
     spawnGround(instance: MapInstance, at: At, item: string | null, count: number, owners?: readonly string[]): EntityId[];
     dropLoot(instance: MapInstance, at: At, table: string, owners?: readonly string[]): EntityId[];
+    readonly containers: ContainersApi;
 }
 ```
 
@@ -376,6 +524,7 @@ export declare const InventoryConfigSchema: z.ZodObject<{
     ownershipMs: z.ZodDefault<z.ZodNumber>;
     decayMs: z.ZodDefault<z.ZodNumber>;
     pickupRange: z.ZodDefault<z.ZodNumber>;
+    containerRange: z.ZodDefault<z.ZodNumber>;
     currency: z.ZodPrefault<z.ZodObject<{
         name: z.ZodDefault<z.ZodString>;
         item: z.ZodOptional<z.ZodString>;
@@ -428,6 +577,24 @@ export declare const ItemSchema: z.ZodObject<{
 ```
 
 ```ts
+export declare const ItemStored: import("@flagstone-engine/sim").EventDef<z.ZodObject<{
+    container: z.ZodNumber;
+    entity: z.ZodNullable<z.ZodNumber>;
+    item: z.ZodString;
+    count: z.ZodNumber;
+}, z.core.$strict>>;
+```
+
+```ts
+export declare const ItemTaken: import("@flagstone-engine/sim").EventDef<z.ZodObject<{
+    container: z.ZodNumber;
+    entity: z.ZodNullable<z.ZodNumber>;
+    item: z.ZodString;
+    count: z.ZodNumber;
+}, z.core.$strict>>;
+```
+
+```ts
 export declare const ItemUsed: import("@flagstone-engine/sim").EventDef<z.ZodObject<{
     entity: z.ZodNumber;
     item: z.ZodString;
@@ -476,6 +643,12 @@ export declare const MoveIntent: import("@flagstone-engine/sim").IntentDef<z.Zod
 ```
 
 ```ts
+export declare const OpenContainerIntent: import("@flagstone-engine/sim").IntentDef<z.ZodObject<{
+    entity: z.ZodNumber;
+}, z.core.$strict>>;
+```
+
+```ts
 export declare const PickUpIntent: import("@flagstone-engine/sim").IntentDef<z.ZodObject<{
     entity: z.ZodNumber;
 }, z.core.$strict>>;
@@ -506,6 +679,34 @@ export type Stack = z.output<typeof Stack>;
 ```
 
 ```ts
+export declare const StoreIntent: import("@flagstone-engine/sim").IntentDef<z.ZodObject<{
+    entity: z.ZodNumber;
+    from: z.ZodUnion<readonly [z.ZodObject<{
+        bag: z.ZodNumber;
+    }, z.core.$strict>, z.ZodObject<{
+        container: z.ZodNumber;
+    }, z.core.$strict>]>;
+    to: z.ZodUnion<readonly [z.ZodObject<{
+        bag: z.ZodNumber;
+    }, z.core.$strict>, z.ZodObject<{
+        container: z.ZodNumber;
+    }, z.core.$strict>]>;
+}, z.core.$strict>>;
+```
+
+```ts
+export type StoreRef = z.output<typeof StoreRefSchema>;
+```
+
+```ts
+export declare const StoreRefSchema: z.ZodUnion<readonly [z.ZodObject<{
+    bag: z.ZodNumber;
+}, z.core.$strict>, z.ZodObject<{
+    container: z.ZodNumber;
+}, z.core.$strict>]>;
+```
+
+```ts
 export declare const UseIntent: import("@flagstone-engine/sim").IntentDef<z.ZodObject<{
     bag: z.ZodNumber;
 }, z.core.$strict>>;
@@ -533,6 +734,7 @@ export declare const inventoryModule: import("@flagstone-engine/sim").ModuleDef<
         ownershipMs: z.ZodDefault<z.ZodNumber>;
         decayMs: z.ZodDefault<z.ZodNumber>;
         pickupRange: z.ZodDefault<z.ZodNumber>;
+        containerRange: z.ZodDefault<z.ZodNumber>;
         currency: z.ZodPrefault<z.ZodObject<{
             name: z.ZodDefault<z.ZodString>;
             item: z.ZodOptional<z.ZodString>;
@@ -558,6 +760,21 @@ export declare const inventoryModule: import("@flagstone-engine/sim").ModuleDef<
             ownedMs: z.ZodNumber;
             leftMs: z.ZodNumber;
         }, z.core.$strict>>;
+        readonly Container: import("@flagstone-engine/sim").ComponentDef<z.ZodObject<{
+            slots: z.ZodArray<z.ZodNullable<z.ZodObject<{
+                item: z.ZodString;
+                count: z.ZodNumber;
+            }, z.core.$strict>>>;
+        }, z.core.$strict>>;
+        readonly ContainerWindow: import("@flagstone-engine/sim").ComponentDef<z.ZodNullable<z.ZodObject<{
+            entity: z.ZodNumber;
+            name: z.ZodString;
+            size: z.ZodNumber;
+            slots: z.ZodArray<z.ZodNullable<z.ZodObject<{
+                item: z.ZodString;
+                count: z.ZodNumber;
+            }, z.core.$strict>>>;
+        }, z.core.$strict>>>;
     };
     readonly contentTypes: {
         items: z.ZodObject<{
@@ -623,6 +840,23 @@ export declare const inventoryModule: import("@flagstone-engine/sim").ModuleDef<
         readonly UseIntent: import("@flagstone-engine/sim").IntentDef<z.ZodObject<{
             bag: z.ZodNumber;
         }, z.core.$strict>>;
+        readonly OpenContainerIntent: import("@flagstone-engine/sim").IntentDef<z.ZodObject<{
+            entity: z.ZodNumber;
+        }, z.core.$strict>>;
+        readonly CloseContainerIntent: import("@flagstone-engine/sim").IntentDef<z.ZodObject<{}, z.core.$strict>>;
+        readonly StoreIntent: import("@flagstone-engine/sim").IntentDef<z.ZodObject<{
+            entity: z.ZodNumber;
+            from: z.ZodUnion<readonly [z.ZodObject<{
+                bag: z.ZodNumber;
+            }, z.core.$strict>, z.ZodObject<{
+                container: z.ZodNumber;
+            }, z.core.$strict>]>;
+            to: z.ZodUnion<readonly [z.ZodObject<{
+                bag: z.ZodNumber;
+            }, z.core.$strict>, z.ZodObject<{
+                container: z.ZodNumber;
+            }, z.core.$strict>]>;
+        }, z.core.$strict>>;
     };
     readonly events: {
         readonly ItemAdded: import("@flagstone-engine/sim").EventDef<z.ZodObject<{
@@ -652,6 +886,18 @@ export declare const inventoryModule: import("@flagstone-engine/sim").ModuleDef<
         readonly PickedUp: import("@flagstone-engine/sim").EventDef<z.ZodObject<{
             entity: z.ZodNumber;
             item: z.ZodNullable<z.ZodString>;
+            count: z.ZodNumber;
+        }, z.core.$strict>>;
+        readonly ItemStored: import("@flagstone-engine/sim").EventDef<z.ZodObject<{
+            container: z.ZodNumber;
+            entity: z.ZodNullable<z.ZodNumber>;
+            item: z.ZodString;
+            count: z.ZodNumber;
+        }, z.core.$strict>>;
+        readonly ItemTaken: import("@flagstone-engine/sim").EventDef<z.ZodObject<{
+            container: z.ZodNumber;
+            entity: z.ZodNullable<z.ZodNumber>;
+            item: z.ZodString;
             count: z.ZodNumber;
         }, z.core.$strict>>;
     };

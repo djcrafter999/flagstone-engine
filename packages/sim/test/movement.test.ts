@@ -4,6 +4,7 @@ import {
   createWorld,
   type IntentResult,
   MoveBlockedEvent,
+  MovedEvent,
   Movement,
   Position,
   spawnCharacter,
@@ -11,9 +12,10 @@ import {
 } from '../src/index.ts';
 import { asciiGame, ROOM, START_MAP } from './fixture.ts';
 
-function setup(rows: readonly string[] = ROOM, options: { allowDiagonal?: boolean } = {}) {
-  const game = asciiGame(rows, options);
-  const world = createWorld({ project: game, seed: 1 });
+function setup(rows: readonly string[] = ROOM, options: { allowDiagonal?: boolean; seed?: number } = {}) {
+  const { seed = 1, ...rest } = options;
+  const game = asciiGame(rows, rest);
+  const world = createWorld({ project: game, seed });
   const instance = world.instance(START_MAP);
   if (instance === undefined) throw new Error('no instance');
   let seq = 0;
@@ -274,5 +276,36 @@ describe("walkers in each other's way (decision 0075)", () => {
     expect(blocked).toHaveLength(1);
     expect(t.pos(a)).toEqual({ x: 39, y: 1 });
     expect(calls).toBeLessThan(1500);
+  });
+
+  it.each([1, 2, 3])('nobody in a crowd stands still for good without a word (decision 0087, seed %i)', (seed) => {
+    const rows = ['#'.repeat(20), ...Array.from({ length: 5 }, () => `#${'.'.repeat(18)}#`), '#'.repeat(20)];
+    const t = setup(rows, { seed });
+    const { rng } = t.world;
+    const spot = () => ({ x: rng.int(1, 18), y: rng.int(1, 5), floor: 0 });
+    const walkers = Array.from({ length: 40 }, () => {
+      const { x, y } = spot();
+      return t.spawn(x, y);
+    });
+    // The last tick each walker took a step, heard that it is blocked, or got a new goal.
+    const heard = new Map<number, number>();
+    const mark = ({ entity }: { entity: number }): void => {
+      heard.set(entity, t.world.tick);
+    };
+    t.instance.events.on(MovedEvent, mark);
+    t.instance.events.on(MoveBlockedEvent, mark);
+    let longest = 0;
+    for (let i = 0; i < 1200; i++) {
+      for (const entity of walkers) {
+        const mov = t.instance.entities.get(entity, Movement);
+        if (mov?.step === null && mov.path.length === 0) {
+          mark({ entity });
+          t.instance.queueIntent({ entity, seq: 0, name: 'core:moveTo', data: spot() });
+        } else longest = Math.max(longest, t.world.tick - (heard.get(entity) ?? 0));
+      }
+      t.run(1);
+    }
+    // A wait ends after 10 s (200 ticks); a wait for a walker it made way for, 2 s, can come on top.
+    expect(longest).toBeLessThan(300);
   });
 });

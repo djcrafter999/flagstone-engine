@@ -9,12 +9,12 @@ import { CombatState, Died, Hit } from '../src/shared.ts';
 // Start at (1,1). A wall at (4,2) separates (3,2) from (5,2).
 const ROOM = ['#########', '#.......#', '#...#...#', '#.......#', '#########'];
 
-async function game(combatConfig: Record<string, unknown> = {}) {
+async function game(combatConfig: Record<string, unknown> = {}, statsConfig: Record<string, unknown> = {}) {
   const world = await startGame(
     asciiGame(ROOM, {
       config: {
         modules: [
-          [stats, {}],
+          [stats, statsConfig],
           [combat, { swingMs: 500, damage: () => 10, ...combatConfig }],
         ],
         server: { lingerMs: 0 },
@@ -98,6 +98,42 @@ describe('combat', () => {
     await world.advance({ ticks: 2 });
     expect({ x: bot.self().x, y: bot.self().y }).toEqual({ x: 1, y: 1 });
     world.close();
+  });
+
+  it('respawns with a share of its own per resource, or keeps one as it was (#152)', async () => {
+    const pool = { base: 100 };
+    const resources = { health: pool, mana: pool, energy: pool, hunger: pool, rage: pool };
+    const { world, s, c } = await game(
+      { respawn: { delayMs: 500, restore: 0.5, resources: { energy: 0.25, hunger: 'keep', rage: 0 } } },
+      { resources },
+    );
+    const bot = await world.bot('ada');
+    const me = bot.self().id as EntityId;
+    for (const r of ['mana', 'energy', 'hunger', 'rage']) s.set(me, r, 7);
+    c.damage(null, me, 100);
+    expect(c.isDead(me)).toBe(true);
+    await world.advance({ seconds: 1 });
+    expect(c.isDead(me)).toBe(false);
+    const now = Object.fromEntries(Object.keys(resources).map((r) => [r, s.resource(me, r)?.current]));
+    expect(now).toEqual({ health: 50, mana: 50, energy: 25, hunger: 7, rage: 0 });
+    world.close();
+  });
+
+  it('never respawns a player without health, and checks the resource names', async () => {
+    const { world, s, c } = await game(
+      { respawn: { delayMs: 500, resources: { health: 0 } } },
+      { resources: { health: { base: 100 } } },
+    );
+    const bot = await world.bot('ada');
+    const me = bot.self().id as EntityId;
+    c.damage(null, me, 1000);
+    await world.advance({ seconds: 1 });
+    expect([c.isDead(me), s.resource(me, 'health')?.current]).toEqual([false, 1]);
+    world.close();
+    await expect(game({ respawn: { resources: { health: 'keep' } } })).rejects.toThrow(/Health cannot be kept/);
+    await expect(game({ respawn: { resources: { hungre: 'keep' } } })).rejects.toThrow(
+      /respawn.resources names 'hungre'.*Use one of: health/,
+    );
   });
 
   it('keeps players from attacking players unless a rule allows it', async () => {

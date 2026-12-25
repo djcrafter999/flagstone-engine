@@ -29,6 +29,7 @@ export declare const combat: import("@flagstone-engine/client").ClientModule<imp
             y: import("zod").ZodOptional<import("zod").ZodNumber>;
             floor: import("zod").ZodDefault<import("zod").ZodNumber>;
             restore: import("zod").ZodDefault<import("zod").ZodNumber>;
+            resources: import("zod").ZodDefault<import("zod").ZodRecord<import("zod").ZodString, import("zod").ZodUnion<readonly [import("zod").ZodNumber, import("zod").ZodLiteral<"keep">]>>>;
         }, import("zod/v4/core").$strict>>;
         deadMayUse: import("zod").ZodDefault<import("zod").ZodArray<import("zod").ZodString>>;
     }, import("zod/v4/core").$strict>;
@@ -93,6 +94,7 @@ export declare const combat: import("@flagstone-engine/server").ServerModule<imp
             y: import("zod").ZodOptional<import("zod").ZodNumber>;
             floor: import("zod").ZodDefault<import("zod").ZodNumber>;
             restore: import("zod").ZodDefault<import("zod").ZodNumber>;
+            resources: import("zod").ZodDefault<import("zod").ZodRecord<import("zod").ZodString, import("zod").ZodUnion<readonly [import("zod").ZodNumber, import("zod").ZodLiteral<"keep">]>>>;
         }, import("zod/v4/core").$strict>>;
         deadMayUse: import("zod").ZodDefault<import("zod").ZodArray<import("zod").ZodString>>;
     }, import("zod/v4/core").$strict>;
@@ -192,6 +194,7 @@ export declare const CombatConfigSchema: z.ZodObject<{
         y: z.ZodOptional<z.ZodNumber>;
         floor: z.ZodDefault<z.ZodNumber>;
         restore: z.ZodDefault<z.ZodNumber>;
+        resources: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodNumber, z.ZodLiteral<"keep">]>>>;
     }, z.core.$strict>>;
     deadMayUse: z.ZodDefault<z.ZodArray<z.ZodString>>;
 }, z.core.$strict>;
@@ -274,6 +277,7 @@ export declare const combatModule: import("@flagstone-engine/sim").ModuleDef<{
             y: z.ZodOptional<z.ZodNumber>;
             floor: z.ZodDefault<z.ZodNumber>;
             restore: z.ZodDefault<z.ZodNumber>;
+            resources: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodNumber, z.ZodLiteral<"keep">]>>>;
         }, z.core.$strict>>;
         deadMayUse: z.ZodDefault<z.ZodArray<z.ZodString>>;
     }, z.core.$strict>;

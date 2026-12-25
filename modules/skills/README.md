@@ -49,11 +49,47 @@ functions `shapeTiles`, `circleTiles`, `lineTiles`, `coneTiles`,
 | `affects` | `enemies` | Who per-entity effects reach: `enemies` (combat may attack them), `allies` (the rest, the caster included), `all`. |
 | `projectile` | none | Flies from the caster towards the target at `speedMs` per tile. It stops at the first entity it may affect, or before a wall, or at the target tile, and its shape (single or circle) lands there. |
 | `learnAtLevel` | none | Characters learn it on reaching that level. |
+| `requires` | none | A script that may refuse the skill before it costs anything (below). |
+| `refusals` | none | The line a player sees per refusal code. |
 
 Shapes reach only tiles in the map, not walls, and in sight of where the
 shape starts (the target for circles, the caster for lines and cones). A
 circle of radius r holds the tiles with dx² + dy² <= r² + r (radius 1 is
 the 3x3 square, radius 2 has 21 tiles). A cone is a quarter turn wide.
+
+### Requirements
+
+`requires` names a script for what the fields above cannot say: near
+water, only in a dungeon, only with a pet. `refusals` holds the lines
+players see for its codes.
+
+```json
+"requires": "mygame:in_the_cave",
+"refusals": { "not_here": "Only works in the cave." }
+```
+
+```ts
+interface Args { caster: EntityId; skill: string; x: number; y: number; floor: number; target: EntityId | null }
+
+export const inTheCave = defineScript<Args>('mygame:in_the_cave', (ctx) =>
+  ctx.instance.mapId === 'mygame:cave' ? undefined : 'not_here',
+);
+```
+
+- It is asked last, after every check of the engine and just before the
+  cost, for players, NPCs and modules alike. A skill with a cast time is
+  asked again when the cast ends; a refusal there interrupts the cast
+  (`skills:castInterrupted` with the code as its `reason`). A refused
+  skill costs nothing and starts no cooldown.
+- `x`, `y` is where the skill is aimed, `floor` the caster's, and `target`
+  the entity it is aimed at (the caster for `self` skills), or null.
+- Return nothing to allow the skill, or a refusal code. The script should
+  only look, not change anything: a later cast end asks it again.
+- A script that throws, or returns anything else (such as `true` or
+  `false`), refuses with `requires_failed`, and the server log says why.
+- A code without a line in `refusals` shows as the code itself. A line for
+  a built-in code (`"cost": "Not enough mana"`) replaces the default one
+  for that skill.
 
 ### Effects
 
@@ -120,7 +156,8 @@ interface SkillsApi {
 
 Refusal codes: `unknown_skill`, `not_known`, `dead`, `casting`,
 `prevented`, `cooldown`, `cost`, `no_target`, `bad_target`,
-`out_of_range`, `no_sight`. NPCs and scripts use skills with
+`out_of_range`, `no_sight`, `requires_failed`, and the codes of the
+skill's own `requires` script. NPCs and scripts use skills with
 `use(npc, skill, target, { learned: false })`.
 
 In a scenario test: `bot.intent('skills:use', { skill, entity })` (or

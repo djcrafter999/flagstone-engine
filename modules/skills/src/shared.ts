@@ -90,6 +90,20 @@ export const SkillSchema = z
         'Fly a projectile tile by tile; it stops at walls and at the first entity it may affect, and its shape lands there.',
       ),
     effects: z.array(EffectSchema).min(1).describe('What it does.'),
+    /**
+     * Script asked last, just before the cost, and again when a cast ends. It gets
+     * `{ caster, skill, x, y, floor, target }` and returns nothing, or a refusal code: nothing is paid then.
+     */
+    requires: scriptRef(
+      'Asked last, just before the cost, and again when a cast ends, with `{ caster, skill, x, y, floor, target }`. Returns nothing to allow it, or a refusal code: nothing is paid then.',
+    ).optional(),
+    /** The line a player sees for a refusal code, e.g. `{ "no_water": "You need to stand near water." }`. */
+    refusals: z
+      .record(z.string().min(1), z.string().min(1))
+      .optional()
+      .describe(
+        'The line a player sees for a refusal code (of `requires`, or a built-in one), e.g. `{ "no_water": "You need to stand near water." }`.',
+      ),
     /** Characters learn it on reaching this level (with stats); absent: only `learn` and `startingSkills`. */
     learnAtLevel: z
       .number()
@@ -324,7 +338,9 @@ export type SkillTarget = { readonly entity: EntityId } | { readonly x: number; 
 
 /**
  * A refusal: `unknown_skill`, `not_known`, `cooldown`, `casting`, `cost`,
- * `no_target`, `bad_target`, `out_of_range`, `no_sight`, `prevented`, `dead`.
+ * `no_target`, `bad_target`, `out_of_range`, `no_sight`, `prevented`, `dead`,
+ * whatever the skill's `requires` script returned, or `requires_failed` when
+ * that script threw or returned something that is not a code.
  */
 export type SkillResult = { readonly ok: true } | { readonly ok: false; readonly code: string };
 

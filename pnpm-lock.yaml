@@ -1231,6 +1231,9 @@ importers:
       '@flagstone-engine/bots':
         specifier: workspace:*
         version: link:../../packages/bots
+      '@flagstone-engine/building':
+        specifier: workspace:*
+        version: link:../../modules/building
       '@flagstone-engine/combat':
         specifier: workspace:*
         version: link:../../modules/combat
@@ -1300,6 +1303,9 @@ importers:
       '@flagstone-engine/bots':
         specifier: workspace:*
         version: link:../../packages/bots
+      '@flagstone-engine/building':
+        specifier: workspace:*
+        version: link:../../modules/building
       '@flagstone-engine/chat':
         specifier: workspace:*
         version: link:../../modules/chat

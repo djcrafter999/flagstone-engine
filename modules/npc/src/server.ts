@@ -22,6 +22,7 @@ import {
   type NpcApi,
   NpcKilled,
   NpcSpawned,
+  type NpcSpawnOptions,
   type NpcState,
   NpcTag,
   npcModule,
@@ -120,7 +121,7 @@ export const npc = defineServer(npcModule, (ctx): NpcApi => {
     instance: MapInstance,
     npcId: string,
     at: { x: number; y: number; floor: number },
-    spawner: string | null = null,
+    { level, spawner = null }: NpcSpawnOptions & { readonly spawner?: string | null } = {},
   ): EntityId | null => {
     const def = npcs.get(npcId);
     const tile = def === undefined ? null : freeTile(instance, at);
@@ -144,7 +145,7 @@ export const npc = defineServer(npcModule, (ctx): NpcApi => {
       goal: '',
     });
     stats?.init(id, {
-      level: def.level,
+      level: level ?? def.level,
       ...(def.attributes === undefined ? {} : { attributes: def.attributes }),
       ...(def.bonus === undefined ? {} : { bonus: def.bonus }),
     });
@@ -155,7 +156,8 @@ export const npc = defineServer(npcModule, (ctx): NpcApi => {
   };
 
   // Spawners place their NPCs in every instance of their map (at boot and
-  // when an instance is created) and replace dead ones after `respawnMs`.
+  // when an instance is created) and replace dead ones after `respawnMs`
+  // (unless `respawn` is false).
   const spawners = ctx.placed('npc_spawner');
   const instancesOf = (mapId: string): MapInstance[] => world.instances.list().filter((i) => i.mapId === mapId);
   const spawnFor = (s: (typeof spawners)[number], key: string, instance: MapInstance): void => {
@@ -164,7 +166,7 @@ export const npc = defineServer(npcModule, (ctx): NpcApi => {
     const map = instance.map.meta;
     at.x = Math.min(map.width - 1, Math.max(0, at.x));
     at.y = Math.min(map.height - 1, Math.max(0, at.y));
-    spawn(instance, s.props.npc, at, key) ?? spawn(instance, s.props.npc, s.entity, key);
+    spawn(instance, s.props.npc, at, { spawner: key }) ?? spawn(instance, s.props.npc, s.entity, { spawner: key });
   };
   const spawnerByKey = new Map<string, (typeof spawners)[number]>();
   const fill = (s: (typeof spawners)[number], key: string, instance: MapInstance): void => {
@@ -182,6 +184,8 @@ export const npc = defineServer(npcModule, (ctx): NpcApi => {
     for (const entity of instance.entities.ids()) minds.delete(entity);
   });
 
+  const corpseMs = (mind: Mind): number => mind.def.corpseMs ?? config.corpseMs;
+
   const despawn = (entity: EntityId): void => {
     const instance = world.instanceOf(entity);
     const mind = minds.get(entity);
@@ -189,12 +193,12 @@ export const npc = defineServer(npcModule, (ctx): NpcApi => {
     if (instance === undefined) return;
     instance.entities.destroy(entity);
     const s = mind?.spawner === null || mind === undefined ? undefined : spawnerByKey.get(mind.spawner);
-    if (s !== undefined && mind?.spawner != null) {
+    if (s?.props.respawn === true && mind?.spawner != null) {
       const key = mind.spawner;
-      instance.scheduler.after(Math.max(1, s.props.respawnMs - (mind.state === 'dead' ? config.corpseMs : 0)), () => {
+      instance.scheduler.after(Math.max(1, s.props.respawnMs - (mind.state === 'dead' ? corpseMs(mind) : 0)), () => {
         // The spawner may have been removed or changed since (a live edit).
         const now = spawnerByKey.get(key);
-        if (now !== undefined) spawnFor(now, key, instance);
+        if (now?.props.respawn === true) spawnFor(now, key, instance);
       });
     }
   };
@@ -269,7 +273,7 @@ export const npc = defineServer(npcModule, (ctx): NpcApi => {
       });
       if (mind.def.onDeath !== undefined)
         ctx.runScript(mind.def.onDeath, instance, { npc: entity, killer: d.killer, attackers: d.attackers });
-      instance.scheduler.after(config.corpseMs, () => despawn(entity));
+      instance.scheduler.after(corpseMs(mind), () => despawn(entity));
     });
   }
 
@@ -443,7 +447,8 @@ export const npc = defineServer(npcModule, (ctx): NpcApi => {
   return {
     config,
     npc: (id) => npcs.get(id),
-    spawn: (instance, id, at) => spawn(instance, id, at),
+    spawn: (instance, id, at, options) =>
+      spawn(instance, id, at, options?.level === undefined ? {} : { level: options.level }),
     npcOf: (entity) => minds.get(entity)?.npc,
     state: (entity) => minds.get(entity)?.state,
     despawn,

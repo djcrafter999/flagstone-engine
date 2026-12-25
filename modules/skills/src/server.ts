@@ -212,6 +212,39 @@ export const skills = defineServer(skillsModule, (ctx): SkillsApi => {
   const affordable = (caster: EntityId, skill: Skill): boolean =>
     Object.entries(skill.cost).every(([r, n]) => (stats.resource(caster, r)?.current ?? 0) >= n);
 
+  /** The last problem logged for each skill's `requires` script. */
+  const logged = new Map<string, string>();
+  /**
+   * Asks the skill's `requires` script; returns its refusal code, or undefined
+   * when the skill may go off. A script that throws or answers with anything
+   * but a code refuses (logged when the problem is new): a broken check never charges.
+   */
+  const refusal = (instance: MapInstance, caster: EntityId, id: string, skill: Skill, at: Aim): string | undefined => {
+    if (skill.requires === undefined) return undefined;
+    let problem: string;
+    try {
+      const code = ctx.runScript(skill.requires, instance, {
+        caster,
+        skill: id,
+        x: at.x,
+        y: at.y,
+        floor: posOf(instance, caster)?.floor ?? 0,
+        target: at.entity,
+      });
+      if (code === undefined || code === null) return undefined;
+      if (typeof code === 'string' && code !== '') return code;
+      problem = `returned ${code === '' ? 'an empty string' : `a ${typeof code}`}; return nothing to allow the skill, or a refusal code`;
+    } catch (error) {
+      problem = `threw: ${error instanceof Error ? error.message : String(error)}`;
+    }
+    const line = `Skill '${id}' was refused: its requires script '${skill.requires}' ${problem}.`;
+    if (logged.get(id) !== line) {
+      logged.set(id, line);
+      ctx.log(line);
+    }
+    return 'requires_failed';
+  };
+
   // --- effects --------------------------------------------------------------
 
   const amountOf = (caster: EntityId | null, e: { scale: number; stat?: string | undefined }, base: number): number =>
@@ -418,6 +451,8 @@ export const skills = defineServer(skillsModule, (ctx): SkillsApi => {
     if (!affordable(caster, skill)) return fail('cost');
     const at = aim(instance, caster, skill, target);
     if ('ok' in at) return at;
+    const refused = refusal(instance, caster, skillId, skill, at);
+    if (refused !== undefined) return fail(refused);
     if (skill.castMs > 0) {
       const me = posOf(instance, caster);
       const mov = instance.entities.get(caster, Movement);
@@ -477,6 +512,11 @@ export const skills = defineServer(skillsModule, (ctx): SkillsApi => {
           }
           if (!affordable(caster, skill)) {
             interrupt(instance, caster, 'cost');
+            continue;
+          }
+          const refused = refusal(instance, caster, c.skill, skill, at);
+          if (refused !== undefined) {
+            interrupt(instance, caster, refused);
             continue;
           }
           casts.delete(caster);

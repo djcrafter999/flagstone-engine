@@ -1,8 +1,10 @@
 import { defineClient } from '@flagstone-engine/client';
+import type {} from '@flagstone-engine/inventory/client';
 import {
   AbandonIntent,
   AllowIntent,
   BUILD_REASONS,
+  Built,
   buildingModule,
   ClaimIntent,
   PlaceIntent,
@@ -31,6 +33,7 @@ declare module '@flagstone-engine/client' {
  */
 export const building = defineClient(buildingModule, (ctx): BuildingClientApi => {
   const buildables = ctx.content('buildables');
+  const inventory = ctx.use('inventory');
   let selected: string | null = null;
   const toast = (text: string, color = '#ff9e9e'): void => {
     const self = ctx.self();
@@ -65,7 +68,23 @@ export const building = defineClient(buildingModule, (ctx): BuildingClientApi =>
   ctx.onTileClick((tile, button) => {
     if (selected === null) return false;
     if (button === 'primary') void ctx.send(PlaceIntent, { buildable: selected, ...tile }).then(said);
-    else void ctx.send(RemoveIntent, tile).then(said);
+    else
+      void ctx.send(RemoveIntent, tile).then((r) => {
+        said(r);
+        if (r.ok || r.code !== 'not_empty') return;
+        // Show what is in it (also in a chest whose buildable is no container any more).
+        const chest = ctx.entities().find((e) => {
+          const p = e.position;
+          return e.get(Built) !== undefined && p?.x === tile.x && p.y === tile.y && p.floor === tile.floor;
+        });
+        if (chest !== undefined) inventory.openContainer(chest.id);
+      });
+    return true;
+  });
+  ctx.onEntityClick((id) => {
+    const built = ctx.entity(id)?.get(Built);
+    if (built === undefined || buildables.get(built.buildable)?.container === undefined) return false;
+    inventory.openContainer(id);
     return true;
   });
 

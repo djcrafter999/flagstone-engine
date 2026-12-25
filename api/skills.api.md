@@ -119,6 +119,8 @@ export declare const skills: import("@flagstone-engine/client").ClientModule<imp
             }, import("zod/v4/core").$strict>, import("zod").ZodObject<{
                 script: import("zod").ZodString;
             }, import("zod/v4/core").$strict>]>>;
+            requires: import("zod").ZodOptional<import("zod").ZodString>;
+            refusals: import("zod").ZodOptional<import("zod").ZodRecord<import("zod").ZodString, import("zod").ZodString>>;
             learnAtLevel: import("zod").ZodOptional<import("zod").ZodNumber>;
         }, import("zod/v4/core").$strict>;
         statuses: import("zod").ZodObject<{
@@ -317,6 +319,8 @@ export declare const skills: import("@flagstone-engine/server").ServerModule<imp
             }, import("zod/v4/core").$strict>, import("zod").ZodObject<{
                 script: import("zod").ZodString;
             }, import("zod/v4/core").$strict>]>>;
+            requires: import("zod").ZodOptional<import("zod").ZodString>;
+            refusals: import("zod").ZodOptional<import("zod").ZodRecord<import("zod").ZodString, import("zod").ZodString>>;
             learnAtLevel: import("zod").ZodOptional<import("zod").ZodNumber>;
         }, import("zod/v4/core").$strict>;
         statuses: import("zod").ZodObject<{
@@ -635,6 +639,8 @@ export declare const SkillSchema: z.ZodObject<{
     }, z.core.$strict>, z.ZodObject<{
         script: z.ZodString;
     }, z.core.$strict>]>>;
+    requires: z.ZodOptional<z.ZodString>;
+    refusals: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
     learnAtLevel: z.ZodOptional<z.ZodNumber>;
 }, z.core.$strict>;
 ```
@@ -906,6 +912,8 @@ export declare const skillsModule: import("@flagstone-engine/sim").ModuleDef<{
             }, z.core.$strict>, z.ZodObject<{
                 script: z.ZodString;
             }, z.core.$strict>]>>;
+            requires: z.ZodOptional<z.ZodString>;
+            refusals: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
             learnAtLevel: z.ZodOptional<z.ZodNumber>;
         }, z.core.$strict>;
         statuses: z.ZodObject<{

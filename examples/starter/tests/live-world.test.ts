@@ -38,6 +38,26 @@ scenario(
     const town = world.server.world.instance('starter:town' as never);
     expect(town?.tileAt(30, 30, 0, 'ground')).toBe(4);
     expect(world.server.modules.use('inventory').count(ann.self().id as never, 'starter:plank')).toBe(4);
+
+    // Furnish it: a chest, with a potion put away in it.
+    expect(await ann.intent('building:place', { buildable: 'starter:chest', x: 29, y: 29, floor: 0 })).toEqual({
+      ok: true,
+    });
+    expect(world.command('inventory:give ann starter:potion').ok).toBe(true);
+    await world.advance({ ticks: 1 });
+    const chest = ann.find('Chest')?.id;
+    const slot = world.server.modules
+      .use('inventory')
+      .slots(ann.self().id as never)
+      .findIndex((s) => s?.item === 'starter:potion');
+    expect(await ann.intent('inventory:openContainer', { entity: chest })).toEqual({ ok: true });
+    expect(await ann.intent('inventory:store', { entity: chest, from: { bag: slot }, to: { container: 0 } })).toEqual({
+      ok: true,
+    });
+    expect(world.server.modules.use('inventory').containers.slots(chest as never)?.[0]).toEqual({
+      item: 'starter:potion',
+      count: 1,
+    });
   },
   60_000,
 );

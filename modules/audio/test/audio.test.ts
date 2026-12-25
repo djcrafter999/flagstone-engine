@@ -160,6 +160,29 @@ describe('audio', () => {
     world.close();
   });
 
+  it('a sound at a point with an instance stays in that copy of the map (#112)', async () => {
+    const { world } = await setup(undefined, { instancePolicy: 'own' });
+    world.server.world.instances.registerPolicy('own', (r) => `own-${r.entity}`);
+    const [ada, bob] = await world.bots('ada', 'bob');
+    if (ada === undefined || bob === undefined) throw new Error('no bots');
+    for (const b of [ada, bob]) {
+      world.command(`teleport ${b.name} 3 1 0 test:cave`);
+      await b.waitFor(() => b.mapId() === 'test:cave', { what: 'the cave' });
+    }
+    const heard = (b: typeof ada) => b.events().filter((e) => e.name === 'audio:play').length;
+    const { play } = world.server.modules.use('audio');
+    const at = { x: 3, y: 1, floor: 0, map: 'test:cave' };
+    expect(play('test:hit', { ...at, instance: `own-${ada.self().id}` })).toBe(true);
+    await world.advance({ ticks: 2 });
+    expect([heard(ada), heard(bob)]).toEqual([1, 0]);
+    // Without it: every copy. A copy that is not running: nobody.
+    expect(play('test:hit', at)).toBe(true);
+    expect(play('test:hit', { ...at, instance: 'own-0' })).toBe(false);
+    await world.advance({ ticks: 2 });
+    expect([heard(ada), heard(bob)]).toEqual([2, 1]);
+    world.close();
+  });
+
   it('keeps volume settings', async () => {
     const { world, fake, client } = await setup();
     client.use('audio').setVolume('music', 0.2);

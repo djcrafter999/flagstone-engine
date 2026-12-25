@@ -67,6 +67,7 @@ export interface AdminCommand {
     readonly role: Role;
     readonly usage: string;
     readonly description: string;
+    readonly aliases?: readonly string[];
     run(args: readonly string[], actor: Actor, host: AdminHost): CommandResult;
 }
 ```
@@ -74,8 +75,10 @@ export interface AdminCommand {
 ```ts
 export declare class AdminCommands {
     private readonly commands;
+    private readonly byAlias;
     constructor(commands?: readonly AdminCommand[]);
     register(command: AdminCommand): void;
+    private checkAlias;
     get(name: string): AdminCommand | undefined;
     available(role: Role): AdminCommand[];
     run(line: string, actor: Actor, host: AdminHost): CommandResult & {
@@ -157,6 +160,14 @@ export declare const CONFIG_FILE = "flagstone.config.ts";
 
 ```ts
 export declare const CORE_COMMANDS: readonly AdminCommand[];
+```
+
+```ts
+export interface CharacterInfo {
+    readonly id: string;
+    readonly name: string;
+    readonly entity: EntityId | null;
+}
 ```
 
 ```ts
@@ -268,11 +279,13 @@ export declare class GameServer {
     private readonly now;
     private readonly tickTimes;
     private readonly log;
+    private readonly guardFailures;
     private readonly saveTicks;
     private readonly lingerTicks;
     private readonly instanceSaves;
     private readonly pendingCharacters;
     private readonly pendingInstances;
+    private readonly stores;
     private ticking;
     private saveAtTickEnd;
     private readonly sessions;
@@ -291,6 +304,7 @@ export declare class GameServer {
     private execute;
     inspect(args: readonly string[]): InspectResult;
     private flushShutdown;
+    private logGuardFailure;
     mapPropertiesChanged(mapId: string): void;
     private findPlaying;
     private makeAdminHost;
@@ -542,6 +556,10 @@ export interface ModuleHostOptions {
     readonly project: Project;
     readonly world: World;
     readonly storage: Storage;
+    readonly stores?: {
+        store(module: string): ModuleStore;
+        savedStore(module: string): ModuleStore;
+    };
     readonly commands: {
         register(command: AdminCommand): void;
     };
@@ -566,6 +584,20 @@ export interface ModuleStore {
     set(key: string, value: unknown): void;
     delete(key: string): void;
     keys(prefix?: string): readonly string[];
+}
+```
+
+```ts
+export interface ModuleStoreSave {
+    readonly set: readonly {
+        readonly module: string;
+        readonly key: string;
+        readonly value: unknown;
+    }[];
+    readonly removed: readonly {
+        readonly module: string;
+        readonly key: string;
+    }[];
 }
 ```
 
@@ -691,6 +723,7 @@ export interface RunningHost {
 export interface SaveBatch {
     readonly characters?: readonly CharacterSave[];
     readonly instances?: readonly InstanceSave[];
+    readonly store?: ModuleStoreSave;
 }
 ```
 
@@ -743,9 +776,11 @@ export interface ServerContext<M extends ModuleDef> extends ModuleAccess {
     readonly config: ModuleConfig<M>;
     readonly world: World;
     readonly store: ModuleStore;
+    readonly savedStore: ModuleStore;
     system(def: SystemDef): void;
     intent<S extends z.ZodType>(def: IntentDef<S>, handler: IntentHandler<S>): void;
     guard(check: (instance: MapInstance, entity: EntityId, intent: string) => string | undefined): void;
+    guard<S extends z.ZodType>(def: IntentDef<S>, check: (instance: MapInstance, entity: EntityId, data: z.output<S>) => string | undefined): void;
     on<S extends z.ZodType>(def: EventDef<S>, listener: (instance: MapInstance, data: z.output<S>) => void): void;
     command(def: AdminCommand): void;
     onPlayerEnter(listener: (instance: MapInstance, entity: EntityId) => void): void;
@@ -761,6 +796,7 @@ export interface ServerContext<M extends ModuleDef> extends ModuleAccess {
     contentUsers(type: string, users: (id: string) => readonly string[]): void;
     players(): readonly PlayerInfo[];
     findPlayer(name: string): PlayerInfo | undefined;
+    character(idOrName: string): CharacterInfo | undefined;
     notify<S extends z.ZodType>(event: EventDef<S>, data: z.output<S>, to: readonly EntityId[] | 'all'): void;
     runScript(id: string, instance: MapInstance, args: unknown): unknown;
     saveNow(entities: readonly EntityId[]): boolean;
@@ -799,6 +835,7 @@ export type SessionResult = {
 export declare class SqliteStorage implements Storage {
     readonly path: string;
     readonly savesChanges: boolean;
+    readonly savesStore: boolean;
     private readonly db;
     private readonly statements;
     constructor(options: SqliteStorageOptions);
@@ -894,6 +931,7 @@ export interface Storage {
     createCharacter(c: NewCharacter, now: number): CharacterRecord | 'name_taken';
     deleteCharacter(id: number): void;
     readonly savesChanges?: boolean;
+    readonly savesStore?: boolean;
     save(batch: SaveBatch, now: number): void;
     loadInstance(mapId: string, instance: string): InstanceRecord | undefined;
     listInstances(): readonly {
