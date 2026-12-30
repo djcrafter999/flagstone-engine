@@ -8,6 +8,8 @@ come with upgrade notes.
 
 ## 1.6.0 - 2026-12-30
 
+- Fixed (`client`): letting go of a walking key just as the next step began
+  could draw the player one tile further and then back.
 - Fixed (`npc`): `flagstone validate` said nothing about an NPC's `bonus` or
   `attributes` with a name the stats module does not know, such as
   `"bonus": { "attack": 3 }`, which does nothing. It now warns (TW1080). The

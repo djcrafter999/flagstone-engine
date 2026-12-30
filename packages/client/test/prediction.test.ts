@@ -66,7 +66,15 @@ describe('MovePredictor', () => {
     const m = new MovePredictor();
     m.add(p(1, [5, 5], [6, 5], 1000));
     m.add(p(2, [6, 5], [7, 5], 1400));
-    m.cancelUnstarted(1300);
+    expect(m.cancelUnstarted(1300)).toBe(true);
+    expect(m.pending.map((x) => x.seq)).toEqual([1]);
+  });
+
+  it('keeps the last step sent when it is already drawn, and says so', () => {
+    const m = new MovePredictor();
+    expect(m.cancelUnstarted(1000)).toBe(true);
+    m.add(p(1, [5, 5], [6, 5], 1000));
+    expect(m.cancelUnstarted(1000)).toBe(false);
     expect(m.pending.map((x) => x.seq)).toEqual([1]);
   });
 

@@ -70,10 +70,15 @@ export class MovePredictor {
     if (i >= 0) this.queue.splice(i);
   }
 
-  /** The player asked to stop: predictions that have not started are dropped. */
-  cancelUnstarted(now: number): void {
+  /**
+   * The player asked to stop: predictions that have not started are dropped.
+   * False when every one has started, so the last step sent is being drawn: the server must walk it too.
+   */
+  cancelUnstarted(now: number): boolean {
     const i = this.queue.findIndex((p) => p.startAt > now);
-    if (i >= 0) this.queue.splice(i);
+    if (i < 0) return this.queue.length === 0;
+    this.queue.splice(i);
+    return true;
   }
 
   /** Drops predictions the server should have confirmed `graceMs` after they ended. */

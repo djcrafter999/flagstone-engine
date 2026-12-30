@@ -196,6 +196,42 @@ for (const lag of [0, 150]) {
     await page.keyboard.up('KeyD');
   });
 
+  test(`stopping at any moment of a walk never draws a step back (${lag} ms)`, async ({ page }) => {
+    const name = `stopper${lag}`;
+    await enter(page, name, lag, 3);
+    // Half the times a hold ends the walk, half the times the key comes up.
+    const back = await page.evaluate(async () => {
+      const el = document.querySelector('#app') as HTMLElement;
+      const w = window as unknown as { holdWalking(o: { resume: string }): () => void };
+      const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+      const key = (type: string, code: string) => window.dispatchEvent(new KeyboardEvent(type, { code }));
+      const found: string[] = [];
+      for (let i = 0; i < 16; i++) {
+        const [code, way] = i % 4 < 2 ? ['KeyD', 1] : ['KeyA', -1];
+        let last = Number.parseFloat(el.dataset.selfDrawn ?? '');
+        let on = true;
+        const look = () => {
+          const at = Number.parseFloat(el.dataset.selfDrawn ?? '');
+          // The server's timing can still move a step by a pixel or two.
+          if ((at - last) * way < -0.1) found.push(`${i}: ${last} to ${at}`);
+          last = at;
+          if (on) requestAnimationFrame(look);
+        };
+        look();
+        key('keydown', code);
+        await wait(210 + i * 13);
+        const end = i % 2 === 0 ? w.holdWalking({ resume: 'press' }) : undefined;
+        if (end === undefined) key('keyup', code);
+        await wait(900);
+        end?.();
+        key('keyup', code);
+        on = false;
+      }
+      return found;
+    });
+    expect(back).toEqual([]);
+  });
+
   test(`a stunned or dead player is drawn in place (${lag} ms)`, async ({ page }) => {
     const name = `stunned${lag}`;
     await enter(page, name, lag, 3);

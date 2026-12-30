@@ -987,7 +987,8 @@ export class GameClient {
   private cancelQueuedStep(): void {
     if (!this.queuedByKey || this.state !== 'playing') return;
     this.queuedByKey = false;
-    this.predictor.cancelUnstarted(performance.now());
+    // A step already drawn goes on: the server can still have it queued, and a stop would draw the player back.
+    if (!this.predictor.cancelUnstarted(performance.now())) return;
     this.send({ t: 'intent', seq: ++this.seq, name: 'core:stop', data: {} });
   }
 
