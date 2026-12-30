@@ -1,6 +1,6 @@
 /**
  * Browser runtime: connection, state mirror, input, camera and the Renderer
- * interface. The UI kit arrives in M3.
+ * interface.
  */
 
 export {

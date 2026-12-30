@@ -12,15 +12,28 @@ export const GameConfigSchema = z.strictObject({
   name: z.string().min(1).describe('Shown title of the game.'),
   /** Game version, free text. */
   version: z.string().min(1).default('0.0.0').describe('Game version, free text.'),
-  /** Pixel size of a square tile (D23). Every tileset uses it. */
+  /** Pixel size of a square tile. Every tileset uses it. */
   tileSize: z.number().int().positive().max(256).describe('Pixel size of a square tile. Every tileset uses it.'),
   /** Simulation ticks per second. */
   tickRate: z.number().int().min(1).max(120).default(20).describe('Simulation ticks per second.'),
   /** How far players see, in tiles. */
   viewRadius: z.number().int().min(4).max(128).default(16).describe('How far players see, in tiles.'),
+  /**
+   * Fewest tiles a screen shows across and down. The browser picks the largest whole zoom that still shows
+   * both, and never less than 1, so a small window can show fewer.
+   */
+  minTiles: z
+    .strictObject({
+      across: z.number().int().min(1).max(256).default(12),
+      down: z.number().int().min(1).max(256).default(12),
+    })
+    .prefault({})
+    .describe(
+      'Fewest tiles a screen shows across and down. The browser picks the largest whole zoom that still shows both, and never less than 1, so a small window can show fewer.',
+    ),
   /** Whether players may step diagonally. */
   allowDiagonal: z.boolean().default(false).describe('Whether players may step diagonally.'),
-  /** Hide floors above a player standing under them (decision 0013 B). */
+  /** Hide floors above a player standing under them. */
   roofHiding: z.boolean().default(true).describe('Hide floors above a player standing under them.'),
   /** Map new characters start on: <game id>:<map name>. */
   startMap: MapIdSchema.describe('Map new characters start on: <game id>:<map name>.'),
@@ -81,13 +94,13 @@ export const GameConfigSchema = z.strictObject({
         .describe('How long a disconnected character stays in the world, waiting for a reconnect (04-protocol.md).'),
       /** Characters one account may have. */
       maxCharacters: z.number().int().min(1).max(50).default(5).describe('Characters one account may have.'),
-      /** Open game connections one remote IP may hold; loopback is not limited (decision 0053). */
+      /** Open game connections one remote IP may hold; loopback is not limited. */
       connectionsPerIp: z
         .number()
         .int()
         .min(1)
         .default(16)
-        .describe('Open game connections one remote IP may hold; loopback is not limited (decision 0053).'),
+        .describe('Open game connections one remote IP may hold; loopback is not limited.'),
       /** Accounts one IP may register within an hour. */
       registerPerIpPerHour: z
         .number()
@@ -98,6 +111,7 @@ export const GameConfigSchema = z.strictObject({
     })
     .prefault({}),
 });
+/** The game config as written, before defaults are filled in: what `defineGame` takes. */
 export type GameConfigInput = z.input<typeof GameConfigSchema>;
 export type GameConfig = z.output<typeof GameConfigSchema>;
 

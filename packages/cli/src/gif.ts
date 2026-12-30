@@ -1,5 +1,5 @@
 /**
- * A small animated GIF encoder for `flagstone capture` (decision 0073): one
+ * A small animated GIF encoder for `flagstone capture`: one
  * palette for the whole clip (median cut over 15-bit colours), frames after
  * the first store only the rectangle that changed, with unchanged pixels
  * transparent, and LZW as in the GIF89a specification. No dithering: the

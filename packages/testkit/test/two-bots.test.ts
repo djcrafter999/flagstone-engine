@@ -5,7 +5,7 @@ import { asciiGame, scenario } from '../src/index.ts';
 
 const ROWS = ['############', '#..........#', '#..####....#', '#..........#', '#......#...#', '############'];
 
-describe('M1 acceptance', () => {
+describe('two bots in one room', () => {
   scenario('two bots see each other; A walks, B observes; walking into a wall is rejected', async (t) => {
     const world = await t.startGame(asciiGame(ROWS));
     const [a, b] = await world.bots('alice', 'bob');

@@ -8,11 +8,10 @@ import { asciiGame, startGame } from '@flagstone-engine/testkit';
 import { expect, test } from 'vitest';
 
 /**
- * Bandwidth per player in a busy scene (09-quality.md: under 10 KB/s):
+ * Bandwidth per player in a busy scene (the target is under 10 KB/s):
  * 40 bots and 60 NPCs in one field about the size of the view, nearly
  * everyone in view of everyone, bots walking, fighting and chatting. The
- * same seeded scene runs with each codec (decision 0048 has the numbers,
- * and those of a denser crowd).
+ * same seeded scene runs with each codec.
  */
 const SIZE = 40;
 const BOTS = 40;

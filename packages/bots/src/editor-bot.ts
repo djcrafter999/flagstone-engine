@@ -11,6 +11,7 @@ import {
 import { BotTimeoutError } from './bot.ts';
 import type { BotClock, BotTransport } from './transport.ts';
 
+/** How an editor bot joins a game. */
 export interface EditorBotOptions {
   /** Shown to other editors. */
   readonly name: string;
@@ -24,7 +25,9 @@ export interface EditorBotOptions {
   readonly timeoutTicks?: number;
 }
 
+/** The server's answer to an edit, an undo or a redo: the `editResult` message. */
 export type EditorAnswer = MessageOf<ServerMessage, 'editResult'>;
+/** One editor in an `editPresence` message: name, colour and cursor. */
 export type EditorPresence = MessageOf<ServerMessage, 'editPresence'>['editors'][number];
 
 /**

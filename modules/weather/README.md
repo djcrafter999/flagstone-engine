@@ -1,6 +1,6 @@
 # weather
 
-Rain, snow, fog and clouds (decision 0047). The server keeps each
+Rain, snow, fog and clouds. The server keeps each
 instance's weather and changes it on a schedule with the world's RNG;
 clients draw it over the view, fading between kinds. Weather is hidden
 under a roof. Optional: `audio` (a looping sound while it lasts).

@@ -32,6 +32,7 @@ export function defineComponent<S extends z.ZodType>(def: ComponentDef<S>): Comp
   return def;
 }
 
+/** A direction to face or step in. Diagonals are used only with `allowDiagonal`. */
 export const DirectionSchema = z.enum([
   'north',
   'east',
@@ -44,6 +45,7 @@ export const DirectionSchema = z.enum([
 ]);
 export type Direction = z.output<typeof DirectionSchema>;
 
+/** A tile on a floor that is known otherwise. */
 export const PointSchema = z.strictObject({ x: z.number().int(), y: z.number().int() });
 export type Point = z.output<typeof PointSchema>;
 
@@ -51,7 +53,7 @@ export type Point = z.output<typeof PointSchema>;
 export const FloorPointSchema = z.strictObject({ x: z.number().int(), y: z.number().int(), floor: z.number().int() });
 export type FloorPoint = z.output<typeof FloorPointSchema>;
 
-/** Where an entity stands. It occupies exactly this tile (D10). */
+/** Where an entity stands. It occupies exactly this tile. */
 export const Position = defineComponent({
   id: 'core:position',
   schema: z.strictObject({
@@ -85,10 +87,11 @@ export const Movement = defineComponent({
   version: 2,
   persist: false,
   sync: 'observers',
-  // Others draw the step in progress; only the owner needs the rest of the path (decision 0048).
+  // Others draw the step in progress; only the owner needs the rest of the path.
   observerView: (m) => (m.path.length === 0 ? m : { speedMs: m.speedMs, path: [], step: m.step }),
 });
 
+/** How an entity looks: its sprite and the animation that plays. */
 export const Sprite = defineComponent({
   id: 'core:sprite',
   schema: z.strictObject({ spriteId: z.string(), animation: z.string() }),
@@ -106,6 +109,7 @@ export const Blocker = defineComponent({
   sync: 'none',
 });
 
+/** An entity's name, shown as its name tag. */
 export const Name = defineComponent({
   id: 'core:name',
   schema: z.strictObject({ name: z.string() }),

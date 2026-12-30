@@ -1,12 +1,12 @@
 # 10 - Security
 
 How a Flagstone server defends itself, what the limits are, and how to
-report a problem. The review behind this page is decision 0053; fuzzing
-is decision 0052.
+report a problem. `pnpm test:fuzz` fuzzes the codecs, every client message
+and every intent.
 
 ## Threat model
 
-The server is authoritative (D3): it trusts nothing a browser sends. The
+The server is authoritative: it trusts nothing a browser sends. The
 attackers we design for are:
 
 - **A cheating player** with a modified client: sends intents the UI would
@@ -51,7 +51,7 @@ tables, dialogue trees, shop stock) never reaches the browser.
 | Registrations per IP | 10 per hour (not for a dev server's own machine) | `server.registerPerIpPerHour` |
 
 Behind a reverse proxy, start the server with `--trust-proxy` so per-IP
-limits see the player's address and not the proxy's (decision 0050).
+limits see the player's address and not the proxy's.
 
 ## Headers
 

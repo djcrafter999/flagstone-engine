@@ -54,7 +54,7 @@ export interface TemplateCell {
 
 /**
  * The world-side effects of changes to the server's project, shared by hot
- * reload and live edits (decision 0046). The project already holds the new
+ * reload and live edits. The project already holds the new
  * data; these tell the running instances and modules about it.
  */
 export const worldSync = {

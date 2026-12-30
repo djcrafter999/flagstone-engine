@@ -24,8 +24,10 @@ export const AuthErrorCodeSchema = z.enum([
 ]);
 export type AuthErrorCode = z.infer<typeof AuthErrorCodeSchema>;
 
+/** Logged in or registered. `token` goes into the `hello` message. */
 export const AuthSuccessSchema = z.strictObject({ token: z.string().min(1) });
 
+/** A refused login or registration, with a message to show. */
 export const AuthFailureSchema = z.strictObject({
   error: AuthErrorCodeSchema,
   message: z.string(),
@@ -33,5 +35,6 @@ export const AuthFailureSchema = z.strictObject({
   retryAfterMs: z.number().int().min(0).optional(),
 });
 
+/** What `POST /auth/login` and `/auth/register` answer. */
 export const AuthResponseSchema = z.union([AuthSuccessSchema, AuthFailureSchema]);
 export type AuthResponse = z.infer<typeof AuthResponseSchema>;

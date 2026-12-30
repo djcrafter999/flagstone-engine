@@ -9,6 +9,7 @@ export interface SystemDef {
   readonly run: (instance: MapInstance) => void;
 }
 
+/** Declares a system: code that runs every tick, or every `every` ticks, in each map instance. */
 export function defineSystem(def: SystemDef): SystemDef {
   return def;
 }

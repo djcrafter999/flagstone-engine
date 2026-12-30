@@ -14,6 +14,7 @@ export interface Brush {
   readonly tiles: readonly (readonly number[])[];
 }
 
+/** A brush of one tile, by global tile ID. */
 export const singleBrush = (tile: number): Brush => ({ width: 1, height: 1, tiles: [[tile]] });
 
 /** A rectangle between two corners, inclusive, in any order. */
@@ -24,12 +25,14 @@ export interface Rect {
   readonly h: number;
 }
 
+/** The rectangle with these two cells as opposite corners, both included. */
 export function rectBetween(a: Cell, b: Cell): Rect {
   const x = Math.min(a.x, b.x);
   const y = Math.min(a.y, b.y);
   return { x, y, w: Math.abs(a.x - b.x) + 1, h: Math.abs(a.y - b.y) + 1 };
 }
 
+/** Every cell of a rectangle, row by row. */
 export function cellsOf(r: Rect): Cell[] {
   const out: Cell[] = [];
   for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) out.push({ x, y });

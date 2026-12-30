@@ -123,7 +123,7 @@ describe('building module', () => {
     world.server.save();
     expect(afterCrash()).toEqual({ wall: true, record: true, plot: false });
 
-    // Removed, but not saved: the wall comes back, and its builder can take it down (#146).
+    // Removed, but not saved: the wall comes back, and its builder can take it down.
     expect(await ada.intent('building:remove', at)).toEqual({ ok: true });
     expect(afterCrash()).toEqual({ wall: true, record: true, plot: false });
     const second = await game({}, storage);
@@ -448,6 +448,21 @@ describe('building module', () => {
       expect(api().allowOnPlot(...LOT, bob.id, false)).toEqual({ ok: true });
       expect(api().allowOnPlot(...LOT, bob.id, false)).toEqual({ ok: false, code: 'unknown_character' });
       expect(api().allowOnPlot(...LOT, bob.id, true)).toEqual({ ok: false, code: 'unknown_character' });
+      world.close();
+    });
+
+    it("a new character does not get a deleted one's plot", async () => {
+      const { world, join, api } = await estate();
+      const ada = await join('ada');
+      expect(api().givePlot(...LOT, ada.id)).toEqual({ ok: true });
+      ada.bot.close();
+      await world.advance({ ticks: 2 });
+      world.storage.deleteCharacter(Number(ada.id.slice('char:'.length)));
+      const eve = await join('eve');
+      expect(eve.id).not.toBe(ada.id);
+      expect(api().plots(eve.id)).toEqual([]);
+      await eve.bot.moveTo(6, 2);
+      expect(await eve.bot.intent('building:place', wall(7, 2))).toMatchObject({ code: 'not_your_plot' });
       world.close();
     });
 

@@ -1,24 +1,15 @@
-import { execFileSync } from 'node:child_process';
-import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
+import { ownGame } from '../scripts/own-game.ts';
 
 /**
- * M8: the build window. A player on the starter's south-east plot claims
+ * The build window. A player on the starter's south-east plot claims
  * it, picks the wooden floor, sees the ghost and clicks a tile; the floor
- * is in the world. Right-click removes it again. Runs on the editor tests'
- * server (its own copy of the starter): the main one lets an address
- * register only ten accounts an hour, and the smoke tests use them.
+ * is in the world. Right-click removes it again. Every test has its own
+ * server, with the plot free, and without rats: the plot is within
+ * their reach, and a teleport to a taken tile lands beside it.
  */
-const root = join(import.meta.dirname, '../..');
-test.use({ baseURL: 'http://127.0.0.1:5198' });
-const cli = (...args: string[]): unknown =>
-  JSON.parse(
-    execFileSync('node', ['packages/cli/dist/bin.js', ...args, '--dir', 'e2e/.tmp/editor-game', '--json'], {
-      cwd: root,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }),
-  );
+const game = ownGame('building', 5170, '--without-rats');
+const cli = game.cli;
 const groundAt = (x: number, y: number): number => {
   const r = cli('inspect', 'at', String(x), String(y)) as { result: { tiles: { layer: string; tile: number }[] } };
   return r.result.tiles.find((t) => t.layer === 'ground')?.tile ?? -1;
@@ -47,10 +38,10 @@ async function pointAt(page: Page, cell: { x: number; y: number }): Promise<{ x:
   throw new Error(`could not point at ${cell.x},${cell.y}`);
 }
 
-test('the build window claims a plot, shows a ghost and builds where the player clicks (M8)', async ({ page }) => {
+test('the build window claims a plot, shows a ghost and builds where the player clicks', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('/?name=builder');
+  await page.goto(`${game.url()}/?name=builder`);
   await expect(app(page)).toHaveAttribute('data-state', 'playing', { timeout: 30_000 });
   expect(cli('admin', 'teleport', 'builder', '28', '29')).toMatchObject({ ok: true });
   expect(cli('admin', 'inventory:give', 'builder', 'starter:plank', '3')).toMatchObject({ ok: true });
@@ -75,16 +66,10 @@ test('the build window claims a plot, shows a ghost and builds where the player 
   expect(errors).toEqual([]);
 });
 
-test('the build window claims a plot for the player guild (#91)', async ({ page }) => {
+test('the build window claims a plot for the player guild', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  // The plot may still be the first test's: free it.
-  try {
-    cli('admin', 'building:unclaim', 'starter:town', 'plot_se');
-  } catch {
-    // Nobody owned it.
-  }
-  await page.goto('/?name=guildlead');
+  await page.goto(`${game.url()}/?name=guildlead`);
   await expect(app(page)).toHaveAttribute('data-state', 'playing', { timeout: 30_000 });
   await page.keyboard.press('KeyG');
   const guild = page.locator('[data-panel="guilds:window"]');
@@ -104,16 +89,10 @@ test('the build window claims a plot for the player guild (#91)', async ({ page 
   expect(errors).toEqual([]);
 });
 
-test('a built chest opens beside the bag; stacks are dragged in and out (#147)', async ({ page }) => {
+test('a built chest opens beside the bag; stacks are dragged in and out', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  // The plot may still be another test's: free it.
-  try {
-    cli('admin', 'building:unclaim', 'starter:town', 'plot_se');
-  } catch {
-    // Nobody owned it.
-  }
-  await page.goto('/?name=keeper');
+  await page.goto(`${game.url()}/?name=keeper`);
   await expect(app(page)).toHaveAttribute('data-state', 'playing', { timeout: 30_000 });
   expect(cli('admin', 'teleport', 'keeper', '28', '29')).toMatchObject({ ok: true });
   expect(cli('admin', 'inventory:give', 'keeper', 'starter:plank', '9')).toMatchObject({ ok: true });

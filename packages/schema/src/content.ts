@@ -62,6 +62,7 @@ export const TilesetFileSchema = z.strictObject({
 });
 export type TilesetFile = z.output<typeof TilesetFileSchema>;
 
+/** One animation of a sprite. */
 export const AnimationSchema = z.strictObject({
   /** Frame indices in the sheet, counted left to right, top to bottom from 0. */
   frames: z
@@ -99,6 +100,7 @@ export const SpriteFileSchema = z.strictObject({
 });
 export type SpriteFile = z.output<typeof SpriteFileSchema>;
 
+/** When a map layer is drawn: under the entities, sorted with them by y, or above them. */
 export const LayerPassSchema = z.enum(['ground', 'sorted', 'overhead']);
 export type LayerPass = z.output<typeof LayerPassSchema>;
 
@@ -144,6 +146,7 @@ export const MapFileSchema = z.strictObject({
   properties: z.record(z.string(), z.unknown()).default({}).describe('Free values for modules and scripts.'),
 });
 export type MapFile = z.output<typeof MapFileSchema>;
+/** A map's `map.json` as written, before defaults are filled in. */
 export type MapFileInput = z.input<typeof MapFileSchema>;
 
 /** One chunk row: CHUNK_SIZE global tile IDs. */
@@ -168,7 +171,9 @@ export const PlacedEntitySchema = z.strictObject({
   props: z.record(z.string(), z.unknown()).default({}),
 });
 export type PlacedEntity = z.output<typeof PlacedEntitySchema>;
+/** A placed entity as written, before defaults are filled in. */
 export type PlacedEntityInput = z.input<typeof PlacedEntitySchema>;
+/** A map's `entities.json`: the entities placed on it. */
 export const EntitiesFileSchema = z.array(PlacedEntitySchema);
 
 const TargetSchema = z.strictObject({
@@ -177,11 +182,11 @@ const TargetSchema = z.strictObject({
   floor: z.number().int().default(0),
 });
 
-/** Props schemas of the core placed-entity types. Modules add more in M4. */
+/** Props schemas of the core placed-entity types. Modules add more. */
 export const CORE_ENTITY_TYPES = {
   /** Where players may appear. */
   spawn_point: z.strictObject({ name: z.string().optional() }).describe('Where players may appear.'),
-  /** Moves an entity that ends a step here to another map (decision 0013 C). */
+  /** Moves an entity that ends a step here to another map. */
   portal: z
     .strictObject({ to: TargetSchema.extend({ map: MapIdSchema }) })
     .describe('Moves an entity that ends a step here to another map.'),
@@ -198,6 +203,7 @@ export const CORE_ENTITY_TYPES = {
   /** Runs a script when entered. */
   trigger: z.strictObject({ onEnter: scriptRef().optional() }).describe('Runs a script when entered.'),
 } as const;
+/** The placed entity types every game has. Modules add their own. */
 export type CoreEntityType = keyof typeof CORE_ENTITY_TYPES;
 
 /** `content/prefabs/<name>.prefab.json`: a reusable fragment stamped by `map stamp`. */

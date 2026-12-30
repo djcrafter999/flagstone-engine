@@ -1,7 +1,7 @@
 /**
  * The Flagstone editor and admin panel (06-editor.md). Served at
  * `/editor/`; it joins the running server as an editor session and sends
- * edit operations over the game socket (live mode, M8). In `flagstone
+ * edit operations over the game socket (live mode). In `flagstone
  * dev` the server also writes them to the game's files.
  */
 

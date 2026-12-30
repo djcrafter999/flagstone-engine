@@ -227,7 +227,7 @@ describe('dialogue module', () => {
     await expect(game(ALL, files({ 'content/dialogues/bad.json': bad }))).rejects.toThrow(/No node 'nowhere'/);
   });
 
-  it('refuses an answer to a node that is no longer shown (#219)', async () => {
+  it('refuses an answer to a node that is no longer shown', async () => {
     const quiz = {
       start: 'intro',
       nodes: {

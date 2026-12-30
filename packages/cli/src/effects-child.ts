@@ -1,6 +1,6 @@
 /**
  * Runs client module parts without a page, for `flagstone map render
- * --effects` (decision 0047). Started by `effects-render.ts` as
+ * --effects`. Started by `effects-render.ts` as
  * `node --conditions=browser effects-child.js`, so the game's config
  * imports each module's client part; reads one JSON request on stdin and
  * writes the computed effects as JSON on stdout.

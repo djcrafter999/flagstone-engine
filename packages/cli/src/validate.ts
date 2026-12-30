@@ -2,11 +2,12 @@ import { analyzeMap, type Problem } from '@flagstone-engine/schema';
 import { openProject, readProjectSource } from '@flagstone-engine/server';
 import { type Io, reportProblems } from './output.ts';
 
-/** True for an M1-style config (no longer supported) that holds maps and tilesets inline instead of in `content/`. */
+/** True for a config in the first format (no longer supported) that holds maps and tilesets inline instead of in `content/`. */
 export function isLegacyConfig(config: unknown): boolean {
   return typeof config === 'object' && config !== null && ('maps' in config || 'tilesets' in config);
 }
 
+/** What a check of a game folder found: every error and warning. */
 export interface ValidateResult {
   readonly problems: Problem[];
 }
@@ -26,7 +27,7 @@ export async function validateGame(dir: string): Promise<ValidateResult> {
           severity: 'error',
           file: read.source.configFile,
           path: '/',
-          message: 'This config holds maps, tilesets or sprites inline (the M1 format), which is no longer read.',
+          message: 'This config holds maps, tilesets or sprites inline, which is no longer read.',
           fix: 'Move them into content files (docs/03-content-and-maps.md); `flagstone map new` creates maps.',
         },
       ],

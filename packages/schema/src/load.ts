@@ -25,11 +25,13 @@ const CORE_DIRS = /^content\/(tilesets|sprites|prefabs|maps)\//;
 
 const CONTENT = new RegExp(`^content/(${NAME})/(${NAME})\\.json$`);
 
+/** What the enabled modules add to the content formats. */
 export interface LoadProjectOptions {
   /** Module content types by folder name (`items`), each with its zod schema. */
   readonly contentTypes?: Readonly<Record<string, z.ZodType>>;
 }
 
+/** A loaded project and what was wrong with its files. */
 export interface LoadProjectResult {
   /** Null when the config itself is unusable. */
   readonly project: Project | null;

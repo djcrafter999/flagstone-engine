@@ -132,11 +132,16 @@ export const NpcTag = defineComponent({
   sync: 'observers',
 });
 
+/** An NPC came into the world, from a spawner or `spawn`. `npc` is its content ID. */
 export const NpcSpawned = defineEvent({
   name: 'npc:spawned',
   schema: z.strictObject({ entity: z.number(), npc: z.string() }),
   broadcast: false,
 });
+/**
+ * An NPC died. `killer` dealt the last blow, if anyone; `attackers` is everyone who damaged it,
+ * most damage first.
+ */
 export const NpcKilled = defineEvent({
   name: 'npc:killed',
   schema: z.strictObject({
@@ -160,6 +165,7 @@ export const npcModule = defineModule({
   events: { NpcSpawned, NpcKilled },
 });
 
+/** What an NPC is doing. `return` is walking home after a fight, `flee` running from its attacker. */
 export type NpcState = 'idle' | 'wander' | 'patrol' | 'chase' | 'return' | 'flee' | 'dead';
 
 /** Options of `spawn`; omitted values come from the NPC's content. */

@@ -28,6 +28,7 @@ export const Tradable = defineComponent({
 });
 
 const OfferedSchema = z.strictObject({ slot: z.number(), item: z.string(), count: z.number() });
+/** One offered stack: the bag slot it is in, its item and how many. */
 export type Offered = z.output<typeof OfferedSchema>;
 const SideSchema = z.strictObject({
   items: z.array(OfferedSchema),
@@ -37,6 +38,7 @@ const SideSchema = z.strictObject({
   /** Step two (after both are ready): do it. */
   confirmed: z.boolean(),
 });
+/** What one side offers, and whether they agreed. */
 export type TradeSide = z.output<typeof SideSchema>;
 
 const TradeViewSchema = z.strictObject({
@@ -47,6 +49,7 @@ const TradeViewSchema = z.strictObject({
   mine: SideSchema,
   theirs: SideSchema,
 });
+/** The trade as one player sees it. */
 export type TradeView = z.output<typeof TradeViewSchema>;
 
 /** The trade a player is in: what the window shows (null: none). Sent to its owner. */
@@ -78,8 +81,11 @@ export const OfferIntent = defineIntent({
     currency: z.number().int().min(0).max(1_000_000_000),
   }),
 });
+/** Agree to both offers as they are now. Once both are ready, both can confirm. */
 export const ReadyIntent = defineIntent({ name: 'trade:ready', schema: z.strictObject({}) });
+/** Confirm the trade after both are ready. When both have confirmed, the items change hands. */
 export const ConfirmIntent = defineIntent({ name: 'trade:confirm', schema: z.strictObject({}) });
+/** Cancel the trade you are in. */
 export const CancelIntent = defineIntent({ name: 'trade:cancel', schema: z.strictObject({}) });
 
 /** Sent to the asked player's client (and the server's listeners). */
@@ -120,6 +126,7 @@ export const tradeModule = defineModule({
   events: { TradeRequested, TradeCompleted, TradeCancelled },
 });
 
+/** What a trade call answers. `code` says why it was refused, such as `not_ready`. */
 export type TradeResult = { ok: true } | { ok: false; code: string };
 
 /** The trade module's public server API: `ctx.use('trade')`. */

@@ -26,8 +26,12 @@ declare module '@flagstone-engine/client' {
 }
 
 const ROW_CSS = 'display:flex;align-items:center;gap:6px;padding:2px 0';
+/** The most one intent moves (`SellIntent`). */
+const MOST = 9999;
+/** How many the second Buy button buys, at most. */
+const BUY_MANY = 10;
 const BUTTON_CSS =
-  'margin-left:auto;background:#1a1d27;color:#dde;border:1px solid #445;border-radius:4px;padding:1px 6px;cursor:pointer';
+  'background:#1a1d27;color:#dde;border:1px solid #445;border-radius:4px;padding:1px 6px;cursor:pointer';
 
 /** The shops module's browser part: list it in `modules` in flagstone.config.ts. */
 export const shops = defineClient(shopsModule, (ctx): ShopsClientApi => {
@@ -50,7 +54,16 @@ export const shops = defineClient(shopsModule, (ctx): ShopsClientApi => {
     h.style.cssText = 'font-weight:bold;color:#ffd479;margin:6px 0 2px';
     return h;
   };
-  const row = (item: string, label: string, button: string, onClick: () => void, disabled = false): HTMLElement => {
+  const button = (label: string, onClick: () => void, disabled = false): HTMLElement => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.style.cssText = BUTTON_CSS;
+    b.disabled = disabled;
+    b.addEventListener('click', onClick);
+    return b;
+  };
+  const row = (item: string, label: string, ...buttons: HTMLElement[]): HTMLElement => {
     const r = document.createElement('div');
     r.style.cssText = ROW_CSS;
     r.dataset.item = item;
@@ -58,15 +71,15 @@ export const shops = defineClient(shopsModule, (ctx): ShopsClientApi => {
     if (def?.sprite !== undefined) r.append(ctx.icon(def.sprite, def.animation, 24));
     const text = document.createElement('span');
     text.textContent = label;
+    text.style.marginRight = 'auto';
     if (def?.description) text.title = def.description;
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = button;
-    b.style.cssText = BUTTON_CSS;
-    b.disabled = disabled;
-    b.addEventListener('click', onClick);
-    r.append(text, b);
+    r.append(text, ...buttons);
     return r;
+  };
+  /** How many "Buy <n>" buys: up to ten, at most one stack and what is left; 1 or less means no such button. */
+  const buyMany = (item: string, left: number | null): number => {
+    const def = inventory.item(item);
+    return def?.stackable === true ? Math.min(BUY_MANY, def.maxStack, left ?? BUY_MANY) : 1;
   };
   const name = (item: string): string => inventory.item(item)?.name ?? item;
 
@@ -99,10 +112,17 @@ export const shops = defineClient(shopsModule, (ctx): ShopsClientApi => {
         title.textContent = open.name;
         title.dataset.shopName = '';
         title.style.cssText = 'font-weight:bold;font-size:14px';
-        const parts: HTMLElement[] = [title, heading('For sale')];
+        const parts: HTMLElement[] = [title];
+        if (open.stock.length > 0) parts.push(heading('For sale'));
         open.stock.forEach((s, i) => {
           const left = s.left === null ? '' : ` (${s.left} left)`;
-          const r = row(s.item, `${name(s.item)}: ${s.price}${left}`, 'Buy', () => buy(i), s.left === 0);
+          const many = buyMany(s.item, s.left);
+          const r = row(
+            s.item,
+            `${name(s.item)}: ${s.price}${left}`,
+            button('Buy', () => buy(i), s.left === 0),
+            ...(many > 1 ? [button(`Buy ${many}`, () => buy(i, many), money < s.price * many)] : []),
+          );
           r.dataset.stock = String(i);
           parts.push(r);
         });
@@ -112,17 +132,22 @@ export const shops = defineClient(shopsModule, (ctx): ShopsClientApi => {
         if (sellable.length > 0) parts.push(heading('Sell'));
         for (const s of sellable) {
           const each = open.offers[s.item] ?? 0;
-          const r = row(s.item, `${name(s.item)}${s.count > 1 ? ` x${s.count}` : ''}: ${each} each`, 'Sell', () =>
-            sell(s.slot),
+          const r = row(
+            s.item,
+            `${name(s.item)}${s.count > 1 ? ` x${s.count}` : ''}: ${each} each`,
+            button('Sell', () => sell(s.slot)),
+            ...(s.count > 1 ? [button('Sell all', () => sell(s.slot, Math.min(s.count, MOST)))] : []),
           );
           r.dataset.sell = String(s.slot);
           parts.push(r);
         }
         if (open.buyBack.length > 0) parts.push(heading('Buy back'));
         open.buyBack.forEach((b, i) => {
-          const r = row(b.item, `${name(b.item)}${b.count > 1 ? ` x${b.count}` : ''}: ${b.price}`, 'Buy back', () => {
-            void ctx.send(BuyBackIntent, { index: i });
-          });
+          const r = row(
+            b.item,
+            `${name(b.item)}${b.count > 1 ? ` x${b.count}` : ''}: ${b.price}`,
+            button('Buy back', () => void ctx.send(BuyBackIntent, { index: i })),
+          );
           r.dataset.buyBack = String(i);
           parts.push(r);
         });

@@ -113,7 +113,7 @@ export async function newCommand(args: readonly string[], io: Io): Promise<numbe
   }
 
   // package.json: from a checkout, engine packages as link: paths and node_modules links so it
-  // runs at once; installed, engine packages at this CLI's version (decision 0054).
+  // runs at once; installed, engine packages at this CLI's version.
   const template = JSON.parse(readFileSync(join(TEMPLATE_DIR, 'package.json'), 'utf8')) as TemplatePackage;
   const checkout = ENGINE_CHECKOUT;
   const resolved = (deps: Record<string, string> | undefined): Record<string, string> => {

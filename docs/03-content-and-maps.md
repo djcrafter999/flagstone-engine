@@ -29,6 +29,15 @@ my-game/
 - `id`, `name`, `version`
 - `tileSize`: any positive integer; all tilesets use it
 - `tickRate` (default 20), `viewRadius` in tiles, `allowDiagonal`
+- `minTiles` `{across, down}` (default 12 each): the fewest tiles a screen
+  shows. The browser zooms by whole numbers and picks the largest zoom that
+  still shows both. It never goes below 1, so a window smaller than
+  `minTiles` x `tileSize` pixels shows fewer: 1280 px holds 40 tiles of
+  32 px at most. Larger windows can show more than asked. Characters
+  further than `viewRadius` tiles away are not sent, and map tiles only
+  a little past it, so `flagstone validate` warns when `minTiles` is wider
+  than `viewRadius` reaches (2 x `viewRadius` + 1 tiles). Set `viewRadius`
+  to at least half of `minTiles`; a larger one sends more to each player
 - `startMap`, `startPosition`
 - `modules`: list of `[module, config]`; each config is validated by the
   module's `configSchema`
@@ -53,8 +62,7 @@ my-game/
 
 - One object per file: `content/items/rusty_sword.json` defines
   `starter:rusty_sword`. A file may instead hold an array for bulk data;
-  each object then has an `id` (`rusty_sword` or `starter:rusty_sword`)
-  (decision 0028).
+  each object then has an `id` (`rusty_sword` or `starter:rusty_sword`).
 - JSON only (with `$schema` pointing at the generated JSON Schema so editors
   autocomplete). No YAML, to keep one parser and exact error positions.
 - Content types are registered by modules (`contentTypes`), each with a zod
@@ -78,7 +86,7 @@ export const drinkPotion = defineScript<{ user: number }>('starter:drink_potion'
   fields that name a script use `scriptRef()`, and `validate` checks them.
 - A trigger's `onEnter` script gets `{ entity, trigger }`.
 - `ctx` exposes the core services, and the public API of every enabled
-  module through `ctx.use('<module>')`, fully typed (decision 0007).
+  module through `ctx.use('<module>')`, fully typed.
 - Scripts run inside the tick and must follow the determinism rules.
 
 ## Tilesets
@@ -131,7 +139,7 @@ content/maps/<mapId>/
 - `persistence`: `{entities: boolean, tiles: boolean}` (default both false)
 - `properties`: free-form, schema-extended by modules: a key an enabled
   module owns (`lighting`, `weather`, `music`) is checked against its
-  schema (TW1076) and sent to clients (decision 0047)
+  schema (TW1076) and sent to clients
 
 Chunk file: for each layer, a 32x32 grid of tile IDs written one row per
 line so diffs and hand edits are readable. Missing chunk files are empty.
@@ -162,7 +170,7 @@ are never saved with the instance.
 
 ### Instance policies
 
-D13: a map template runs as one or more instances. `instancePolicy` names
+A map template runs as one or more instances. `instancePolicy` names
 who shares one. Portals to another map, admin teleports to another map
 and logins ask the map's policy for an instance key; a portal within the
 same map keeps the entity in its instance.
@@ -178,7 +186,7 @@ shared; a near miss of a known name (`perPary`) is an error.
 
 ## Authoring maps without a GUI
 
-Claude cannot paint. The CLI provides map tools that operate on the files:
+An AI agent cannot paint. The CLI provides map tools that operate on the files:
 
 - `flagstone map new <id> --size 64x64 --floors 0,1`
 - `flagstone map fill|rect|line|stamp ...` for bulk edits
@@ -195,7 +203,7 @@ Claude cannot paint. The CLI provides map tools that operate on the files:
   and entities
 
 Every map tool takes `--dir`, `--json` and, for edits, `--dry-run`. Tiles
-are given as a global tile ID or `<tileset>/<index>` (decision 0014).
+are given as a global tile ID or `<tileset>/<index>`.
 
 **Prefabs** (`content/prefabs/`) are small reusable map fragments (a house,
 a tree cluster) stamped by ID.
@@ -209,7 +217,8 @@ entities by object class). Layer naming convention selects floor and pass:
 `f1/sorted/walls` (group names count as prefixes). Tile properties
 `blocksMove`, `blocksSight`, `moveCost`, `tall` and `tags` are read.
 Unsupported features produce warnings (TW1063-TW1067), never silent loss.
-Details and the mapping of IDs, objects and properties: decision 0018.
+A placed entity takes its type from the object's class, its ID from the
+object's name, and its `props` from the custom properties.
 
 ## Validation
 
@@ -231,5 +240,5 @@ tiles, placed entities (`entities.json`: modules follow with
 open pages reload. A walker on a tile that becomes blocking is moved to
 the nearest free tile. The map's shape (size, floors, layers, tilesets),
 added or removed maps and the config need a new world: `flagstone dev`
-rebuilds it (decisions 0034, 0046). Live edits from the editor take the
+rebuilds it. Live edits from the editor take the
 same path. `--no-watch` turns hot reload off.

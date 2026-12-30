@@ -62,8 +62,10 @@ export const ObjectiveSchema = z.union([
   }),
 ]);
 export type Objective = z.output<typeof ObjectiveSchema>;
+/** The kinds of objective: the key an objective is written with. */
 export type ObjectiveKind = 'kill' | 'collect' | 'talk' | 'reach' | 'flag' | 'custom';
 
+/** One stage of a quest: a set of objectives. */
 export const StageSchema = z.strictObject({
   /** What the log says about this stage. */
   text: z.string().optional().describe('What the log says about this stage.'),
@@ -71,6 +73,7 @@ export const StageSchema = z.strictObject({
   objectives: z.array(ObjectiveSchema).min(1).describe('All of them complete the stage; then the next stage starts.'),
 });
 
+/** What completing a quest gives. */
 export const RewardsSchema = z.strictObject({
   xp: z.number().int().min(0).default(0).describe('XP (needs stats).'),
   currency: z.number().int().min(0).default(0).describe('Currency (needs inventory).'),
@@ -140,6 +143,7 @@ export const QuestLog = defineComponent({
   persist: true,
   sync: 'owner',
 });
+/** The value of a character's quest log: active quests by ID, and the completed ones. */
 export type QuestLogValue = z.output<typeof QuestLog.schema>;
 
 /** A player gives up a quest. */
@@ -149,7 +153,12 @@ export const AbandonIntent = defineIntent({
 });
 
 const QuestEvent = z.strictObject({ entity: z.number(), quest: z.string() });
+/** A player started a quest. */
 export const QuestStarted = defineEvent({ name: 'quests:started', schema: QuestEvent, broadcast: true });
+/**
+ * A counted objective moved to `current` of `needed`. `stage` and `objective` are indexes.
+ * Objectives read live (`collect`, `flag`) don't emit it.
+ */
 export const QuestProgressed = defineEvent({
   name: 'quests:progressed',
   schema: z.strictObject({
@@ -162,6 +171,7 @@ export const QuestProgressed = defineEvent({
   }),
   broadcast: true,
 });
+/** A player finished a stage that is not the quest's last. `stage` is its index. */
 export const QuestStageDone = defineEvent({
   name: 'quests:stageDone',
   schema: z.strictObject({ entity: z.number(), quest: z.string(), stage: z.number() }),
@@ -169,7 +179,9 @@ export const QuestStageDone = defineEvent({
 });
 /** Every objective is complete: the quest can be turned in. */
 export const QuestReady = defineEvent({ name: 'quests:ready', schema: QuestEvent, broadcast: true });
+/** A player completed a quest. Emitted after its rewards are given. */
 export const QuestCompleted = defineEvent({ name: 'quests:completed', schema: QuestEvent, broadcast: true });
+/** A player gave up a quest. */
 export const QuestAbandoned = defineEvent({ name: 'quests:abandoned', schema: QuestEvent, broadcast: false });
 
 /** The quests module's definition, shared by its server and browser parts. */

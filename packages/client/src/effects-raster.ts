@@ -16,6 +16,7 @@ export interface RasterFrame {
   readonly height: number;
 }
 
+/** How `rasterizeEffects` draws a frame. */
 export interface RasterOptions {
   readonly view: ViewTransform;
   readonly tileSize: number;
@@ -26,7 +27,7 @@ export interface RasterOptions {
 /**
  * Draws one frame's effects into `image` in place, as `renderer-pixi`
  * does: world items, then the darkness overlay (multiplied), then screen
- * items. `image` holds the world as drawn with `view` (decision 0047).
+ * items. `image` holds the world as drawn with `view`.
  */
 export function rasterizeEffects(image: RgbaImage, effects: ComputedEffects, options: RasterOptions): void {
   const { view, tileSize } = options;

@@ -81,7 +81,7 @@ const KIT = [
 export const KIT_RPG_MODULES: readonly (keyof KitRpgOverrides)[] = KIT.map(([id]) => id);
 
 /**
- * Every RPG module with default configs (decision 0043):
+ * Every RPG module with default configs:
  * `modules: kitRpg({ inventory: { bagSlots: 30 }, pvp: false })`, or
  * `modules: [...kitRpg(), [myModule, {}]]` to add a game's own.
  * An override replaces that module's default config as a whole.

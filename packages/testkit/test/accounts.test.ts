@@ -5,7 +5,7 @@ import { asciiGame, scenario } from '../src/index.ts';
 const ROOM = ['########', '#......#', '#......#', '#......#', '########'];
 const creds = { username: 'alice', password: 'correct horse battery' };
 
-describe('M3 acceptance', () => {
+describe('accounts and saved characters', () => {
   scenario('register, create character, walk, world.restart(), log in again: same position', async (t) => {
     const world = await t.startGame(asciiGame(ROOM));
     const reg = await world.server.accounts.register(creds, '10.0.0.1');

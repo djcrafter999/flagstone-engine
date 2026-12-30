@@ -9,6 +9,7 @@ import {
   type FloorPoint,
   findPath,
   type MapInstance,
+  MoveBlockedEvent,
   Movement,
   Name,
   PlayerControlled,
@@ -38,6 +39,8 @@ interface Mind {
   nextThink: number;
   patrolIndex: number;
   goal: string;
+  /** The tile another entity last kept it from entering, and when. */
+  blocked: { readonly x: number; readonly y: number; readonly tick: number } | null;
 }
 
 const chebyshev = (a: { x: number; y: number }, b: { x: number; y: number }): number =>
@@ -143,6 +146,7 @@ export const npc = defineServer(npcModule, (ctx): NpcApi => {
       nextThink: instance.tick + 1 + (id % thinkTicks),
       patrolIndex: 0,
       goal: '',
+      blocked: null,
     });
     stats?.init(id, {
       level: level ?? def.level,
@@ -154,6 +158,52 @@ export const npc = defineServer(npcModule, (ctx): NpcApi => {
     if (def.onSpawn !== undefined) ctx.runScript(def.onSpawn, instance, { npc: id });
     return id;
   };
+
+  /** Starts an NPC's step onto a tile beside it without asking whether that is free (see `tradePlaces`). */
+  const stepOnto = (instance: MapInstance, id: EntityId, to: FloorPoint): void => {
+    const pos = instance.entities.get(id, Position);
+    const mov = instance.entities.get(id, Movement);
+    if (pos === undefined || mov === undefined) return;
+    const facing = to.x > pos.x ? 'east' : to.x < pos.x ? 'west' : to.y > pos.y ? 'south' : 'north';
+    instance.entities.set(id, Position, { ...pos, facing });
+    instance.entities.set(id, Movement, {
+      ...mov,
+      path: [],
+      step: {
+        from: { x: pos.x, y: pos.y },
+        to: { x: to.x, y: to.y },
+        startTick: instance.tick,
+        ticks: instance.ticksFor(mov.speedMs * instance.grid.moveCost(to.x, to.y, to.floor)),
+      },
+    });
+  };
+
+  // Two NPCs that keep each other from passing, with no way around: they trade places, or a passage that
+  // is full both ways would jam for good. Core gives up a walk that is blocked, so each
+  // remembers which tile it could not enter until it has thought again.
+  ctx.on(MoveBlockedEvent, (instance, e) => {
+    const id = e.entity as EntityId;
+    const mind = minds.get(id);
+    const pos = instance.entities.get(id, Position);
+    if (mind === undefined || mind.state === 'dead' || pos === undefined || e.reason !== 'occupied') return;
+    mind.blocked = { x: e.x, y: e.y, tick: instance.tick };
+    const there = { x: e.x, y: e.y, floor: pos.floor };
+    if (Math.abs(there.x - pos.x) + Math.abs(there.y - pos.y) !== 1) return;
+    const [other, ...more] = instance.index
+      .at(there.x, there.y, there.floor)
+      .filter((o) => instance.entities.get(o, Blocker)?.movement === true);
+    const its = other === undefined || more.length > 0 ? undefined : minds.get(other);
+    if (other === undefined || its === undefined || its.state === 'dead' || its.blocked === null) return;
+    if (its.blocked.x !== pos.x || its.blocked.y !== pos.y) return;
+    if (instance.tick - its.blocked.tick > 2 * thinkTicks) return;
+    const itsMov = instance.entities.get(other, Movement);
+    if (itsMov === undefined || itsMov.step !== null || itsMov.path.length > 0) return;
+    if (instance.entities.get(id, Movement)?.step !== null) return;
+    mind.blocked = null;
+    its.blocked = null;
+    stepOnto(instance, id, there);
+    stepOnto(instance, other, pos);
+  });
 
   // Spawners place their NPCs in every instance of their map (at boot and
   // when an instance is created) and replace dead ones after `respawnMs`
@@ -386,11 +436,18 @@ export const npc = defineServer(npcModule, (ctx): NpcApi => {
       mind.state = 'patrol';
       const p = b.patrol[mind.patrolIndex % b.patrol.length];
       if (p === undefined) return;
-      if (pos.x === p.x && pos.y === p.y) {
+      const at = { x: p.x, y: p.y, floor: mind.home.floor };
+      // Somebody standing on the point does not hold up a whole column: beside it counts as reached.
+      const besideTaken =
+        pos.floor === at.floor &&
+        Math.abs(pos.x - p.x) + Math.abs(pos.y - p.y) === 1 &&
+        instance.entities.get(id, Movement)?.step === null &&
+        !instance.isFree(at.x, at.y, at.floor, id);
+      if ((pos.x === p.x && pos.y === p.y) || besideTaken) {
         mind.patrolIndex = (mind.patrolIndex + 1) % b.patrol.length;
         const next = b.patrol[mind.patrolIndex];
         if (next !== undefined) walk(instance, id, mind, { ...next, floor: mind.home.floor });
-      } else walk(instance, id, mind, { ...p, floor: mind.home.floor });
+      } else walk(instance, id, mind, at);
       return;
     }
     if (b.wander > 0) {

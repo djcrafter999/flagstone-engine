@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 /** Rank permissions. `plots`: claim, abandon and share the guild's building plots (the building module). */
 export const PERMISSIONS = ['invite', 'kick', 'promote', 'motd', 'disband', 'plots'] as const;
+/** One of `PERMISSIONS`. */
 export type Permission = (typeof PERMISSIONS)[number];
 
 const RankSchema = z.strictObject({
@@ -15,6 +16,7 @@ const RankSchema = z.strictObject({
     .default([])
     .describe('What this rank may do. `promote` sets ranks below its own; `kick` removes members below it.'),
 });
+/** A guild rank from the config: its ID, name and permissions. */
 export type Rank = z.output<typeof RankSchema>;
 
 /** The guilds module's config: the second element of its `modules` entry. */
@@ -67,6 +69,7 @@ const RosterSchema = z.strictObject({
   ranks: z.array(z.strictObject({ id: z.string(), name: z.string(), can: z.array(z.string()) })),
   members: z.array(z.strictObject({ name: z.string(), rank: z.string(), online: z.boolean() })),
 });
+/** What the guild window shows: the guild, its ranks, and its members with who is online. */
 export type RosterView = z.output<typeof RosterSchema>;
 
 /** The guild window's data (null: not in a guild). Sent to its owner. */
@@ -79,6 +82,7 @@ export const Roster = defineComponent({
 });
 
 const name = z.string().min(1).max(64);
+/** Found a guild with this name. */
 export const CreateIntent = defineIntent({ name: 'guilds:create', schema: z.strictObject({ name }) });
 /** Invite a character by name. */
 export const InviteIntent = defineIntent({ name: 'guilds:invite', schema: z.strictObject({ name }) });
@@ -87,13 +91,24 @@ export const AnswerIntent = defineIntent({
   name: 'guilds:answer',
   schema: z.strictObject({ guild: z.string().max(40), accept: z.boolean() }),
 });
+/**
+ * Leave your guild. When the leader leaves, the highest-ranked member leads; when the last member
+ * leaves, the guild ends.
+ */
 export const LeaveIntent = defineIntent({ name: 'guilds:leave', schema: z.strictObject({}) });
+/** Remove the member with this character name. Needs the `kick` permission and a higher rank. */
 export const KickIntent = defineIntent({ name: 'guilds:kick', schema: z.strictObject({ name }) });
+/**
+ * Give the member with this character name a rank ID. The leader hands over the lead by giving the
+ * highest rank.
+ */
 export const SetRankIntent = defineIntent({
   name: 'guilds:setRank',
   schema: z.strictObject({ name, rank: z.string().max(40) }),
 });
+/** Set the guild's message of the day. */
 export const MotdIntent = defineIntent({ name: 'guilds:motd', schema: z.strictObject({ text: z.string().max(200) }) });
+/** End the guild for all its members. */
 export const DisbandIntent = defineIntent({ name: 'guilds:disband', schema: z.strictObject({}) });
 
 /** Sent to the invited player's client. */
@@ -102,6 +117,7 @@ export const GuildInvited = defineEvent({
   schema: z.strictObject({ guild: z.string(), name: z.string(), from: z.string(), to: z.number() }),
   broadcast: false,
 });
+/** A guild changed. `member` is the character name it is about, null for `motd` and `disbanded`. */
 export const GuildChanged = defineEvent({
   name: 'guilds:changed',
   schema: z.strictObject({
@@ -133,6 +149,7 @@ export const guildsModule = defineModule({
   events: { GuildInvited, GuildChanged },
 });
 
+/** What a guild call answers. `code` says why it was refused, such as `not_allowed`. */
 export type GuildResult = { ok: true } | { ok: false; code: string };
 
 /** The guilds module's public server API: `ctx.use('guilds')`. */

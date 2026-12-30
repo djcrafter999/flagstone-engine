@@ -65,6 +65,40 @@ describe('SqliteStorage', () => {
     expect(s.listCharacters(a.id)).toHaveLength(0);
   });
 
+  it("never gives a deleted character's ID to a new one, also in a database from before", () => {
+    const path = join(tmp(), 'game.db');
+    const old = new SqliteStorage({ path, migrations: MIGRATIONS.slice(0, 2) });
+    const a = old.createAccount({ username: 'cy', credential: 'h', role: 'player', now: 1 });
+    if (a === 'name_taken') throw new Error('unreachable');
+    const create = (s: SqliteStorage, name: string): number => {
+      const c = s.createCharacter({ accountId: a.id, name, components: {}, ...place }, 5);
+      if (c === 'name_taken') throw new Error(`${name} is taken`);
+      return c.id;
+    };
+    const ids = ['One', 'Two', 'Three'].map((name) => create(old, name));
+    old.deleteCharacter(create(old, 'Gone'));
+    const before = old.listCharacters(a.id);
+    old.close();
+
+    const s = storage(path);
+    expect(s.listCharacters(a.id)).toEqual(before);
+    expect(s.createCharacter({ accountId: a.id, name: 'two', components: {}, ...place }, 5)).toBe('name_taken');
+    // Not the ID of `Gone` either, which was deleted before the migration.
+    const next = create(s, 'Four');
+    expect(next).toBeGreaterThan((ids[2] ?? 0) + 1);
+    s.deleteCharacter(next);
+    s.close();
+    open.splice(open.indexOf(s), 1);
+    expect(create(storage(path), 'Five')).toBeGreaterThan(next);
+  });
+
+  it('starts character IDs at 1 in a new database', () => {
+    const s = storage();
+    const a = s.createAccount({ username: 'cy', credential: 'h', role: 'player', now: 1 });
+    if (a === 'name_taken') throw new Error('unreachable');
+    expect(s.createCharacter({ accountId: a.id, name: 'One', components: {}, ...place }, 5)).toMatchObject({ id: 1 });
+  });
+
   it('saves instance entities and tile overrides, replacing only what is given', () => {
     const s = storage();
     const entities = [{ key: 'chest', x: 1, y: 2, floor: 0, components: { loot: { version: 1, data: [] } } }];

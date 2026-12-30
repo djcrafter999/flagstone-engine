@@ -6,7 +6,7 @@ import { decodePng, generatePlaceholderArt, generatePlaceholderSounds } from '..
 
 const starter = join(dirname(fileURLToPath(import.meta.url)), '../../../examples/starter');
 
-describe('examples/starter art (decision 0008 D, 0019)', () => {
+describe('examples/starter art', () => {
   it('matches what the generator makes at 32 px', () => {
     const art = generatePlaceholderArt(32);
     const fix = 'Regenerate with: pnpm art:placeholder --tile-size 32 --game examples/starter';

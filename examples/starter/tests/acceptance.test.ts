@@ -24,14 +24,14 @@ function saved(bot: Bot) {
 }
 
 /**
- * M4 acceptance, the owner's scenario: two players log in, walk the
+ * The whole game in one scenario: two players log in, walk the
  * multi-floor map, take the portal, chat (each receives the other's line),
  * attack the same monster until it dies, loot drops, each picks up an item,
  * the server restarts, both log in: positions, stats/XP and inventories
  * match.
  */
 scenario(
-  "the owner's scenario: walk, portal, chat, fight, loot, restart",
+  'two players walk, portal, chat, fight, loot, restart',
   async (t) => {
     const world = await t.startGame(starter, { seed: 4 });
     const [alice, bob] = await world.bots('alice', 'bob');

@@ -1,6 +1,6 @@
 # particles
 
-Particle emitters (decision 0047): smoke from a chimney, sparks on a hit,
+Particle emitters: smoke from a chimney, sparks on a hit,
 a glow on a spell. A client-side effect: a particle's whole life is a
 function of its emitter's seed and the time, so there is no per-particle
 state, every client shows the same steady emitters, and golden images are

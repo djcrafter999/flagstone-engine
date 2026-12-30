@@ -1,6 +1,6 @@
 # combat
 
-Click a target, auto-attack on a per-attacker swing timer (D11): melee and
+Click a target, auto-attack on a per-attacker swing timer: melee and
 ranged basic attacks with range and line of sight, a replaceable damage
 formula, a threat table per entity, death, player respawn, and in/out of
 combat. Hard dependency: **stats** (health, `attack`, `defense`).
@@ -63,7 +63,8 @@ to the npc module (loot, despawn, respawn).
 ## UI
 
 Click an entity with health to target it (walks into range, and follows it
-while it moves away); Escape clears the target. A ground click or a
+while it moves away); Escape clears the target when no window is
+open. A ground click or a
 movement key stops the following but keeps the target, so attacks go on
 once it is in range again. A target frame (top right) with name, level and health; a red
 ring under the target; floating damage numbers; grey name tags on the dead.

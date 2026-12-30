@@ -12,7 +12,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { budgetMs, fromJsonSchema, mutatedBytes, runFor } from '../src/arbitrary.ts';
 
-/** Fuzzing the decoders (decision 0052): they answer every input, never throw. */
+/** Fuzzing the decoders: they answer every input, never throw. */
 const ms = budgetMs(10);
 const timeout = ms + 60_000;
 const messages = fromJsonSchema(toJsonSchema(ClientMessageSchema));

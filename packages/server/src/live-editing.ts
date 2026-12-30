@@ -82,6 +82,7 @@ interface Request {
   readonly target: EditTarget | null;
 }
 
+/** What live editing writes to, and whom it tells. */
 export interface LiveEditingOptions {
   readonly writer?: ProjectWriter;
   readonly now: () => number;
@@ -112,10 +113,9 @@ const problem = (
 });
 
 /**
- * Live editing in a running server (06-editor.md, live mode; decision
- * 0046). Edits are queued and applied at the start of the next tick, in
- * the order they arrived: server order is authoritative and the last
- * write wins. An edit is applied to the server's project with `applyOps`,
+ * Live editing in a running server (06-editor.md, live mode). Edits are
+ * queued and applied at the start of the next tick, in the order they
+ * arrived: server order is authoritative and the last write wins. An edit is applied to the server's project with `applyOps`,
  * refused if it adds `validate` errors, then reaches the world through
  * `worldSync` (players see tiles change, spawners spawn), is written back
  * to the game folder and to the edit log. Undo and redo are kept per
@@ -617,6 +617,7 @@ export class LiveEditing {
   }
 }
 
+/** JSON Schemas for the editor's forms: core files, module content types and placed entity types. */
 export interface EditorSchemas {
   readonly core: Readonly<Record<string, Record<string, unknown>>>;
   readonly content: Readonly<Record<string, Record<string, unknown>>>;

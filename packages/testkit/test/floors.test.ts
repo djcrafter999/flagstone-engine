@@ -14,7 +14,7 @@ const HOUSE = {
   maps: { cave: { rows: ['#####', '#...#', '#####'] } },
 };
 
-describe('M2 acceptance', () => {
+describe('floors and portals', () => {
   scenario('a bot walks upstairs; an observer on the ground floor stops receiving its updates', async (t) => {
     const world = await t.startGame(asciiGame(GROUND, HOUSE));
     const [a, b] = await world.bots('alice', 'bob');

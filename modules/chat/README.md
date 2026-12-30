@@ -38,7 +38,9 @@ Bots: `bot.say(text, channel?, to?)` and `bot.heard()`.
 
 Bottom left, with tabs All, Local, Global and Whisper. Enter starts typing,
 Enter sends, Escape stops; `/` starts a command. Plain lines go to the open
-tab's channel (All: local). Local lines also float over the speaker.
+tab's channel (All: local). Local lines also float over the speaker, in up to
+6 lines of 40 characters. A channel that the config turns off (`global`,
+`whisper`) has no tab, and its words below are free for a module's channel.
 
 | Line | Does |
 |------|------|

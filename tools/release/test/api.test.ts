@@ -5,7 +5,7 @@ import { apiReport, reportPath } from '../src/api.ts';
 import { publishable, ROOT } from '../src/packages.ts';
 
 /**
- * The public API is deliberate (decision 0056): each package's exported
+ * The public API is deliberate: each package's exported
  * declarations must match api/<package>.api.md. After an intended change,
  * `pnpm api:update` rewrites the reports; the diff shows what changed.
  */

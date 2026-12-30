@@ -148,7 +148,7 @@ describe('admin commands', () => {
     world.close();
   });
 
-  it('checks the aliases of a command when it is registered (#151)', () => {
+  it('checks the aliases of a command when it is registered', () => {
     const command = (name: string, aliases: string[], role: 'player' | 'admin' = 'player') => ({
       name,
       role,

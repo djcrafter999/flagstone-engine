@@ -72,6 +72,7 @@ export interface AsciiMapSpec {
   readonly properties?: Readonly<Record<string, unknown>>;
 }
 
+/** What a test game has besides its first map. */
 export interface AsciiGameOptions extends Omit<AsciiMapSpec, 'rows'> {
   /** Config fields to override (e.g. `allowDiagonal`, `startPosition`, `player`). */
   readonly config?: Record<string, unknown>;

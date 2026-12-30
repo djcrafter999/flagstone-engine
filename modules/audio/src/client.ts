@@ -16,6 +16,7 @@ declare module '@flagstone-engine/client' {
   }
 }
 
+/** A group of sounds with its own volume. */
 export type AudioChannel = 'effects' | 'music' | 'ambient';
 
 /** A playing sound. */
@@ -203,8 +204,10 @@ export function createAudio(backend: () => AudioBackend): ClientModule<typeof au
       let pan = 0;
       if (def.positional && at !== undefined) {
         const source = typeof at === 'number' ? ctx.where(at) : at;
+        // Out of view: nobody knows how far away it is, so it is not heard.
+        if (source === undefined) return;
         const ear = listener();
-        if (source !== undefined && ear !== undefined) {
+        if (ear !== undefined) {
           const placed = placeSound(source, ear, def.range);
           gain *= placed.gain;
           pan = placed.pan;
@@ -329,4 +332,5 @@ export function createAudio(backend: () => AudioBackend): ClientModule<typeof au
   });
 }
 
+/** The audio module's browser part, playing through Web Audio. */
 export const audio = createAudio(webAudioBackend);

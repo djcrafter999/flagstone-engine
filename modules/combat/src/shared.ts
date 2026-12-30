@@ -12,6 +12,7 @@ export interface DamageInput {
   readonly defense: number;
   readonly rng: Rng;
 }
+/** Damage of one basic attack: the config's `damage`. */
 export type DamageFormula = (input: DamageInput) => number;
 
 /** Default: attack minus half the defense, plus 0-2, at least 1. */
@@ -113,16 +114,22 @@ export const CombatState = defineComponent({
   sync: 'observers',
 });
 
+/** Attack this entity, or null to stop attacking. */
 export const TargetIntent = defineIntent({
   name: 'combat:target',
   schema: z.strictObject({ entity: z.number().int().positive().nullable() }),
 });
 
+/**
+ * A basic attack or a skill hit. `damage` is what the target lost. Damage without a caster names
+ * the target as `attacker`.
+ */
 export const Hit = defineEvent({
   name: 'combat:hit',
   schema: z.strictObject({ attacker: z.number(), target: z.number(), damage: z.number(), ranged: z.boolean() }),
   broadcast: true,
 });
+/** An entity died, at the tile it stood on. */
 export const Died = defineEvent({
   name: 'combat:died',
   schema: z.strictObject({
@@ -137,6 +144,7 @@ export const Died = defineEvent({
   }),
   broadcast: true,
 });
+/** A dead player comes back to life. Emitted on the map they died on, before they are moved. */
 export const Respawned = defineEvent({
   name: 'combat:respawned',
   schema: z.strictObject({ entity: z.number() }),

@@ -5,7 +5,7 @@ import type { Account, Role, Storage } from './storage/storage.ts';
 
 /**
  * Turns a secret into a stored credential and checks secrets against it
- * (D19: the auth provider is replaceable). The default is `passwordProvider`.
+ * (the auth provider is replaceable). The default is `passwordProvider`.
  */
 export interface AuthProvider {
   readonly id: string;
@@ -45,14 +45,17 @@ export const passwordProvider: AuthProvider = {
   },
 };
 
+/** What a login or registration gave: a session token, or why not. */
 export type AuthResult =
   | { readonly ok: true; readonly token: string; readonly account: Account }
   | { readonly ok: false; readonly error: AuthErrorCode; readonly message: string; readonly retryAfterMs?: number };
 
+/** Whose session a token is, or why it can't be used. */
 export type SessionResult =
   | { readonly ok: true; readonly account: Account }
   | { readonly ok: false; readonly error: 'bad_token' | 'banned'; readonly message: string };
 
+/** What `Accounts` works with. */
 export interface AccountsOptions {
   readonly storage: Storage;
   readonly config: GameConfig;
@@ -90,6 +93,7 @@ class WindowCounter {
   }
 }
 
+/** The form a session token is stored in: its SHA-256 as hex. */
 export function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }

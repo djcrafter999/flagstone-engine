@@ -1,13 +1,15 @@
 /**
- * Storage interface (D8). Everything the server persists goes through it;
+ * Storage interface. Everything the server persists goes through it;
  * `SqliteStorage` is the implementation. Methods are synchronous: SQLite
- * runs in-process and every save is one short transaction (decision 0020).
+ * runs in-process and every save is one short transaction.
  * Times are milliseconds since the epoch and are passed in by the caller.
  */
 
 export type Role = 'player' | 'moderator' | 'admin';
+/** Every role, lowest first. */
 export const ROLES: readonly Role[] = ['player', 'moderator', 'admin'];
 
+/** A stored account. */
 export interface Account {
   readonly id: number;
   readonly username: string;
@@ -20,6 +22,7 @@ export interface Account {
   readonly banReason: string | null;
 }
 
+/** A stored login session. */
 export interface Session {
   /** SHA-256 of the token; the token itself is never stored. */
   readonly tokenHash: string;
@@ -43,8 +46,10 @@ export interface SavedComponent {
   readonly data: unknown;
 }
 
+/** An entity's persisted components, by component ID. */
 export type SavedComponents = Readonly<Record<string, SavedComponent>>;
 
+/** A stored character: whose it is, where it is and its components. */
 export interface CharacterRecord extends Place {
   readonly id: number;
   readonly accountId: number;
@@ -54,17 +59,20 @@ export interface CharacterRecord extends Place {
   readonly savedAt: number;
 }
 
+/** A character to store for the first time. */
 export interface NewCharacter extends Place {
   readonly accountId: number;
   readonly name: string;
   readonly components: SavedComponents;
 }
 
+/** A character's place and components, as each save writes them. */
 export interface CharacterSave extends Place {
   readonly id: number;
   readonly components: SavedComponents;
 }
 
+/** An entity saved with its map instance. */
 export interface SavedEntity {
   /** Stable key within the instance (e.g. the entity's content ID). */
   readonly key: string;
@@ -74,6 +82,7 @@ export interface SavedEntity {
   readonly components: SavedComponents;
 }
 
+/** A tile that differs from the map's own in a saved instance. */
 export interface SavedTileOverride {
   readonly floor: number;
   readonly layer: string;
@@ -103,6 +112,7 @@ export interface InstanceSave {
   readonly tileChanges?: { readonly set: readonly SavedTileOverride[]; readonly removed: readonly SavedTileCell[] };
 }
 
+/** The saved state of one map instance. */
 export interface InstanceRecord {
   readonly mapId: string;
   readonly instance: string;
@@ -111,6 +121,7 @@ export interface InstanceRecord {
   readonly tiles: readonly SavedTileOverride[];
 }
 
+/** One admin command in the audit log. */
 export interface AuditEntry {
   readonly id: number;
   readonly at: number;
@@ -124,6 +135,7 @@ export interface AuditEntry {
   readonly result: string;
 }
 
+/** An audit entry before the storage gives it an ID. */
 export type NewAuditEntry = Omit<AuditEntry, 'id'>;
 
 /** One applied live edit (06-editor.md): who, when, which instance (null: the template) and the operations. */
@@ -139,6 +151,7 @@ export interface EditLogEntry {
   readonly ops: readonly unknown[];
 }
 
+/** An edit log entry before the storage gives it an ID. */
 export type NewEditLogEntry = Omit<EditLogEntry, 'id'>;
 
 /**
@@ -158,6 +171,7 @@ export interface SaveBatch {
   readonly store?: ModuleStoreSave;
 }
 
+/** Where the server keeps accounts, characters, saves and logs. `SqliteStorage` implements it. */
 export interface Storage {
   // accounts
   createAccount(a: { username: string; credential: string; role: Role; now: number }): Account | 'name_taken';

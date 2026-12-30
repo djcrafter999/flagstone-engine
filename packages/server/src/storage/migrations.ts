@@ -107,4 +107,33 @@ CREATE TABLE edit_log (
 CREATE INDEX edit_log_at ON edit_log(at);
 `,
   },
+  {
+    // AUTOINCREMENT: SQLite else gives a new character the ID of the newest one once that is deleted, and
+    // with it every module record kept under `char:<id>`. It can only be set on a new table.
+    // The gap of 1,000 is for characters deleted before: how high their IDs went is not known.
+    // A database without accounts never had any.
+    version: 3,
+    name: 'character IDs are never used again',
+    sql: `
+CREATE TABLE characters_new (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  map_id TEXT NOT NULL,
+  instance TEXT NOT NULL,
+  x INTEGER NOT NULL,
+  y INTEGER NOT NULL,
+  floor INTEGER NOT NULL,
+  components TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  saved_at INTEGER NOT NULL
+);
+INSERT INTO characters_new (id, account_id, name, map_id, instance, x, y, floor, components, created_at, saved_at)
+  SELECT id, account_id, name, map_id, instance, x, y, floor, components, created_at, saved_at FROM characters;
+DROP TABLE characters;
+ALTER TABLE characters_new RENAME TO characters;
+UPDATE sqlite_sequence SET seq = seq + 1000 WHERE name = 'characters' AND EXISTS (SELECT 1 FROM accounts);
+CREATE INDEX characters_account ON characters(account_id);
+`,
+  },
 ];

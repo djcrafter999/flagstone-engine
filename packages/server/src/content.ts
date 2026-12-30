@@ -25,6 +25,7 @@ export function clientContent(
     tickRate: config.tickRate,
     roofHiding: config.roofHiding,
     allowDiagonal: config.allowDiagonal,
+    minTiles: config.minTiles,
     tilesets: [...project.tilesets.values()].sort(byId).map((t) => ({
       id: t.id,
       image: url(t.imagePath, version),

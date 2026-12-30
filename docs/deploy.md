@@ -1,8 +1,8 @@
 # Deploying a Flagstone game
 
 From an empty machine to a public game at `https://play.example.com`.
-The steps below are what the `deploy` CI job runs for every release
-(decision 0055), except that it uses `localhost` as the domain.
+The steps below are what the `deploy` CI job runs for every release,
+except that it uses `localhost` as the domain.
 
 You need:
 
@@ -38,7 +38,7 @@ npm run build               # flagstone build: the browser client into dist/clie
 npm start                   # flagstone start: http://127.0.0.1:3000
 ```
 
-`flagstone start` is the production server (decision 0050): no file
+`flagstone start` is the production server: no file
 watching, no `?name=` logins, logs to the terminal, saves the world when
 stopped with Ctrl+C or SIGTERM. Players register on the start page.
 
@@ -153,17 +153,44 @@ Copy backups off the server too (for example `docker compose cp
 game:/game/data/backups ./backups` and then `rsync` or your provider's
 storage): a backup on the same disk does not survive losing the disk.
 
-**Restore:** stop the game, put the backup in place of the database, start
-it again.
+**Restore:** stop the game, delete what is left of the old database, put the
+backup in its place, start the game again.
 
-```sh
-docker compose -f deploy/compose.yaml stop game
-docker compose -f deploy/compose.yaml cp ./mygame-2026-12-11T04-17-00Z.db game:/game/data/mygame.db
-docker compose -f deploy/compose.yaml start game
-```
+After a crash, `mygame.db-wal` and `mygame.db-shm` still lie beside the
+database. They hold the old database's last changes. **Delete both before the
+game starts on the backup.** If they stay, SQLite plays those changes into the
+backup without a word, and you get the old world back. After a normal stop they
+are already gone, and deleting them does nothing. The database must also belong
+to the user the game runs as: `docker compose cp` makes it root's, and then the
+game cannot write to it and every login fails. The steps below see to both, and
+a mistyped backup name stops them before anything is deleted.
 
-(systemd: `systemctl stop mygame`, copy the file to
-`/srv/mygame/data/mygame.db`, `systemctl start mygame`.)
+Everything since the backup is lost, so copy `data/` somewhere else first if
+you may still want it.
+
+- **Docker**, from the game folder, with the backup file in it:
+
+  ```sh
+  docker compose -f deploy/compose.yaml stop game
+  docker compose -f deploy/compose.yaml cp ./mygame-2026-12-11T04-17-00Z.db game:/game/data/restore.db
+  docker compose -f deploy/compose.yaml run --rm --no-deps --user root game sh -ec '
+    test -s data/restore.db
+    rm -f data/mygame.db-wal data/mygame.db-shm
+    mv -f data/restore.db data/mygame.db
+    chown node:node data/mygame.db
+  '
+  docker compose -f deploy/compose.yaml start game
+  ```
+
+- **systemd**, as root:
+
+  ```sh
+  systemctl stop mygame
+  install -o flagstone -g flagstone -m 644 ./mygame-2026-12-11T04-17-00Z.db /srv/mygame/data/restore.db &&
+    rm -f /srv/mygame/data/mygame.db-wal /srv/mygame/data/mygame.db-shm &&
+    mv -f /srv/mygame/data/restore.db /srv/mygame/data/mygame.db
+  systemctl start mygame
+  ```
 
 ### What a crash loses
 

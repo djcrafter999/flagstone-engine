@@ -26,7 +26,7 @@ export {
   Transient,
   Unsaved,
 } from './components.ts';
-export { EntityStore, type StoreChanges } from './entities.ts';
+export { type EntityPresence, EntityStore, type StoreChanges } from './entities.ts';
 export { defineEvent, type EmittedEvent, EventBus, type EventDef } from './events.ts';
 export { DIRECTION_OFFSETS, TileGrid } from './grid.ts';
 export { canonicalJson, hashString } from './hash.ts';

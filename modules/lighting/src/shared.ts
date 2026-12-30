@@ -21,6 +21,7 @@ export type Light = z.output<typeof LightSchema>;
 /** One point of the day's ambient colour: between points the colour blends. */
 export const PalettePoint = z.strictObject({ at: TimeText, ambient: ColorText });
 
+/** The day's ambient colours when the config sets none. */
 export const DEFAULT_PALETTE: readonly z.output<typeof PalettePoint>[] = [
   { at: '00:00', ambient: '#20284a' },
   { at: '05:00', ambient: '#283458' },

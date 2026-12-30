@@ -241,7 +241,7 @@ describe('floors, stairs, portals and triggers', () => {
     expect(cave?.entities.get(a, Movement)).toMatchObject({ path: [], step: null });
   });
 
-  it('re-planning around an entity never routes a walker into a portal its path avoided (public #7)', () => {
+  it('re-planning around an entity never routes a walker into a portal its path avoided (flagstone-engine#7)', () => {
     // The only way around the blocker at (3,1) is the portal at (3,2).
     const t = setup(['#######', '#.....#', '#.....#', '#######'], {
       entities: [{ id: 'door', type: 'portal', x: 3, y: 2, props: { to: { map: 'test:cave', x: 1, y: 1 } } }],
@@ -268,7 +268,7 @@ describe('floors, stairs, portals and triggers', () => {
     expect(t.world.instanceOf(a)?.mapId).toBe('test:cave');
   });
 
-  it('an arrival on a taken tile is put beside it, not on a portal or trigger there (public #18)', () => {
+  it('an arrival on a taken tile is put beside it, not on a portal or trigger there (flagstone-engine#18)', () => {
     // A transfer to (3,2): taken. North of it is a portal, east a trigger; the first plain tile is south.
     const t = setup(['#######', '#.....#', '#.....#', '#.....#', '#######'], {
       entities: [

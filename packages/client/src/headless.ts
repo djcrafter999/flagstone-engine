@@ -12,6 +12,7 @@ import {
 } from './modules.ts';
 import { type ClientMapInfo, mapInfo, TilePropertyIndex } from './world-view.ts';
 
+/** What a headless client starts with. */
 export interface HeadlessOptions {
   readonly content: ClientContent;
   /** The game config's `modules` list (client parts). */
@@ -22,7 +23,7 @@ export interface HeadlessOptions {
 }
 
 /**
- * Client module parts without a page (decision 0047): no DOM, no socket,
+ * Client module parts without a page: no DOM, no socket,
  * no renderer. Server messages go in through `receive`; effect layers come
  * out of `effects`. Module tests and `flagstone map render --effects` use
  * it; panels, key bindings and icons are inert.
@@ -50,6 +51,10 @@ const noDom = (): never => {
   throw new Error('A headless client has no DOM.');
 };
 
+/**
+ * Makes a client without a page and sets up the modules' browser parts in it. Panels, key bindings
+ * and icons are inert.
+ */
 export function headlessClient(options: HeadlessOptions): HeadlessClient {
   const { content } = options;
   const mirror = new WorldMirror();

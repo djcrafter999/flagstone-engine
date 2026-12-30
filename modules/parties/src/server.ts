@@ -2,7 +2,7 @@ import type { ChatApi } from '@flagstone-engine/chat/shared';
 import type { NpcApi } from '@flagstone-engine/npc/shared';
 import type { EntityId } from '@flagstone-engine/schema';
 import { defineServer } from '@flagstone-engine/server';
-import { defineSystem, OK, Position, reject } from '@flagstone-engine/sim';
+import { defineSystem, OK, PlayerControlled, Position, reject } from '@flagstone-engine/sim';
 import type { StatsApi } from '@flagstone-engine/stats/shared';
 import {
   AnswerIntent,
@@ -44,7 +44,10 @@ export const parties = defineServer(partiesModule, (ctx): PartiesApi => {
   const nameOf = (e: EntityId): string => ctx.players().find((p) => p.entity === e)?.name ?? '?';
   const isPlayer = (e: EntityId): boolean => ctx.players().some((p) => p.entity === e);
 
-  const view = (party: Party, self: EntityId): PartyView => {
+  /** Every player's name; made once for all the frames of a pass. */
+  const namesNow = (): ReadonlyMap<EntityId, string> => new Map(ctx.players().map((p) => [p.entity, p.name]));
+
+  const view = (party: Party, self: EntityId, names: ReadonlyMap<EntityId, string>): PartyView => {
     const here = world.instanceOf(self);
     return {
       id: party.id,
@@ -54,7 +57,7 @@ export const parties = defineServer(partiesModule, (ctx): PartiesApi => {
         const hp = stats?.resource(m, 'health');
         return {
           entity: m,
-          name: nameOf(m),
+          name: names.get(m) ?? '?',
           level: stats?.level(m) ?? 1,
           health: hp?.current ?? 0,
           maxHealth: hp?.max ?? 0,
@@ -63,16 +66,17 @@ export const parties = defineServer(partiesModule, (ctx): PartiesApi => {
       }),
     };
   };
-  const show = (player: EntityId): void => {
+  const show = (player: EntityId, names = namesNow()): void => {
     const instance = world.instanceOf(player);
     if (instance === undefined || !instance.entities.exists(player)) return;
     const party = byPlayer.get(player);
-    const next = party === undefined ? null : view(party, player);
+    const next = party === undefined ? null : view(party, player, names);
     if (JSON.stringify(instance.entities.get(player, PartyFrame) ?? null) !== JSON.stringify(next))
       instance.entities.set(player, PartyFrame, next);
   };
   const showAll = (party: Party): void => {
-    for (const m of party.members) show(m);
+    const names = namesNow();
+    for (const m of party.members) show(m, names);
   };
   const emit = (party: Party, entity: EntityId, reason: 'left' | 'kicked' | 'logout' | null): void => {
     const instance = world.instanceOf(entity) ?? world.instanceOf(party.members[0] ?? entity);
@@ -176,7 +180,7 @@ export const parties = defineServer(partiesModule, (ctx): PartiesApi => {
     for (const pending of invites.values()) pending.delete(entity);
   });
 
-  // Kills: members near the kill share the XP and the loot (choice E).
+  // Kills: members near the kill share the XP and the loot.
   npc?.rewards(({ instance, at, players, xp }) => {
     const out = new Map<EntityId, number>();
     const owners = new Set<EntityId>();
@@ -226,7 +230,10 @@ export const parties = defineServer(partiesModule, (ctx): PartiesApi => {
       id: 'parties:frames',
       every: world.ticksFor(500),
       run: (instance) => {
-        for (const [p] of byPlayer) if (world.instanceOf(p) === instance) show(p);
+        // By who is here, so that the work does not grow with parties in other copies.
+        const here = instance.entities.with(PlayerControlled).filter((p) => byPlayer.has(p));
+        const names = here.length > 0 ? namesNow() : undefined;
+        for (const p of here) show(p, names);
         for (const [to, pending] of invites) {
           if (world.instanceOf(to) !== instance) continue;
           for (const [from, until] of pending) if (until < world.tick) pending.delete(from);

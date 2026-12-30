@@ -6,7 +6,7 @@ import { asciiGame, scenario } from '../src/index.ts';
 const ROOM = ['#######', '#.....#', '#.....#', '#.....#', '#######'];
 const WALL = 2;
 
-describe('M8 acceptance: live editing', () => {
+describe('live editing', () => {
   scenario('two editors and a player: A paints a wall, B and the player see it, the player is moved', async (t) => {
     const world = await t.startGame(asciiGame(ROOM));
     const a = await world.editor('ann');

@@ -139,11 +139,19 @@ export const AllowIntent = defineIntent({
   schema: z.strictObject({ name: z.string().min(1).max(32), allow: z.boolean() }),
 });
 
+/**
+ * Something was built at a tile. `entity` is the new object, or for a tile buildable the player who
+ * built it.
+ */
 export const BuildPlaced = defineEvent({
   name: 'building:placed',
   schema: z.strictObject({ entity: z.number(), buildable: z.string(), ...tile }),
   broadcast: false,
 });
+/**
+ * A player took down something built. `entity` is the object, which no longer exists, or for a tile
+ * buildable the player who removed it.
+ */
 export const BuildRemoved = defineEvent({
   name: 'building:removed',
   schema: z.strictObject({ entity: z.number(), buildable: z.string(), ...tile }),

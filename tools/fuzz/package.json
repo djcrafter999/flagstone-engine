@@ -2,7 +2,7 @@
   "name": "@flagstone-engine/fuzz",
   "version": "0.0.0",
   "private": true,
-  "description": "Fuzz tests (decision 0052): codecs, every client message and every intent against a running server. A short run is part of `pnpm check`; `pnpm test:fuzz` runs ten minutes.",
+  "description": "Fuzz tests: codecs, every client message and every intent against a running server. A short run is part of `pnpm check`; `pnpm test:fuzz` runs ten minutes.",
   "license": "MIT",
   "type": "module",
   "devDependencies": {

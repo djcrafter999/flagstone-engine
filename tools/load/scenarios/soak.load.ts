@@ -84,7 +84,7 @@ const MINUTES = Number(process.env.SOAK_MINUTES ?? '60');
 const POOL = 60;
 const ONLINE = 30;
 
-describe('soak (M10)', () => {
+describe('soak', () => {
   it(`an hour of simulated play with players coming and going does not grow the heap`, async () => {
     const world = await startGame(soakGame(), { seed: 9 });
     try {

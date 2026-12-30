@@ -7,7 +7,7 @@ import { asciiGame, startGame } from '@flagstone-engine/testkit';
 import { expect, test } from 'vitest';
 
 /**
- * M4 load acceptance: 100 bots and 1,000 NPCs for 5 simulated minutes; the
+ * 100 bots and 1,000 NPCs for 5 simulated minutes; the
  * 99th percentile tick time stays under the tick interval in every minute.
  * Bots walk, fight NPCs and chat; NPCs wander, fight back, die, drop loot
  * and respawn.

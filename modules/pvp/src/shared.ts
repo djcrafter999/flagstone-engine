@@ -61,10 +61,12 @@ export const PvpStatus = defineComponent({
   sync: 'observers',
 });
 
+/** Challenge this player to a duel. */
 export const ChallengeIntent = defineIntent({
   name: 'pvp:challenge',
   schema: z.strictObject({ entity: z.number().int() }),
 });
+/** Accept or decline the duel that this player asked for. */
 export const AnswerIntent = defineIntent({
   name: 'pvp:answer',
   schema: z.strictObject({ entity: z.number().int(), accept: z.boolean() }),
@@ -78,11 +80,13 @@ export const DuelChallenged = defineEvent({
   schema: z.strictObject({ from: z.number(), name: z.string(), to: z.number() }),
   broadcast: false,
 });
+/** A duel started: `a` challenged `b`. */
 export const DuelStarted = defineEvent({
   name: 'pvp:duelStarted',
   schema: z.strictObject({ a: z.number(), b: z.number() }),
   broadcast: true,
 });
+/** A duel ended between `a` and `b`, and why. */
 export const DuelEnded = defineEvent({
   name: 'pvp:duelEnded',
   schema: z.strictObject({
@@ -114,6 +118,7 @@ export const pvpModule = defineModule({
   events: { DuelChallenged, DuelStarted, DuelEnded, PlayerKilled },
 });
 
+/** What a duel call answers. `code` says why it was refused, such as `too_far`. */
 export type PvpResult = { ok: true } | { ok: false; code: string };
 
 /** The pvp module's public server API: `ctx.use('pvp')`. */

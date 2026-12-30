@@ -65,7 +65,7 @@ describe('Accounts', () => {
 
   it('rejects bad requests, taken names and closed registration', async () => {
     const { accounts } = setup();
-    expect(await accounts.register({ username: 'a', password: 'longenough' }, 'ip')).toMatchObject({
+    expect(await accounts.register({ username: 'a', password: 'long enough' }, 'ip')).toMatchObject({
       ok: false,
       error: 'bad_request',
       message: expect.stringContaining('username'),
@@ -97,7 +97,7 @@ describe('Accounts', () => {
     expect(limited).toMatchObject({ ok: false, error: 'rate_limited' });
     expect(limited.ok ? 0 : limited.retryAfterMs).toBe(60_000);
     for (let i = 0; i < 5; i++) await accounts.login({ username: `user${i}`, password: 'wrong password' }, 'bad');
-    expect(await accounts.login({ username: 'fresh', password: 'whatever1' }, 'bad')).toMatchObject({
+    expect(await accounts.login({ username: 'fresh', password: 'whatever 1' }, 'bad')).toMatchObject({
       error: 'rate_limited',
     });
     clock.t += 60_001;

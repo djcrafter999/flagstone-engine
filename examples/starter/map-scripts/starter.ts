@@ -5,7 +5,7 @@ import type { MapBuilder } from '@flagstone-engine/schema';
  * paths, three houses, a pond and a lake), the cave behind its portal and
  * the warren below the cave (one instance per party: the instances module).
  * The north-west house has an upper storey, reached by stairs, under a roof
- * that hides while you are inside (decision 0013 B).
+ * that hides while you are inside.
  *
  * The committed files in content/maps/ are this script's output; a test
  * checks it. To change the maps, edit this script, delete content/maps/
@@ -52,7 +52,7 @@ export default (b: MapBuilder): string => {
     tilesets: ['starter:placeholder'],
     layers: [{ id: 'ground', pass: 'ground' }],
   });
-  // Items dropped in town stay on the ground over a server restart (M8, map persistence).
+  // Items dropped in town stay on the ground over a server restart (map persistence).
   // Ground items and what players build stay across restarts.
   town.props({ persistence: { entities: true, tiles: true } });
   town.fill(GRASS).rect(0, 0, 32, 32, WALL, { outline: true });
@@ -142,7 +142,7 @@ export default (b: MapBuilder): string => {
     props: { width: 4, height: 3, name: 'South-east plot' },
   });
 
-  // Effects (M9): the weather changes every five minutes, music, street lamps,
+  // Effects: the weather changes every five minutes, music, street lamps,
   // lit windows, the campfire south of the square and smoke from the chimney.
   town.props({
     properties: {

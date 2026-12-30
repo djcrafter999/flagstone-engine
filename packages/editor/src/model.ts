@@ -67,6 +67,7 @@ export interface EditorMapMeta {
   readonly layers: readonly EditorLayer[];
 }
 
+/** One map with its settings, placed entities and tiles. */
 export interface EditorMap {
   readonly id: string;
   readonly dir: string;
@@ -83,6 +84,7 @@ export interface EditorContentEntry {
   readonly raw: unknown;
 }
 
+/** The whole game as the editor gets it from the server. */
 export interface EditorGame {
   readonly id: string;
   readonly name: string;
@@ -110,6 +112,7 @@ export interface PrefabValue {
   readonly entities?: readonly unknown[];
 }
 
+/** The project at one version: the game, its problems, and what undo and redo would do. */
 export interface Snapshot {
   readonly version: number;
   readonly problems: readonly Problem[];
@@ -122,6 +125,7 @@ export interface Snapshot {
 
 export type JsonSchema = Readonly<Record<string, unknown>>;
 
+/** JSON Schemas the editor makes its forms from: core files, module content types and placed entity types. */
 export interface Schemas {
   readonly core: Readonly<Record<string, JsonSchema>>;
   readonly content: Readonly<Record<string, JsonSchema>>;

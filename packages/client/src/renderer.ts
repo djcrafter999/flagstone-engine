@@ -2,7 +2,7 @@ import type { ComputedEffects, ViewTransform } from './effects.ts';
 
 /**
  * What the client asks of a renderer. `renderer-pixi` implements it; no
- * other package knows about Pixi (D6). Coordinates are in tiles; fractional
+ * other package knows about Pixi. Coordinates are in tiles; fractional
  * values are positions between tiles.
  */
 
@@ -16,6 +16,7 @@ export interface RendererTileset {
   readonly spacing: number;
 }
 
+/** A sprite sheet to load: its image and how it is cut into frames. */
 export interface RendererSpriteSheet {
   readonly id: string;
   readonly image: string;
@@ -35,6 +36,7 @@ export interface RendererTileDef {
   readonly animation?: readonly { readonly tile: number; readonly ms: number }[];
 }
 
+/** When a map layer is drawn: under the entities, sorted with them by y, or above them. */
 export type RenderPass = 'ground' | 'sorted' | 'overhead';
 
 /** One chunk's tiles: per layer in map order, CHUNK_SIZE * CHUNK_SIZE global tile IDs (0 = empty). */
@@ -46,6 +48,7 @@ export interface RendererChunk {
   readonly layers: readonly { readonly pass: RenderPass; readonly tiles: readonly number[] }[];
 }
 
+/** How one sprite is drawn now. */
 export interface SpriteState {
   /** Tile coordinates of the tile the sprite stands on (fractional while moving). */
   readonly x: number;
@@ -54,7 +57,7 @@ export interface SpriteState {
   readonly spriteId: string;
   /** Frame index in the sheet, row-major. */
   readonly frame: number;
-  /** Name tag drawn above the sprite (D21: world-attached text is drawn in the canvas). */
+  /** Name tag drawn above the sprite (world-attached text is drawn in the canvas). */
   readonly label?: string;
   /** Draw the local player's name tag differently. */
   readonly isSelf?: boolean;
@@ -91,6 +94,7 @@ export interface Marker {
   readonly label?: string;
 }
 
+/** What the client draws with. `renderer-pixi` is the implementation; tests can give their own. */
 export interface Renderer {
   /** Creates the canvas inside `container`. */
   init(container: HTMLElement): Promise<void>;
@@ -144,7 +148,7 @@ export interface Renderer {
   /** Zoom and the world pixel at the view's top-left, for the camera set last (effects draw with it). */
   viewTransform(): ViewTransform;
   /**
-   * The effects to draw with the next `render` (decision 0047): world items
+   * The effects to draw with the next `render`: world items
    * over their floor, the darkness overlay, screen items on top. A renderer
    * without it draws no effects.
    */

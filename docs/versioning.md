@@ -1,8 +1,8 @@
 # Versioning and the public API
 
-Flagstone follows [Semantic Versioning](https://semver.org/) from 1.0.0
-(decision 0056). All engine and module packages share one version
-(lockstep, decision 0054): `@flagstone-engine/cli@1.4.2` goes with
+Flagstone follows [Semantic Versioning](https://semver.org/) from 1.0.0.
+All engine and module packages share one version (lockstep):
+`@flagstone-engine/cli@1.4.2` goes with
 `@flagstone-engine/sim@1.4.2` and every module at 1.4.2. Upgrade them together.
 
 ## What is public

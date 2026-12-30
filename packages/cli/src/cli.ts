@@ -18,6 +18,7 @@ import { ADMIN_USAGE, adminCommand, DB_USAGE, dbCommand, INSPECT_USAGE, inspectC
 import { TEST_USAGE, testCommand } from './test-command.ts';
 import { validate } from './validate.ts';
 
+/** What `flagstone --help` prints. */
 export const USAGE = `Usage: flagstone <command> [options]
 
 Commands:

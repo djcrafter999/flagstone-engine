@@ -41,6 +41,7 @@ export interface TiledImportInput {
   readonly tileSize: number;
 }
 
+/** What converting a Tiled map gave: the map and tilesets, the images to copy, and the problems. */
 export interface TiledImportResult {
   /** The converted map, or null if errors prevent it. */
   readonly map: MapDef | null;
@@ -507,7 +508,7 @@ function placeObject(
 
 /**
  * Converts an orthogonal Tiled map (.tmj) and its tilesets to a Flagstone
- * map and tilesets (docs/03-content-and-maps.md, decision 0018). Layer
+ * map and tilesets (docs/03-content-and-maps.md). Layer
  * names choose floor and pass (`f1/sorted/walls`); object classes become
  * entity types. Anything that cannot be converted is a warning, never lost
  * silently; anything that makes the result wrong is an error.

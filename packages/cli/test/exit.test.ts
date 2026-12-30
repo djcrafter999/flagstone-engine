@@ -4,13 +4,13 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 
-// Issue #71: `flagstone build` printed its result and then never exited on
+// `flagstone build` printed its result and then never exited on
 // Node 24.11. These run the real binary in a fresh Node process.
 const here = dirname(fileURLToPath(import.meta.url));
 const bin = join(here, '../dist/bin.js');
 const exitFlags = join(here, '../dist/exit-flags.js');
 const template = join(here, '../../../examples/template');
-// Own folder: test files run in parallel and afterAll removes only this one (#63).
+// Own folder: test files run in parallel and afterAll removes only this one.
 const tmp = join(here, '.tmp', 'exit');
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
@@ -42,7 +42,7 @@ describe('the binary exits', () => {
       });
     const without = run([]);
     expect(without.status, without.stderr).toBe(0);
-    // Maglev is on by default from Node 24 (the floor, decision 0065); Node 22 does not tier up to it here.
+    // Maglev is on by default from Node 24 (the floor); Node 22 does not tier up to it here.
     const major = Number(process.versions.node.split('.')[0]);
     expect(JSON.parse(without.stdout)).toEqual({ maglev: major >= 24, s: true });
     const withFlags = run(['--import', pathToFileURL(exitFlags).href]);

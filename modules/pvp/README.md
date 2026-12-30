@@ -2,7 +2,7 @@
 
 When players may hurt players: a mode per map, zones that override it,
 consensual duels, party and guild protection, and a currency penalty
-for PvP deaths (decision 0042). Depends on combat; optional parties,
+for PvP deaths. Depends on combat; optional parties,
 guilds (protection) and inventory (penalty).
 
 ```ts

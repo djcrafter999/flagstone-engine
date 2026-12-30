@@ -156,7 +156,7 @@ describe('grid-step movement', () => {
   });
 });
 
-describe("walkers in each other's way (decision 0075)", () => {
+describe("walkers in each other's way", () => {
   // A wall at x=4 with one door at (4,2).
   const DOOR = ['#########', '#...#...#', '#.......#', '#...#...#', '#########'];
 
@@ -229,7 +229,7 @@ describe("walkers in each other's way (decision 0075)", () => {
     }).join(''),
   );
 
-  it('a long walk through walls goes round everyone who stands in its way (decision 0077)', () => {
+  it('a long walk through walls goes round everyone who stands in its way', () => {
     const t = setup(ZIGZAG);
     const a = t.spawn(2, 50);
     const blocked: unknown[] = [];
@@ -248,8 +248,8 @@ describe("walkers in each other's way (decision 0075)", () => {
     expect(blocked).toEqual([]);
   });
 
-  it('a walk over open ground with uneven move costs goes round a walker on its first tile (decision 0077)', () => {
-    // From Cinderwatch: one row of mud makes the search for a new way to the goal outgrow its budget.
+  it('a walk over open ground with uneven move costs goes round a walker on its first tile', () => {
+    // One row of mud makes the search for a new way to the goal outgrow its budget.
     const t = setup(Array.from({ length: 26 }, (_, y) => (y === 1 ? '~' : '.').repeat(26)));
     const a = t.spawn(24, 24);
     t.spawn(24, 23);
@@ -278,7 +278,7 @@ describe("walkers in each other's way (decision 0075)", () => {
     expect(calls).toBeLessThan(1500);
   });
 
-  it.each([1, 2, 3])('nobody in a crowd stands still for good without a word (decision 0087, seed %i)', (seed) => {
+  it.each([1, 2, 3])('nobody in a crowd stands still for good without a word (seed %i)', (seed) => {
     const rows = ['#'.repeat(20), ...Array.from({ length: 5 }, () => `#${'.'.repeat(18)}#`), '#'.repeat(20)];
     const t = setup(rows, { seed });
     const { rng } = t.world;

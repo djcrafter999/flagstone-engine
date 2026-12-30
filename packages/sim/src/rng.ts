@@ -1,7 +1,7 @@
 /**
  * Seeded pseudo-random number generator (sfc32, seeded through splitmix32).
  * Small, fast, and its whole state is four 32-bit integers, so it can be
- * hashed and saved. Decision 0010.
+ * hashed and saved.
  */
 export class Rng {
   private a: number;

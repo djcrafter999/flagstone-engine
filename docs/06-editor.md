@@ -2,8 +2,7 @@
 
 The editor is the third way to author a game, after the CLI and hand-edited
 files. It edits the same files and must never become the only way to do
-something. It is built in M7 (offline) and M8 (live); nothing earlier
-depends on it.
+something.
 
 ## One edit model
 
@@ -21,14 +20,14 @@ setMapProps   {mapId, patch}
 ```
 
 Operations are defined in `packages/schema` and applied by one shared
-function. The CLI map tools (M2) are built on the same operations, so the
+function. The CLI map tools are built on the same operations, so the
 editor adds a GUI to machinery that already exists and is already tested.
 
 - **Undo/redo** is a stack of inverse operations per user.
 - **Validation** runs on every operation; invalid operations are rejected
   with the same error codes as `flagstone validate`.
 
-## Offline mode (M7)
+## Offline mode
 
 `flagstone dev` serves the editor at `/editor`. The editor sends operations
 to the local dev server, which applies them to the files on disk and hot
@@ -49,11 +48,9 @@ Features:
   object.
 - "Play here": spawn a test character at the cursor in the dev world.
 
-How it was built in M7 (decision 0045): the dev server kept a copy of the
-game, applied operations with `applyOps`, refused ones that add `validate`
-errors and wrote the touched files; the page talked to `/editor/api/*`
-over HTTP. M8 moved this into the game server (live mode, below). Forms are generated from
-JSON Schemas the server makes from the zod schemas; reference fields carry
+The game server applies the operations with `applyOps`, refuses ones that
+add `validate` errors and writes the touched files; `flagstone dev` runs the
+same session as live mode, below. Forms are generated from JSON Schemas the server makes from the zod schemas; reference fields carry
 `x-flagstone-ref`. Undo history is kept per editor tab on the server.
 Shortcuts: B brush, R rectangle, F fill, E eraser, I eyedropper, S select,
 N entities, P stamp, G play here, Ctrl+Z / Ctrl+Shift+Z, Ctrl+C / X / V,
@@ -64,11 +61,10 @@ Generated forms are the default for every content type. Modules may ship
 custom editors (`editor.ts`), e.g. node graphs for dialogue and quests;
 those come after the generic forms work.
 
-## Live mode (M8)
+## Live mode
 
-The editor connects to a running server as an editor session (decision
-0046). Since M8 the editor in `flagstone dev` always runs this way; the
-M7 HTTP edit endpoints and event stream are gone.
+The editor connects to a running server as an editor session. The
+editor in `flagstone dev` always runs this way.
 
 - **Login.** In `flagstone dev`, the page opened on the same machine logs
   in by name (`?name=ann`, default `editor`) and gets an admin session; a

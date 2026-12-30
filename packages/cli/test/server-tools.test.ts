@@ -52,6 +52,7 @@ describe('flagstone db', () => {
       pending: [
         { version: 1, name: 'initial tables' },
         { version: 2, name: 'edit log' },
+        { version: 3, name: 'character IDs are never used again' },
       ],
       applied: [],
     });
@@ -61,8 +62,8 @@ describe('flagstone db', () => {
       ok: true,
       db: join(dir, 'data/starter.db'),
       from: 0,
-      to: 2,
-      applied: [{ version: 1 }, { version: 2 }],
+      to: 3,
+      applied: [{ version: 1 }, { version: 2 }, { version: 3 }],
     });
     const again = await run(['db', 'migrate', dir]);
     expect(again.out.join('')).toContain('nothing to do');

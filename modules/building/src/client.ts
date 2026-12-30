@@ -164,7 +164,7 @@ export const building = defineClient(buildingModule, (ctx): BuildingClientApi =>
               (b.object === undefined ? undefined : { sprite: b.object.sprite, animation: b.object.animation });
             if (sprite !== undefined) row.append(ctx.icon(sprite.sprite, sprite.animation, 20));
             const text = document.createElement('span');
-            const cost = b.cost.map((c) => `${c.count} ${c.item.split(':').pop() ?? c.item}`).join(', ');
+            const cost = b.cost.map((c) => `${c.count} ${inventory.item(c.item)?.name ?? c.item}`).join(', ');
             text.textContent = cost === '' ? b.name : `${b.name} (${cost})`;
             row.append(text);
             row.addEventListener('click', () => select(id === selected ? null : id));

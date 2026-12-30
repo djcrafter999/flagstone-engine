@@ -47,7 +47,8 @@ describe('flagstone start', () => {
     // A stand-in for `flagstone build` (which runs Vite; client-bundle tests cover it).
     const client = join(dir, 'dist/client');
     cpSync(join(dirname(fileURLToPath(import.meta.url)), '../dist-web'), client, { recursive: true });
-    if (!existsSync(join(client, 'index.html'))) writeFileSync(join(client, 'index.html'), '<!doctype html>');
+    const built = existsSync(join(client, 'index.html'));
+    if (!built) writeFileSync(join(client, 'index.html'), '<!doctype html>');
     const a = io();
     const result = await runCli(['start', dir, '--port', '0', '--json'], a.io);
     if (!('running' in result)) throw new Error(a.out.join('') + a.err.join(''));
@@ -61,6 +62,7 @@ describe('flagstone start', () => {
       expect((await fetch(`${host.url}/%E0%A4%A`)).status).toBe(400);
       const page = await fetch(`${host.url}/`);
       expect(page.status).toBe(200);
+      if (built) expect(await page.text()).toContain('<title>Flagstone Starter</title>');
       const bot = await connectBot(host.url, { name: 'alice' });
       await bot.intent('core:step', { dir: 'south' }).catch(() => {});
       bot.close();

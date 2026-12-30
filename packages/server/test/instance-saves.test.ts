@@ -1,8 +1,9 @@
 import type { EntityId, MapId } from '@flagstone-engine/schema';
-import { type MapInstance, Name, Position, Transient, Unsaved } from '@flagstone-engine/sim';
+import { defineModule, type MapInstance, Name, Position, Transient, Unsaved } from '@flagstone-engine/sim';
 import { asciiGame, projectOf, startGame, type TestWorld } from '@flagstone-engine/testkit';
 import { describe, expect, it } from 'vitest';
 import {
+  defineServer,
   GameServer,
   type InstanceSave,
   type SaveBatch,
@@ -295,6 +296,37 @@ describe('saving what changed', () => {
     expectStored(storage, second);
     server.close();
     storage.close();
+  });
+
+  it("restores a copy made again under its key before the modules' listeners fill it", async () => {
+    const found: string[][] = [];
+    const fill = defineServer(defineModule({ id: 'fill', version: '1.0.0' }), (ctx) => {
+      ctx.onInstanceCreated((instance) => {
+        found.push(live(instance));
+        if (instance.entities.with(Name).length > 0) return;
+        put(instance, 'table', 2);
+        instance.setTile(3, 3, 0, 'ground', 2);
+      });
+      return {};
+    });
+    const world = await startGame(
+      asciiGame(ROOM, {
+        config: { modules: [[fill, {}]], server: { saveIntervalMs: 3_600_000, lingerMs: 0 } },
+        maps: { cave: { rows: ROOM, persistence } },
+      }),
+    );
+    for (let visit = 0; visit < 3; visit++) {
+      const { instances } = world.server.world;
+      const copy = instances.create(CAVE, 'home');
+      expect(live(copy)).toEqual(['{"name":"table"}@2,1']);
+      expect(cells(copy.tileOverrides())).toEqual(['0/ground/3,3=2']);
+      expect(instances.release(CAVE, 'home')).toBe(true);
+      await world.advance({ ticks: 2 });
+      // Also after a restart, when the copy comes from the database.
+      if (visit === 1) world.restart();
+    }
+    expect(found).toEqual([[], ['{"name":"table"}@2,1'], ['{"name":"table"}@2,1']]);
+    world.close();
   });
 
   it('holds exactly the live world after any mix of changes, failed saves and restarts', async () => {

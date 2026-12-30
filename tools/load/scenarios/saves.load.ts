@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * What a save costs on maps that already hold many changed tiles and saved
- * entities (issue #117): one more change, then `server.save()`, median of 7.
+ * entities: one more change, then `server.save()`, median of 7.
  * `SAVES_REPORT=1` only prints the figures, for comparing versions.
  */
 

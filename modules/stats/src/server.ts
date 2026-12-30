@@ -31,6 +31,11 @@ export const stats = defineServer(statsModule, (ctx): StatsApi => {
   /** Bonus maxima from `init` (NPCs), by entity. */
   const bonuses = new Map<EntityId, Record<string, number>>();
   const bonusOf = (entity: EntityId): Record<string, number> => bonuses.get(entity) ?? {};
+  /**
+   * Characters that are coming in. Their modifiers are not saved: gear and other modules add them again in
+   * `onPlayerEnter`, after this module's. Until all have, a maximum is too low to cut what was saved.
+   */
+  const entering = new Set<EntityId>();
   const regenBlockers: ((entity: EntityId, resource: string) => boolean)[] = [];
 
   const where = (entity: EntityId): { instance: MapInstance; s: StatsValue } | undefined => {
@@ -43,7 +48,7 @@ export const stats = defineServer(statsModule, (ctx): StatsApi => {
   const maxOf = (instance: MapInstance, entity: EntityId, s: StatsValue, resource: string): number =>
     math.max(s, resource, modsOf(instance, entity), bonusOf(entity)[resource] ?? 0);
 
-  /** Clamps resources to their maxima and refreshes what observers see. */
+  /** Clamps resources to their maxima (not while the character is coming in) and refreshes what observers see. */
   const refresh = (instance: MapInstance, entity: EntityId): void => {
     const s = instance.entities.get(entity, Stats);
     if (s === undefined) return;
@@ -53,7 +58,7 @@ export const stats = defineServer(statsModule, (ctx): StatsApi => {
     for (const [r, def] of Object.entries(config.resources)) {
       const m = maxOf(instance, entity, s, r);
       const current = Math.min(resources[r] ?? m, m);
-      if (current !== resources[r]) {
+      if (current !== resources[r] && !(entering.has(entity) && r in resources)) {
         resources[r] = current;
         changed = true;
       }
@@ -92,7 +97,8 @@ export const stats = defineServer(statsModule, (ctx): StatsApi => {
     const { instance, s } = w;
     const max = maxOf(instance, entity, s, resource);
     const before = s.resources[resource] ?? 0;
-    const after = Math.max(0, Math.min(max, Math.round(target)));
+    const cap = entering.has(entity) ? Math.max(max, before) : max;
+    const after = Math.max(0, Math.min(cap, Math.round(target)));
     if (after === before) return 0;
     instance.entities.set(entity, Stats, { ...s, resources: { ...s.resources, [resource]: after } });
     refresh(instance, entity);
@@ -186,7 +192,17 @@ export const stats = defineServer(statsModule, (ctx): StatsApi => {
     }),
   );
 
-  ctx.onPlayerEnter((_instance, entity) => init(entity));
+  ctx.onPlayerEnter((_instance, entity) => {
+    entering.add(entity);
+    init(entity);
+  });
+  // Follows once every module's `onPlayerEnter` has run; on a map change there is nothing to do.
+  ctx.onPlayerArrive((instance, entity) => {
+    if (entering.delete(entity)) refresh(instance, entity);
+  });
+  ctx.onPlayerLeave((_instance, entity) => {
+    entering.delete(entity);
+  });
 
   const target = (name: string) => {
     const p = ctx.findPlayer(name);

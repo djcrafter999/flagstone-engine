@@ -13,6 +13,7 @@
     "@flagstone-engine/instances": "workspace:*",
     "@flagstone-engine/inventory": "workspace:*",
     "@flagstone-engine/npc": "workspace:*",
+    "@flagstone-engine/parties": "workspace:*",
     "@flagstone-engine/protocol": "workspace:*",
     "@flagstone-engine/schema": "workspace:*",
     "@flagstone-engine/server": "workspace:*",

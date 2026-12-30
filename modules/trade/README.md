@@ -2,7 +2,7 @@
 
 Player-to-player trade: both offer items and currency, both press Ready,
 then both Confirm, and the swap happens in one tick and is saved for
-both characters in one transaction (decision 0040). Depends on
+both characters in one transaction. Depends on
 inventory; with combat, dying cancels a trade.
 
 ```ts

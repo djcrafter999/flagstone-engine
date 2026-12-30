@@ -67,7 +67,7 @@ interface FloorView {
   readonly ground: Container;
   readonly sorted: Container;
   readonly overhead: Container;
-  /** World effect items of this floor, over its overhead tiles (decision 0047). */
+  /** World effect items of this floor, over its overhead tiles. */
   readonly effects: EffectPass;
 }
 
@@ -77,44 +77,61 @@ interface FloorView {
  * frame; nothing is allocated once the pools are big enough.
  */
 class EffectPass {
-  readonly root = new Container();
-  private readonly shapes = new Map<string, Graphics>();
-  private readonly pool: Sprite[] = [];
-  private used = 0;
+  readonly root = new Container({ sortableChildren: true });
+  private readonly shapes: Graphics[] = [];
+  private readonly sprites: Sprite[] = [];
+  private usedShapes = 0;
+  private usedSprites = 0;
+  private order = 0;
+  /** The shapes drawn last, while nothing else was drawn over them. */
+  private open: Graphics | undefined;
 
   begin(): void {
-    for (const g of this.shapes.values()) g.clear();
-    this.used = 0;
+    this.usedShapes = 0;
+    this.usedSprites = 0;
+    this.order = 0;
+    this.open = undefined;
   }
 
   end(): void {
-    for (let i = this.used; i < this.pool.length; i++) {
-      const s = this.pool[i];
-      if (s !== undefined) s.visible = false;
+    for (const g of this.shapes.slice(this.usedShapes)) {
+      if (g.visible) g.clear();
+      g.visible = false;
     }
+    for (const s of this.sprites.slice(this.usedSprites)) s.visible = false;
   }
 
+  /** Where to draw the next shape: over everything drawn so far. Shapes in a row share one object. */
   shape(blend: BLEND_MODES): Graphics {
-    let g = this.shapes.get(blend);
+    if (this.open?.blendMode === blend) return this.open;
+    let g = this.shapes[this.usedShapes];
     if (g === undefined) {
       g = new Graphics();
-      g.blendMode = blend;
-      this.shapes.set(blend, g);
+      this.shapes.push(g);
       this.root.addChild(g);
     }
+    this.usedShapes++;
+    g.clear();
+    g.blendMode = blend;
+    g.visible = true;
+    g.zIndex = this.order++;
+    this.open = g;
     return g;
   }
 
+  /** The next sprite, over everything drawn so far. */
   sprite(texture: Texture): Sprite {
-    let s = this.pool[this.used];
+    let s = this.sprites[this.usedSprites];
     if (s === undefined) {
       s = new Sprite(texture);
-      this.pool.push(s);
+      this.sprites.push(s);
       this.root.addChild(s);
     }
-    this.used++;
+    this.usedSprites++;
     s.texture = texture;
     s.visible = true;
+    s.zIndex = this.order++;
+    this.open = undefined;
     return s;
   }
 
@@ -414,7 +431,13 @@ export class PixiRenderer implements Renderer {
   floatText(t: FloatingText, nowMs: number): void {
     const text = new Text({
       text: t.text,
-      style: { fontFamily: 'monospace', fontSize: 11, fill: t.color, stroke: { color: '#000000', width: 3 } },
+      style: {
+        fontFamily: 'monospace',
+        fontSize: 11,
+        fill: t.color,
+        align: 'center',
+        stroke: { color: '#000000', width: 3 },
+      },
       resolution: 4,
     });
     text.anchor.set(0.5, 1);

@@ -26,7 +26,7 @@ export interface EffectsOptions {
 export class EffectsError extends Error {}
 
 /**
- * Draws a map's effects over its render (decision 0047): runs the game's
+ * Draws a map's effects over its render: runs the game's
  * server (with its scripts) for `ms` with a player on the map, collects what a client would
  * have (every entity of the instance, all tiles, the events the player
  * got), runs the client parts of the effect modules on it in a child

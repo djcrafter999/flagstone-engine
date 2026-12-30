@@ -1,6 +1,6 @@
 # kit-rpg
 
-Every RPG module in one call, with default configs (decision 0043):
+Every RPG module in one call, with default configs:
 stats, flags, inventory, combat, npc, chat, quests, shops, dialogue,
 skills, trade, parties, guilds, pvp, instances, building.
 

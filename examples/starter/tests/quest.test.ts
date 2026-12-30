@@ -55,7 +55,7 @@ async function killRat(world: TestWorld, bot: Bot): Promise<void> {
 }
 
 scenario(
-  'the mayor gives the rat quest by dialogue; tails for a reward; the reward is sold and bought back at the trader (M6 acceptance)',
+  'the mayor gives the rat quest by dialogue; tails for a reward; the reward is sold and bought back at the trader',
   async (t) => {
     const world = await t.startGame(starter, { seed: 3 });
     const quests = world.server.modules.use('quests');

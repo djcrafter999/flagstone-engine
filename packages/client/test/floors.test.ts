@@ -46,7 +46,7 @@ describe('tileFrameAt', () => {
   });
 });
 
-describe('highestVisibleFloor (decision 0013 B)', () => {
+describe('highestVisibleFloor', () => {
   const floors = [0, 1, 2];
   it('hides every floor above while one of them has a tile over the player', () => {
     expect(highestVisibleFloor(floors, 0, true, (f) => f === 2)).toBe(0);

@@ -3,8 +3,7 @@
 Lasting groups of characters: a name, ranks with permissions, a roster
 that keeps offline members, a message of the day, and a guild chat
 channel (with chat). Guilds are kept in the module's key-value store;
-each character's membership is a saved component that others see
-(decision 0041).
+each character's membership is a saved component that others see.
 
 ```ts
 import { guilds } from '@flagstone-engine/guilds';
@@ -59,7 +58,8 @@ player's client.
 The guild window (`G`): create a guild, or the roster (online first by
 rank) with ▲ / ▼ / Kick where your rank allows, invite, message of the
 day, Leave and Disband. Invitations show at the top right. With chat, a
-Guild tab and `/gu text`. Browser API: `roster()`, `guildName(entity)`.
+Guild tab and `/gu text`, and refusals are chat lines; without it they
+show in the guild window, or over the player while it is closed. Browser API: `roster()`, `guildName(entity)`.
 
 ## Commands
 

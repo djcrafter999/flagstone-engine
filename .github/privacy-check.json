@@ -1,0 +1,6 @@
+{
+  "publicRepos": ["djcrafter999/flagstone-engine"],
+  "requireWords": true,
+  "checkMain": true,
+  "exceptions": []
+}

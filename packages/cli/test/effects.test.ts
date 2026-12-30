@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { runCli } from '../src/index.ts';
 
 /**
- * Golden images of every effect (M9, decision 0047), drawn by
+ * Golden images of every effect, drawn by
  * `map render --effects`: the game runs, the client parts of the effect
  * modules run headless, and the effects are rasterized over the map.
  * After an intended visual change: `UPDATE_GOLDEN=1 pnpm test`, look at
@@ -160,7 +160,7 @@ describe('golden images of effects (map render --effects)', () => {
   }, 30_000);
 });
 
-describe('map render --effects in a game with chat and scripts (#78)', () => {
+describe('map render --effects in a game with chat and scripts', () => {
   // An NPC whose onThink script writes a chat line to everyone: the render
   // needs the game's scripts, and the headless chat client gets a line.
   const game = join(here, '.tmp', 'effects-chat-game');

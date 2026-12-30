@@ -14,7 +14,7 @@ interface FloorData {
 /**
  * Static tile data of one map template, per floor: movement and sight
  * flags and movement cost. A cell with no tile on any layer is empty and
- * blocks movement (decision 0015).
+ * blocks movement.
  */
 export class TileGrid {
   readonly width: number;

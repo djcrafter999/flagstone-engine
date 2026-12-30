@@ -20,6 +20,7 @@ import { type Io, reportFailure } from './output.ts';
 import { newAdminToken, writeAdminFile } from './server-tools.ts';
 import { reloadText, watchGame } from './watch.ts';
 
+/** What `flagstone dev` runs with. */
 export interface DevOptions {
   readonly dir: string;
   readonly port: number;
@@ -50,7 +51,7 @@ export interface DevOptions {
   readonly adminFile?: boolean;
 }
 
-/** The client bundle that `pnpm build` writes (decision 0008 C). */
+/** The client bundle that `pnpm build` writes. */
 export const DEFAULT_CLIENT_DIR = fileURLToPath(new URL('../dist-web/', import.meta.url));
 
 /** The character "Play here" in the editor plays as. */

@@ -1,5 +1,5 @@
 import type {} from '@flagstone-engine/chat/client';
-import { defineClient } from '@flagstone-engine/client';
+import { defineClient, type PanelHandle } from '@flagstone-engine/client';
 import {
   AnswerIntent,
   CreateIntent,
@@ -32,7 +32,10 @@ declare module '@flagstone-engine/client' {
 
 const BUTTON_CSS =
   'background:#1a1d27;color:#dde;border:1px solid #445;border-radius:4px;padding:1px 6px;cursor:pointer;font-size:11px';
-const INPUT_CSS = 'width:130px;background:#11131a;color:#dde;border:1px solid #445';
+const INPUT_CSS = 'flex:1 1 130px;width:130px;min-width:0;background:#11131a;color:#dde;border:1px solid #445';
+const REFUSED_COLOR = '#ff8a80';
+/** How long a refusal stays in the window. */
+const NOTE_MS = 6000;
 const REASONS: Record<string, string> = {
   not_a_player: 'Nobody by that name is online.',
   in_guild: 'Already in a guild.',
@@ -52,8 +55,27 @@ export const guilds = defineClient(guildsModule, (ctx): GuildsClientApi => {
   };
   const roster = (): RosterView | null => me()?.get(Roster) ?? null;
   const chat = ctx.has('chat') ? ctx.use('chat') : undefined;
+  // Without chat a refusal shows in the guild window, or over the player while that is closed.
+  let win: PanelHandle | undefined;
+  let noteEl: HTMLElement | undefined;
+  let noteTimer: ReturnType<typeof setTimeout> | undefined;
+  const note = (text: string): void => {
+    if (noteEl === undefined) return;
+    clearTimeout(noteTimer);
+    noteEl.textContent = text;
+    noteEl.hidden = text === '';
+    if (text !== '') noteTimer = setTimeout(() => note(''), NOTE_MS);
+  };
   const report = (r: { ok: boolean; code?: string }): void => {
-    if (!r.ok) chat?.print(REASONS[r.code ?? ''] ?? `Refused (${r.code ?? '?'}).`, '#ff8a80');
+    if (r.ok) {
+      note('');
+      return;
+    }
+    const text = REASONS[r.code ?? ''] ?? `Refused (${r.code ?? '?'}).`;
+    const self = ctx.self();
+    if (chat !== undefined) chat.print(text, REFUSED_COLOR);
+    else if (win?.isOpen === true) note(text);
+    else if (self !== null) ctx.floatText(self, text, REFUSED_COLOR, 2500);
   };
   const button = (label: string, onClick: () => void): HTMLButtonElement => {
     const b = document.createElement('button');
@@ -70,7 +92,10 @@ export const guilds = defineClient(guildsModule, (ctx): GuildsClientApi => {
     const input = document.createElement('input');
     input.placeholder = placeholder;
     input.style.cssText = INPUT_CSS;
-    input.addEventListener('keydown', (e) => e.stopPropagation());
+    input.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Escape') input.blur();
+    });
     const go = button(label, () => undefined);
     go.type = 'submit';
     form.append(input, go);
@@ -78,6 +103,8 @@ export const guilds = defineClient(guildsModule, (ctx): GuildsClientApi => {
       e.preventDefault();
       if (input.value.trim() !== '') send(input.value.trim());
       input.value = '';
+      // Gives the keys back to walking.
+      input.blur();
     });
     return form;
   };
@@ -127,13 +154,21 @@ export const guilds = defineClient(guildsModule, (ctx): GuildsClientApi => {
   });
 
   // The guild window (G): create, or the roster with what your rank may do.
-  ctx.panel({
+  win = ctx.panel({
     id: 'guilds:window',
     title: 'Guild (G)',
     key: 'KeyG',
     position: 'top-left',
     mount(el) {
-      el.style.cssText = 'min-width:240px;max-height:60vh;overflow:auto';
+      el.style.cssText = 'min-width:min(240px, calc(45vw - 20px));max-height:60vh;overflow:auto';
+      const content = document.createElement('div');
+      noteEl = document.createElement('div');
+      noteEl.setAttribute('role', 'status');
+      noteEl.dataset.refusal = '';
+      noteEl.hidden = true;
+      // Stays in view while a long roster scrolls.
+      noteEl.style.cssText = `position:sticky;bottom:0;background:#14161e;color:${REFUSED_COLOR};padding:2px 0`;
+      el.append(content, noteEl);
       let last = '';
       ctx.onFrame(() => {
         const r = roster();
@@ -144,7 +179,7 @@ export const guilds = defineClient(guildsModule, (ctx): GuildsClientApi => {
           const none = document.createElement('div');
           none.textContent = 'You are not in a guild.';
           none.style.color = '#99a';
-          el.replaceChildren(
+          content.replaceChildren(
             none,
             field('Guild name', 'Create', (name) => void ctx.send(CreateIntent, { name }).then(report)),
           );
@@ -192,7 +227,7 @@ export const guilds = defineClient(guildsModule, (ctx): GuildsClientApi => {
         actions.append(button('Leave', () => void ctx.send(LeaveIntent, {}).then(report)));
         if (may.has('disband')) actions.append(button('Disband', () => void ctx.send(DisbandIntent, {}).then(report)));
         parts.push(actions);
-        el.replaceChildren(...parts);
+        content.replaceChildren(...parts);
       });
       return undefined;
     },

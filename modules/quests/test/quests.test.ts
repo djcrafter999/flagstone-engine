@@ -86,7 +86,7 @@ async function game(modules: unknown[] = ALL, f: Record<string, unknown> = files
 }
 
 describe('quests module', () => {
-  it('takes a reach objective on a floor below 0 (public #21)', () => {
+  it('takes a reach objective on a floor below 0 (flagstone-engine#21)', () => {
     expect(ObjectiveSchema.safeParse({ reach: { map: 'test:map', x: 5, y: 5, floor: -2 } }).success).toBe(true);
   });
 

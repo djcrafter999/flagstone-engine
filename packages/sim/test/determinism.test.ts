@@ -60,7 +60,7 @@ function run(seed: number): string[] {
   return hashes;
 }
 
-describe('determinism (M1 acceptance)', () => {
+describe('determinism', () => {
   it('same seed and intents give identical world hashes over 1,000 ticks', () => {
     const a = run(1234);
     const b = run(1234);

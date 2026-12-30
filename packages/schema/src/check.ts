@@ -17,9 +17,10 @@ import {
 } from './project.ts';
 import { FILE_REF, findRefs } from './refs.ts';
 
-/** Placed-entity types and their props schemas. The core types, plus module types from M4. */
+/** Placed-entity types and their props schemas. The core types, plus those of modules. */
 export type EntityTypeRegistry = Readonly<Record<string, z.ZodType>>;
 
+/** What the enabled modules and the game's scripts add, so that references to it can be checked. */
 export interface ValidateOptions {
   readonly entityTypes?: EntityTypeRegistry;
   /** Module content types; references to them (`ref('items')`) are checked. */
@@ -81,7 +82,7 @@ export function validateProject(project: Project, options: ValidateOptions = {})
           t.file,
           '/columns',
           `Image is ${img.width}x${img.height} px, but ${t.count} tiles in ${t.columns} columns of ${ts} px need at least ${needW}x${needH} px.`,
-          `Check columns, count and the game's tileSize (${ts}); \`flagstone art inspect\` (M5) helps.`,
+          `Check columns, count and the game's tileSize (${ts}); \`flagstone art inspect\` helps.`,
         );
       }
     }
@@ -204,6 +205,19 @@ export function validateProject(project: Project, options: ValidateOptions = {})
       );
     }
   }
+
+  // Nothing past viewRadius is sent. The defaults are left alone, also with a small radius.
+  const seen = 2 * config.viewRadius + 1;
+  for (const [side, tiles] of Object.entries(config.minTiles))
+    if (tiles > 12 && tiles > seen)
+      add(
+        'TW1079',
+        project.configFile,
+        `/minTiles/${side}`,
+        `Screens show at least ${tiles} tiles ${side}, but players see only ${seen} (viewRadius ${config.viewRadius}).`,
+        `Set viewRadius to ${Math.ceil((tiles - 1) / 2)} or more, or lower minTiles.${side} to ${seen}.`,
+        'warning',
+      );
 
   const start = project.maps.get(config.startMap);
   if (start === undefined && isBroken(project, 'maps', config.startMap)) {

@@ -6,13 +6,13 @@ import { promisify } from 'node:util';
 import { expect, test } from '@playwright/test';
 
 /**
- * #72: the starter's README clip as a test of real play. `flagstone capture`
+ * The starter's README clip as a test of real play. `flagstone capture`
  * starts its own server of the starter, the browser player and a bot kill a
  * rat and the player picks up its loot; every step of the script is a check.
  */
 const root = join(import.meta.dirname, '../..');
 
-test('a capture script plays the starter and writes a GIF (#72)', async () => {
+test('a capture script plays the starter and writes a GIF', async () => {
   test.setTimeout(150_000);
   const out = mkdtempSync(join(tmpdir(), 'tw-capture-e2e-'));
   const args = [

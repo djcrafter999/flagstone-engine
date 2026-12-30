@@ -9,9 +9,13 @@ import {
 } from '@flagstone-engine/protocol';
 import type { EditOp, EditResult, Schemas, Snapshot } from './model.ts';
 
+/** Another editor's applied step. */
 export type EditsMessage = MessageOf<ServerMessage, 'edits'>;
+/** Everyone editing now, with their cursors. */
 export type PresenceMessage = MessageOf<ServerMessage, 'editPresence'>;
+/** The project changed outside the editors: fetch it again. */
 export type ProjectChangedMessage = MessageOf<ServerMessage, 'projectChanged'>;
+/** What an admin panel can ask the server for. */
 export type AdminQuery = MessageOf<ClientMessage, 'adminQuery'>['what'];
 export type EditorCursor = MessageOf<ClientMessage, 'editCursor'>['cursor'];
 
@@ -51,7 +55,7 @@ export class EditorApi {
   private token: string | null = null;
   private gameId = '';
   private ws: WebSocket | null = null;
-  /** A new codec per connection: it remembers keys (decision 0048). */
+  /** A new codec per connection: it remembers keys. */
   private codec: Codec<ClientMessage, ServerMessage> = binaryClientCodec();
   private nextId = 0;
   private readonly waiting = new Map<number, (m: ServerMessage) => void>();

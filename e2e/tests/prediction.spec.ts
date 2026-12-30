@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
 
 /**
- * Optimistic movement (decision 0049) with 300 ms of simulated round-trip
+ * Optimistic movement with 300 ms of simulated round-trip
  * latency (`?lag=300`: the dev server delays this page's frames):
  * the player starts moving on screen right away, long before the server's
  * answer could arrive, and ends on the server's tile without jumping back.
@@ -11,35 +11,60 @@ import { expect, type Page, test } from '@playwright/test';
 const app = (page: Page) => page.locator('#app');
 
 /**
- * The drawn player must move within this many ms of the input. No answer from the server can arrive
- * before 300 ms, so anything under 200 ms is the client's own prediction; a few slow frames of
- * software WebGL on a 2-core CI runner have taken a step past 120 ms (#23).
+ * The drawn player must move within this many animation frames of the input. Counted in frames, not
+ * milliseconds: one slow frame of software WebGL on a busy CI runner took a predicted step past any
+ * sensible time limit. The step must also be drawn before the server's answer arrives.
  */
-const PREDICTED_WITHIN = 200;
+const PREDICTED_WITHIN_FRAMES = 4;
+
+interface Timings {
+  /** Animation frames from the input to the first drawn movement. */
+  frames?: number;
+  /** Milliseconds from the input to the first drawn movement, and to the server's new tile. */
+  drawn?: number;
+  server?: number;
+}
 
 /** Records, in the page, when the drawn and the server positions first change after the next key press or click. */
 async function watch(page: Page): Promise<void> {
   await page.evaluate(() => {
     const el = document.querySelector('#app') as HTMLElement;
-    const w = window as unknown as { tw: { input?: number; drawn?: number; server?: number } };
-    w.tw = {};
+    // An object of its own for each call: the listeners of an earlier one go on writing to theirs.
+    const seen: Timings & { input?: number } = {};
+    (window as unknown as { tw: Timings }).tw = seen;
+    let frame = 0;
+    const count = () => {
+      if (seen.input !== undefined) frame++;
+      if (seen.server === undefined) requestAnimationFrame(count);
+    };
+    requestAnimationFrame(count);
     const drawn0 = el.dataset.selfDrawn;
     const server0 = el.dataset.self;
     const mark = () => {
-      w.tw.input ??= performance.now();
+      seen.input ??= performance.now();
     };
     window.addEventListener('keydown', mark, { capture: true, once: true });
     window.addEventListener('pointerdown', mark, { capture: true, once: true });
     new MutationObserver(() => {
-      if (w.tw.input === undefined) return;
-      if (w.tw.drawn === undefined && el.dataset.selfDrawn !== drawn0) w.tw.drawn = performance.now() - w.tw.input;
-      if (w.tw.server === undefined && el.dataset.self !== server0) w.tw.server = performance.now() - w.tw.input;
+      if (seen.input === undefined) return;
+      if (seen.drawn === undefined && el.dataset.selfDrawn !== drawn0) {
+        seen.drawn = performance.now() - seen.input;
+        seen.frames = frame;
+      }
+      if (seen.server === undefined && el.dataset.self !== server0) seen.server = performance.now() - seen.input;
     }).observe(el, { attributes: true, attributeFilter: ['data-self-drawn', 'data-self'] });
   });
 }
 
-async function timings(page: Page): Promise<{ drawn?: number; server?: number }> {
-  return page.evaluate(() => (window as unknown as { tw: { drawn?: number; server?: number } }).tw);
+async function timings(page: Page): Promise<Timings> {
+  return page.evaluate(() => (window as unknown as { tw: Timings }).tw);
+}
+
+/** The step was drawn at once and before the server's answer: it is the client's own prediction. */
+function expectPredicted(t: Timings, what: string): void {
+  const seen = `after the ${what}: drawn moved after ${t.frames} frames, ${t.drawn} ms; server tile after ${t.server} ms`;
+  expect(t.frames, seen).toBeLessThanOrEqual(PREDICTED_WITHIN_FRAMES);
+  expect(t.drawn, seen).toBeLessThan(t.server ?? 0);
 }
 
 /** Runs an admin command on the starter's dev server. */
@@ -55,7 +80,7 @@ function admin(...args: string[]): unknown {
 const tile = async (page: Page, attr: 'data-self' | 'data-self-drawn') =>
   ((await app(page).getAttribute(attr)) ?? '').split(',').map((v) => Math.round(Number(v)));
 
-test('with 300 ms of latency the player moves at once and settles on the server tile (M10)', async ({ page }) => {
+test('with 300 ms of latency the player moves at once and settles on the server tile', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/?name=laggy&lag=300');
@@ -78,11 +103,7 @@ test('with 300 ms of latency the player moves at once and settles on the server 
   await page.waitForTimeout(600);
   const tap = await timings(page);
   const why = await app(page).getAttribute('data-prediction');
-  const frameMs = await app(page).getAttribute('data-frame-ms');
-  expect(
-    tap.drawn,
-    `drawn moved ${tap.drawn} ms after the key; server tile changed after ${tap.server} ms; prediction: ${why}; last frame took ${frameMs} ms`,
-  ).toBeLessThan(PREDICTED_WITHIN);
+  expectPredicted(tap, 'key');
   expect(why).toBe('predicted');
   expect(tap.server ?? 0).toBeGreaterThan(150);
   expect(await tile(page, 'data-self-drawn')).toEqual([(x ?? 0) + 1, y]);
@@ -96,9 +117,7 @@ test('with 300 ms of latency the player moves at once and settles on the server 
   await page.mouse.click(box.x + box.width / 2 + 2 * 32, box.y + box.height / 2);
   await expect.poll(() => tile(page, 'data-self'), { timeout: 5_000 }).toEqual([(cx ?? 0) + 2, cy]);
   const click = await timings(page);
-  expect(click.drawn, `drawn moved ${click.drawn} ms after the click; server after ${click.server} ms`).toBeLessThan(
-    PREDICTED_WITHIN,
-  );
+  expectPredicted(click, 'click');
   await page.waitForTimeout(600);
   expect(await tile(page, 'data-self-drawn')).toEqual([(cx ?? 0) + 2, cy]);
   expect(errors).toEqual([]);

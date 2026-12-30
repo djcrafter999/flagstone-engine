@@ -6,11 +6,11 @@ import { packAll, publishable } from './packages.ts';
 
 /**
  * `node tools/release/src/publish.ts <version> [--dry-run]`: publishes
- * every engine package at <version> (decision 0054). Refuses unless all
+ * every engine package at <version>. Refuses unless all
  * of them are at exactly that version (lockstep). The release workflow
  * runs it on a `v<version>` tag after the checks pass.
  *
- * Packages are staged, not published (decision 0061): `pnpm pack` turns
+ * Packages are staged, not published: `pnpm pack` turns
  * `workspace:*` into exact versions, then `npm stage publish` submits each
  * tarball through trusted publishing (OIDC, no token), and the owner
  * approves them on npmjs.com with 2FA. Versions already on the registry

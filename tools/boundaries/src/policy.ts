@@ -1,7 +1,8 @@
 /**
  * The dependency policy from docs/02-architecture.md, as data.
  *
- * Changing this file changes the architecture: it needs a decision record.
+ * Changing this file changes the architecture: agree on it first, and
+ * update the table in that document.
  */
 
 /** Where an engine package's code runs. */

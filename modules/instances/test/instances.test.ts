@@ -39,7 +39,7 @@ async function enterDungeon(bot: Awaited<ReturnType<TestWorld['bot']>>): Promise
   await bot.waitFor(() => bot.mapId() === 'test:dungeon', { what: `${bot.name} in the dungeon` });
 }
 
-describe('M8 acceptance: instances', () => {
+describe('instances', () => {
   it('two parties take the same dungeon portal and land in different instances', async () => {
     const world = await game('perParty');
     const [ada, bob, cy, dan] = await world.bots('ada', 'bob', 'cy', 'dan');

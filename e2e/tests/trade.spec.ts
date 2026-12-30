@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
 
 /**
- * Public #22 and #36: B asks A to trade, A answers by asking back with T.
+ * flagstone-engine#22 and #36: B asks A to trade, A answers by asking back with T.
  * The trade window opens in the middle of the screen, above the corner
  * docks, and A's "Trade requests" line for B goes away. Runs on the editor
  * tests' server (its own copy of the starter), like the building test.
@@ -42,14 +42,14 @@ test('asking back with T opens the trade window above the corner docks and clear
   const request = a.locator('[data-trade-request]');
   await expect(request).toHaveCount(1, { timeout: 5_000 });
 
-  // A asks back, which accepts: the window opens and the request line goes (#22).
+  // A asks back, which accepts: the window opens and the request line goes.
   await a.keyboard.press('KeyT');
   const window = a.locator('[data-panel="trade:window"]');
   await expect(window).toBeVisible({ timeout: 5_000 });
   await expect(request).toHaveCount(0);
   await expect(a.locator('[data-panel="trade:requests"]')).toBeHidden();
 
-  // The centre dock paints above every corner dock, whichever was made first (#36).
+  // The centre dock paints above every corner dock, whichever was made first.
   const order = await a.evaluate(() => {
     const z = (el: Element) => Number.parseInt(getComputedStyle(el).zIndex, 10) || 0;
     const center = document.querySelector('.tw-dock-center');

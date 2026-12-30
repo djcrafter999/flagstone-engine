@@ -8,6 +8,7 @@ export interface IntentDef<S extends z.ZodType = z.ZodType> {
   readonly schema: S;
 }
 
+/** Declares an intent: its name (`module:name`) and the schema of its data. */
 export function defineIntent<S extends z.ZodType>(def: IntentDef<S>): IntentDef<S> {
   return def;
 }
@@ -15,7 +16,9 @@ export function defineIntent<S extends z.ZodType>(def: IntentDef<S>): IntentDef<
 /** The answer to an intent. `code` is a stable reason, e.g. `blocked`. */
 export type IntentResult = { readonly ok: true } | { readonly ok: false; readonly code: string };
 
+/** The answer of an intent handler that accepts. */
 export const OK: IntentResult = { ok: true };
+/** The answer of an intent handler that refuses, with a stable code such as `blocked`. */
 export const reject = (code: string): IntentResult => ({ ok: false, code });
 
 /** Handles one intent for one entity, inside the tick. */

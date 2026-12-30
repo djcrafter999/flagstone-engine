@@ -6,13 +6,12 @@ import { delimiter, join } from 'node:path';
 
 /**
  * `pnpm ci:local [--only <ids>] [--skip <ids>] [--list] [--json]`: the jobs
- * of `.github/workflows/ci.yml`, run on this machine (decision 0067).
- * In tilewright GitHub runs them only on a PR labelled `release` and on a
- * manual run (decision 0068), so this is how a change is checked day to
- * day, and a release when GitHub minutes are out.
+ * of `.github/workflows/ci.yml`, run on this machine.
+ * Outside djcrafter999/flagstone-engine GitHub runs them only on a PR labelled
+ * `release` and on a manual run, so this is how a change is checked day to day.
  *
  * Each job runs on the Node version CI uses: the one in `.nvmrc`, or the
- * floor (decision 0065). A version that is not the `node` on PATH is
+ * floor. A version that is not the `node` on PATH is
  * downloaded once from nodejs.org, checked against its SHASUMS256.txt and
  * kept in ~/.cache/flagstone/node. Jobs run one after another in this
  * checkout and a failed job does not stop the rest, as with CI's

@@ -58,6 +58,22 @@ describe('stats module', () => {
     world.close();
   });
 
+  it('brings the default mana back from 0; a resource of your own stays there unless it says so', async () => {
+    const { world, api } = await game();
+    const me = (await world.bot('ada')).self().id as EntityId;
+    api.set(me, 'mana', 0);
+    await world.advance({ seconds: 10 });
+    expect(api.resource(me, 'mana')?.current).toBeGreaterThan(5);
+    world.close();
+
+    const own = await game({ resources: { health: { base: 10 }, mana: { base: 20, regenPerSecond: 1 } } });
+    const bob = (await own.world.bot('bob')).self().id as EntityId;
+    own.api.set(bob, 'mana', 0);
+    await own.world.advance({ seconds: 10 });
+    expect(own.api.resource(bob, 'mana')?.current).toBe(0);
+    own.world.close();
+  });
+
   it('clamps changes, reports depletion, and regenerates except from zero', async () => {
     const { world, api } = await game();
     const bot = await world.bot('ada');
@@ -119,7 +135,7 @@ describe('stats module', () => {
     world.close();
   });
 
-  it("tells the owner's client the maxima of private resources too (public #23)", async () => {
+  it("tells the owner's client the maxima of private resources too (flagstone-engine#23)", async () => {
     const { world, api } = await game();
     const bot = await world.bot('ada');
     const me = bot.self().id as EntityId;

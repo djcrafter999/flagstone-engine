@@ -5,7 +5,7 @@ import type { World } from './world.ts';
 
 /**
  * What a script receives (03-content-and-maps.md): the core services and
- * every enabled module's public API through `use` (decision 0007). Scripts
+ * every enabled module's public API through `use`. Scripts
  * run inside the tick: no wall clock, no `Math.random`.
  */
 export interface ScriptContext extends ModuleAccess {

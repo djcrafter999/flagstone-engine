@@ -6,6 +6,7 @@ import type { Accounts } from './accounts.ts';
 import type { GameServer } from './game-server.ts';
 import { inside, LOOPBACK, notFound, readJson, sendFile, sendJson } from './http-util.ts';
 
+/** How the host serves the editor. */
 export interface EditorHostOptions {
   /** The built editor app (index.html and assets), served at `/editor/`. */
   readonly appDir?: string;
@@ -20,6 +21,7 @@ export interface EditorHostOptions {
   readonly playHere?: (at: { map: string; x: number; y: number; floor: number }) => Promise<PlayHereResult>;
 }
 
+/** The page to open for "Play here", or why there is none. */
 export type PlayHereResult =
   | { readonly ok: true; readonly url: string }
   | { readonly ok: false; readonly message: string };

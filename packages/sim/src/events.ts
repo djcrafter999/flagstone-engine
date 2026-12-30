@@ -7,6 +7,10 @@ export interface EventDef<S extends z.ZodType = z.ZodType> {
   readonly broadcast: boolean;
 }
 
+/**
+ * Declares an event: its name (`module:name`), the schema of its data, and whether clients that see
+ * it are told.
+ */
 export function defineEvent<S extends z.ZodType>(def: EventDef<S>): EventDef<S> {
   return def;
 }

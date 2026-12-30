@@ -5,7 +5,7 @@ import { expect, test } from 'vitest';
 import { actOnce, lcg, TICK_RATE } from '../src/scene.ts';
 
 /**
- * M10 acceptance: 100 bots over real WebSockets (binary codec) against a
+ * 100 bots over real WebSockets (binary codec) against a
  * server in its own process, with the load scene's 1,000 NPCs, for
  * LOAD_MINUTES (default 5) real minutes. The server's p99 tick time stays
  * under the tick interval in every minute. On CI this runs on GitHub's
@@ -26,7 +26,7 @@ interface Minute {
 }
 
 test(`${BOTS} WebSocket bots and 1,000 NPCs for ${MINUTES} real minutes stay within the tick budget`, async () => {
-  // LOAD_CPU_PROF=<dir> writes a CPU profile of the server (the profiling pass, decision 0051).
+  // LOAD_CPU_PROF=<dir> writes a CPU profile of the server (the profiling pass).
   const profile = process.env.LOAD_CPU_PROF;
   const flags = profile === undefined ? [] : ['--cpu-prof', '--cpu-prof-dir', profile];
   const script = new URL('../src/ws-server.ts', import.meta.url).pathname;

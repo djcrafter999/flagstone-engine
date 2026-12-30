@@ -1,6 +1,6 @@
 # lighting
 
-Darkness and light (decision 0047): an ambient colour per map, a day/night
+Darkness and light: an ambient colour per map, a day/night
 cycle that every client computes from server time, and light sources on
 placed entities, tiles and entities. A client-side effect: the server only
 keeps the clock and the light components. No dependencies.

@@ -14,6 +14,7 @@ import { asciiMap } from './ascii.ts';
 import { type GameFolderSpec, projectOf } from './ascii-game.ts';
 import { pipe } from './pipe.ts';
 
+/** How a test world starts: the game server's options, and how long bots wait. */
 export interface StartGameOptions extends Omit<GameServerOptions, 'project' | 'accounts'> {
   /** Ticks a bot waits for an answer before failing. Default 200. */
   readonly botTimeoutTicks?: number;

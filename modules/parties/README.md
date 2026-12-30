@@ -53,10 +53,11 @@ kicked, logout); `parties:invited` goes to the invited player's client.
 
 ## Client
 
-Member frames (name, level, health; dimmed on another map) at the top
-left, invitations with Join / Decline at the top right, and the party
+Member frames (name, level, health; dimmed on another map; only the name
+in a game without stats) at the top left, invitations with Join / Decline at the top right, and the party
 window (`P`): invite by name, leave, and for the leader Lead / Kick.
-With chat, a Party tab and `/p text`.
+With chat, a Party tab and `/p text`, and refusals are chat lines; without
+it they show in the party window, or over the player while it is closed.
 
 ## Commands
 

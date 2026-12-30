@@ -59,7 +59,7 @@ describe('the real repository', () => {
     expect(checkRepo(repoRoot)).toEqual([]);
   });
 
-  it('fails lint when sim imports server (M0 acceptance)', () => {
+  it('fails lint when sim imports server', () => {
     const root = copyOfRealRepo();
     write(
       root,

@@ -4,10 +4,10 @@ import type { GameServer } from '@flagstone-engine/server';
 
 /**
  * An in-memory connection between a bot and an in-process server. Frames
- * still go through a codec on both sides (binary unless asked otherwise). Delivery is in order and
- * before the next tick, so the only clock is the simulated tick (decision
- * 0011); frames to the bot arrive in a microtask, like a socket, so a bot's
- * decoding does not count as server tick time.
+ * still go through a codec on both sides (binary unless asked otherwise).
+ * Delivery is in order and before the next tick, so the only clock is the
+ * simulated tick; frames to the bot arrive in a microtask, like a socket, so a
+ * bot's decoding does not count as server tick time.
  */
 export function pipe(server: GameServer, codec: CodecName = 'bin'): BotTransport {
   const frameListeners: ((frame: Frame) => void)[] = [];

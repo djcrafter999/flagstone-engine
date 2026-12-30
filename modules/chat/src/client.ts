@@ -1,5 +1,6 @@
 import { defineClient } from '@flagstone-engine/client';
 import { ChatLine, chatModule, SayIntent } from './shared.ts';
+import { speechMs, wrapSpeech } from './speech.ts';
 
 /** The chat module's browser API. */
 export interface ChatClientApi {
@@ -48,6 +49,15 @@ const TABS: readonly Tab[] = [
   { id: 'global', label: 'Global', channel: 'global' },
   { id: 'whisper', label: 'Whisper', channel: 'whisper' },
 ];
+/** The slash words of channels that can be off. */
+const BUILT_IN: Readonly<Record<string, string>> = {
+  g: 'global',
+  w: 'whisper',
+  t: 'whisper',
+  whisper: 'whisper',
+  tell: 'whisper',
+  r: 'whisper',
+};
 const REASONS: Record<string, string> = {
   muted: 'You are muted.',
   flood: 'You are sending messages too fast.',
@@ -70,7 +80,9 @@ interface Line {
 /** The chat window (bottom left): tabs, a log and an input line. Enter to type, Escape to stop. */
 export const chat = defineClient(chatModule, (ctx): ChatClientApi => {
   const lines: Line[] = [];
-  const tabList: Tab[] = [...TABS];
+  // Channels the config turns off have no tab and no slash word.
+  const off = new Set([...(ctx.config.global ? [] : ['global']), ...(ctx.config.whisper ? [] : ['whisper'])]);
+  const tabList: Tab[] = TABS.filter((t) => !off.has(t.channel));
   const colors: Record<string, string> = { ...COLORS };
   const aliases = new Map<string, string>();
   let tab: Tab = tabList[0] ?? { id: 'all', label: 'All', channel: 'local' };
@@ -113,7 +125,8 @@ export const chat = defineClient(chatModule, (ctx): ChatClientApi => {
         ? ''
         : `[${tabList.find((t) => t.channel === l.channel && t.id !== 'all')?.label ?? l.channel}] `;
     append(l.channel, `${label}${l.from}: ${l.text}`, color);
-    if (l.channel === 'local' && l.entity !== null) ctx.floatText(l.entity, l.text.slice(0, 40), '#ffffff', 2500);
+    if (l.channel === 'local' && l.entity !== null)
+      ctx.floatText(l.entity, wrapSpeech(l.text), '#ffffff', speechMs(l.text));
   });
 
   const renderTabs = (): void => {
@@ -157,7 +170,8 @@ export const chat = defineClient(chatModule, (ctx): ChatClientApi => {
   const slash = (text: string): void => {
     const [cmd = '', to = ''] = text.slice(1).split(/\s+/);
     const body = text.slice(1 + cmd.length).trim();
-    switch (cmd.toLowerCase()) {
+    const word = cmd.toLowerCase();
+    switch (off.has(BUILT_IN[word] ?? '') ? '' : word) {
       case 'l':
       case 's':
       case 'say':
@@ -180,11 +194,17 @@ export const chat = defineClient(chatModule, (ctx): ChatClientApi => {
       case 'help':
         if (aliases.size > 0)
           print(`Channels: ${[...aliases].map(([alias, channel]) => `/${alias} (${channel})`).join(', ')}.`);
-        print('Chat: /l text (local), /g text (global), /w name text (whisper), /r text (reply).');
+        print(
+          `Chat: ${[
+            '/l text (local)',
+            ...(off.has('global') ? [] : ['/g text (global)']),
+            ...(off.has('whisper') ? [] : ['/w name text (whisper)', '/r text (reply)']),
+          ].join(', ')}.`,
+        );
         run(text);
         break;
       default: {
-        const channel = aliases.get(cmd.toLowerCase());
+        const channel = aliases.get(word);
         if (channel !== undefined) {
           say(channel, body);
           break;

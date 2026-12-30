@@ -9,7 +9,7 @@ them). The house in the north-west has an upper floor (stairs `UP` at
 (7, 4)) and a roof that hides while you are inside; the purple portal at
 (28, 2) leads to the cave.
 
-It enables every M4 module (`flagstone.config.ts`): stats, inventory,
+It enables the core gameplay modules (`flagstone.config.ts`): stats, inventory,
 combat, npc and chat. Rats wander the meadows south-west (6, 21) and
 south-east (24, 27) of the town and only fight back; the Cave Lurker past
 the cave's pool attacks anyone who comes within 3 tiles. They drop rat
@@ -24,8 +24,7 @@ icons) and its tileset and sprite definitions come from
 `pnpm art:placeholder --tile-size 32 --game examples/starter`; a test
 checks the committed files still match the generator.
 
-Effects (M9, decision 0047): lighting, particles, weather and audio are
-enabled. The day lasts 24 minutes; street lamps, lit windows and a
+Effects: lighting, particles, weather and audio are enabled. The day lasts 24 minutes; street lamps, lit windows and a
 campfire with smoke (south of the square) light the town at night, the
 cave and the warren are dark with torches, the town's weather turns to
 rain or fog now and then, hits throw sparks, Firebolt casts glow, and

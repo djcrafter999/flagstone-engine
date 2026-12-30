@@ -80,6 +80,28 @@ describe('loadProject + validateProject', () => {
     expect(validateProject(loadProject(toSource(spec)).project as Project, { instancePolicies: known })).toEqual([]);
   });
 
+  it('warns when screens show more tiles than players see', () => {
+    const check = (config: Record<string, unknown>) => {
+      const spec = sourceFiles();
+      Object.assign(spec.config, config);
+      const loaded = loadProject(toSource(spec));
+      expect(loaded.problems).toEqual([]);
+      return validateProject(loaded.project as Project);
+    };
+    expect(check({ viewRadius: 16, minTiles: { across: 33 } })).toEqual([]);
+    expect(check({ viewRadius: 16, minTiles: { across: 40, down: 22 } })).toMatchObject([
+      {
+        code: 'TW1079',
+        severity: 'warning',
+        path: '/minTiles/across',
+        fix: 'Set viewRadius to 20 or more, or lower minTiles.across to 33.',
+      },
+    ]);
+    expect(check({ viewRadius: 20, minTiles: { across: 40, down: 22 } })).toEqual([]);
+    // A game that leaves minTiles out gets no warning, whatever its radius.
+    expect(check({ viewRadius: 4 })).toEqual([]);
+  });
+
   it('reports a start on a blocked tile and stairs to a missing floor', () => {
     const { codes } = load((s) => {
       s.config.startPosition = { x: 5, y: 5 };

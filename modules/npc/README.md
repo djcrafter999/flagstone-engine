@@ -55,12 +55,15 @@ Definitions come from `@flagstone-engine/npc/shared`.
 | `fightsBack` | true | Attacks whoever hurt it most. |
 | `wander` | 0 | Walks to random tiles this far from home while idle. |
 | `wanderChance` | 0.2 | Chance per think to start a wander walk. |
-| `patrol` | `[]` | Points walked in a loop while idle (instead of wandering). |
+| `patrol` | `[]` | Points walked in a loop while idle (instead of wandering). While somebody stands on a point, the tile beside it will do. |
 | `leash` | 10 | Past this distance from home it drops the fight, walks home and heals. |
 | `fleeAt` | 0 | Runs from its attacker below this share of health. |
 
 NPCs stay on their map: they never walk onto a `portal` tile, and plan
-their walks around portals (decision 0071). Stairs work as for players.
+their walks around portals. Stairs work as for players.
+
+Two NPCs that meet where neither can get past, such as on a narrow bridge,
+trade places. They never walk through a player.
 
 ## Spawners
 

@@ -85,7 +85,10 @@ Events (server only): `shops:opened`, `shops:bought`, `shops:sold`
 ## Client
 
 A shop window opens with the shop: stock with prices and what is left,
-the bag items the shop buys with its offer, and the buy-back list. The
+the bag items the shop buys with its offer, and the buy-back list. A list
+without entries has no heading. "Buy" and "Sell" move one item, "Sell all" a
+whole stack, and "Buy 10" ten of an item that stacks (fewer when a stack
+holds fewer or fewer are left). The
 browser API `ctx.use('shops')` has `current()`, `buy(index, count?)` and
 `sell(slot, count?)`.
 

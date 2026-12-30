@@ -128,6 +128,7 @@ export const InventoryConfigSchema = z.strictObject({
 export type InventoryConfig = z.output<typeof InventoryConfigSchema>;
 
 const Stack = z.strictObject({ item: z.string(), count: z.number().int().min(1) });
+/** An item ID and how many of it. */
 export type Stack = z.output<typeof Stack>;
 
 /** A character's bag and currency counter. Saved; sent to its owner. */
@@ -138,6 +139,7 @@ export const Bag = defineComponent({
   persist: true,
   sync: 'owner',
 });
+/** The bag's slots (null: empty) and the currency counter. */
 export type BagValue = z.output<typeof Bag.schema>;
 
 /** Equipped item IDs by slot. Saved; sent to its owner. */
@@ -198,24 +200,32 @@ export const ContainerWindow = defineComponent({
 /** What a player with a container open sees of it. */
 export type ContainerWindowValue = NonNullable<z.output<typeof ContainerWindow.schema>>;
 
+/** A slot of the player: a bag slot by index, or an equipment slot by name. */
 export const SlotRefSchema = z.union([
   z.strictObject({ bag: z.number().int().min(0) }),
   z.strictObject({ equip: slotName }),
 ]);
 export type SlotRef = z.output<typeof SlotRefSchema>;
 
+/**
+ * Move a stack between bag and equipment slots: onto an empty slot, or merging or swapping with
+ * what is there.
+ */
 export const MoveIntent = defineIntent({
   name: 'inventory:move',
   schema: z.strictObject({ from: SlotRefSchema, to: SlotRefSchema }),
 });
+/** Drop a bag slot's stack on the ground, or only `count` of it. */
 export const DropIntent = defineIntent({
   name: 'inventory:drop',
   schema: z.strictObject({ bag: z.number().int().min(0), count: z.number().int().min(1).optional() }),
 });
+/** Pick up a ground item within `pickupRange`. */
 export const PickUpIntent = defineIntent({
   name: 'inventory:pickUp',
   schema: z.strictObject({ entity: z.number().int().positive() }),
 });
+/** Use the item in a bag slot: runs its `onUse` script. */
 export const UseIntent = defineIntent({
   name: 'inventory:use',
   schema: z.strictObject({ bag: z.number().int().min(0) }),
@@ -247,26 +257,31 @@ export const StoreIntent = defineIntent({
 });
 
 const entity = z.number();
+/** Items came into an entity's bag. `count` is how many fit. */
 export const ItemAdded = defineEvent({
   name: 'inventory:itemAdded',
   schema: z.strictObject({ entity, item: z.string(), count: z.number() }),
   broadcast: false,
 });
+/** Items left an entity's bag. */
 export const ItemRemoved = defineEvent({
   name: 'inventory:itemRemoved',
   schema: z.strictObject({ entity, item: z.string(), count: z.number() }),
   broadcast: false,
 });
+/** A player used an item. Emitted before its `onUse` script runs and before it is used up. */
 export const ItemUsed = defineEvent({
   name: 'inventory:itemUsed',
   schema: z.strictObject({ entity, item: z.string() }),
   broadcast: false,
 });
+/** An equipment slot changed. `item` is what it holds now, null when empty. */
 export const EquipmentChanged = defineEvent({
   name: 'inventory:equipmentChanged',
   schema: z.strictObject({ entity, slot: z.string(), item: z.string().nullable() }),
   broadcast: false,
 });
+/** An entity's currency changed by `delta` to `amount`. */
 export const CurrencyChanged = defineEvent({
   name: 'inventory:currencyChanged',
   schema: z.strictObject({ entity, amount: z.number(), delta: z.number() }),

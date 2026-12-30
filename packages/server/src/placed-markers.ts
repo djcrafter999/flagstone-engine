@@ -5,7 +5,7 @@ import type { PlacedOf, ServerContext } from './module-host.ts';
 
 /**
  * Keeps one entity per placed entity of a module's type in every instance
- * of its map (decision 0047): spawned at boot and when an instance is
+ * of its map: spawned at boot and when an instance is
  * created, and spawned again when a live edit or hot reload adds, changes
  * or removes the placed entity. `spawn` makes the entity (give it
  * `Unsaved` so it is not saved with the map) and may return null to skip.

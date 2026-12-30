@@ -16,7 +16,7 @@ const DECIDES: ReadonlySet<string> = new Set([PlayerControlled.id, Transient.id,
 const cellKey = (c: SavedTileCell): string => `${c.floor}:${c.x},${c.y}:${c.layer}`;
 
 /**
- * Knows what one instance has to write in the next save (decision 0076).
+ * Knows what one instance has to write in the next save.
  * It watches the instance's tiles and entities, so a save covers every
  * change up to the moment it runs, and gives each saved entity a key that
  * stays the same while the entity lives.

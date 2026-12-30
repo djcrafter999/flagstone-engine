@@ -8,6 +8,7 @@ export interface Actor {
   readonly role: Role;
 }
 
+/** What an admin command printed, and whether it worked. */
 export interface CommandResult {
   readonly ok: boolean;
   readonly output: string;
@@ -32,6 +33,7 @@ export interface AdminHost {
   now(): number;
 }
 
+/** A command for the server console, `flagstone admin` and chat. */
 export interface AdminCommand {
   readonly name: string;
   /** The lowest role allowed to run it. */

@@ -26,7 +26,7 @@ export default defineGame({
       // Duels anywhere; the arena east of the lake is open PvP, the town square is safe (map entities).
       pvp: { mode: 'duel', dropCurrency: 0.1 },
     }),
-    // Effects (M9): day and night with lamps, the campfire, rain and fog in town, sounds and music.
+    // Effects: day and night with lamps, the campfire, rain and fog in town, sounds and music.
     [lighting, { startTime: '08:00' }],
     [particles, {}],
     [weather, {}],

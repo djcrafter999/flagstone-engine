@@ -15,7 +15,7 @@ export default defineGame({
 
 Definitions (components, events, the API type) come from
 `@flagstone-engine/stats/shared`; the package root gives the server part in Node
-and the client part in browsers (decision 0027).
+and the client part in browsers.
 
 ## Config
 
@@ -32,6 +32,11 @@ and the client part in browsers (decision 0027).
 
 Names of attributes, resources and derived stats must all differ, and
 `from` may name only attributes (`validate` reports TW1204 otherwise).
+
+`regenWhenEmpty` says whether a resource at 0 comes back by itself. Its own
+default is `false`, which is right for health: the dead stay dead. The
+default `mana` sets it to `true`. If you write your own `resources`, set it
+on each one that should come back from 0 (mana, energy, stamina).
 
 Maximum of a resource: `base + perLevel * (level - 1) + sum(attribute *
 from)`, then modifiers. A derived stat works the same way. Modifiers on a

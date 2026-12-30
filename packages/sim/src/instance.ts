@@ -1,7 +1,7 @@
 import { type EntityId, getTile, type MapDef, type MapId, type PlacedEntity } from '@flagstone-engine/schema';
 import { z } from 'zod';
 import { Blocker, type FloorPoint, Movement, Position, Transient } from './components.ts';
-import { EntityStore, type StoreChanges } from './entities.ts';
+import { type EntityPresence, EntityStore, type StoreChanges } from './entities.ts';
 import { defineEvent, type EmittedEvent, EventBus } from './events.ts';
 import { TileGrid } from './grid.ts';
 import type { IntentOutcome, QueuedIntent } from './intents.ts';
@@ -74,12 +74,12 @@ export class MapInstance {
   private readonly overrides = new Map<string, number>();
   private readonly tileWatchers: ((change: TileOverrideChange) => void)[] = [];
 
-  constructor(world: World, map: MapDef, instanceKey: string) {
+  constructor(world: World, map: MapDef, instanceKey: string, presence?: EntityPresence) {
     this.world = world;
     this.map = map;
     this.instanceKey = instanceKey;
     this.key = instanceKeyOf(map.id, instanceKey);
-    this.entities = new EntityStore(() => world.allocateEntityId());
+    this.entities = new EntityStore(() => world.allocateEntityId(), presence);
     this.index = new SpatialIndex(this.entities);
     this.grid = new TileGrid(world.project, map);
     this.scheduler = new Scheduler(

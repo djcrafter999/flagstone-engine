@@ -42,7 +42,7 @@ async function game(modules: unknown[], config: Record<string, unknown> = {}) {
   return { world, api: world.server.modules.use('inventory') };
 }
 
-describe('M8 acceptance: map persistence', () => {
+describe('map persistence', () => {
   it('a dropped item on a persistent map survives a restart; on a non-persistent map it does not', async () => {
     const world = await startGame(
       asciiGame(ROOM, {
@@ -228,6 +228,58 @@ describe('inventory module (alone)', () => {
     expect(instance.entities.with(GroundItem)).toEqual([]);
     expect(api.addCurrency(ada.self().id as EntityId, -5)).toBe(false);
     expect(api.addCurrency(ada.self().id as EntityId, -2)).toBe(true);
+    world.close();
+  });
+
+  it('a character comes back with the health its gear and other modules allow, and no more', async () => {
+    // Set up before inventory: takes 5 health from whoever enters, and may add a bonus after that.
+    let bonus = 10;
+    const blessing = defineServer(defineModule({ id: 'blessing', version: '1.0.0', dependsOn: ['stats'] }), (ctx) => {
+      ctx.onPlayerEnter((_instance, entity) => {
+        ctx.use('stats').change(entity, 'health', -5);
+        if (bonus > 0) ctx.use('stats').addModifier(entity, { source: 'blessing', target: 'health', add: bonus });
+      });
+      return {};
+    });
+    const world = await startGame(
+      asciiGame(ROOM, {
+        config: {
+          modules: [
+            [stats, { resources: { health: { base: 60, public: true, color: '#e04848' } } }],
+            [blessing, {}],
+            [inventory, {}],
+          ],
+          server: { lingerMs: 0 },
+        },
+        files: {
+          'content/items/helm.json': { name: 'Helm', slot: 'head', modifiers: [{ target: 'health', add: 20 }] },
+        },
+      }),
+    );
+    const enter = async () => {
+      const bot = await world.bot('ada');
+      const me = bot.self().id as EntityId;
+      return { bot, me, health: () => world.server.modules.use('stats').resource(me, 'health') };
+    };
+    const first = await enter();
+    world.server.modules.use('inventory').give(first.me, 'test:helm');
+    expect(await first.bot.intent('inventory:move', { from: { bag: 0 }, to: { equip: 'head' } })).toEqual({ ok: true });
+    world.server.modules.use('stats').restore(first.me);
+    expect(first.health()).toEqual({ current: 90, max: 90 });
+
+    // 90 saved, 5 lost at the door: not cut to the 60 without gear and blessing.
+    world.restart();
+    const second = await enter();
+    expect(second.health()).toEqual({ current: 85, max: 90 });
+
+    // Without the blessing, the maximum is 80 and cuts what was saved.
+    bonus = 0;
+    world.restart();
+    const third = await enter();
+    expect(third.health()).toEqual({ current: 80, max: 80 });
+    // From then on the maximum counts as ever: the helm comes off.
+    expect(await third.bot.intent('inventory:move', { from: { equip: 'head' }, to: { bag: 0 } })).toEqual({ ok: true });
+    expect(third.health()).toEqual({ current: 60, max: 60 });
     world.close();
   });
 

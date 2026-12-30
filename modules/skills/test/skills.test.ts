@@ -280,7 +280,7 @@ describe('skills module', () => {
     world.close();
   });
 
-  it('refuses through `requires` before it costs anything, for a player, an NPC and a module (#135)', async () => {
+  it('refuses through `requires` before it costs anything, for a player, an NPC and a module', async () => {
     const { world, instance, api, s, spawn, health } = await game();
     const bot = await world.bot('ada');
     const me = bot.self().id as EntityId;
@@ -319,7 +319,7 @@ describe('skills module', () => {
     world.close();
   });
 
-  it('asks `requires` again when a cast ends; a refusal there interrupts it unpaid (#135)', async () => {
+  it('asks `requires` again when a cast ends; a refusal there interrupts it unpaid', async () => {
     const { world, instance, api, s } = await game();
     const bot = await world.bot('ada');
     const me = bot.self().id as EntityId;
@@ -346,7 +346,7 @@ describe('skills module', () => {
     world.close();
   });
 
-  it('refuses and logs once when a `requires` script throws or answers with no code (#135)', async () => {
+  it('refuses and logs once when a `requires` script throws or answers with no code', async () => {
     const lines: string[] = [];
     const { world, api, s } = await game({}, (line) => lines.push(line));
     const bot = await world.bot('ada');

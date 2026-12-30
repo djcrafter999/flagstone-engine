@@ -1,8 +1,8 @@
 // The browser app of `flagstone dev`: wires the client to the Pixi renderer
 // and the UI kit. Lives in the cli package because it is the one package
-// allowed to depend on all of them (decision 0012). `main.ts` boots it with no
+// allowed to depend on all of them. `main.ts` boots it with no
 // modules; a game with modules gets its own bundle whose entry passes the
-// config's module list (decision 0029).
+// config's module list.
 import { startClient } from '@flagstone-engine/client';
 import { PixiRenderer } from '@flagstone-engine/renderer-pixi';
 import { startGameUi } from '@flagstone-engine/ui';
@@ -49,6 +49,7 @@ export function boot(modules: readonly unknown[]): void {
 
   const fromUrl = new URLSearchParams(window.location.search).get('name');
   const loginScreens = (): void => {
+    // The server puts the game's name in the title.
     startGameUi({ container, renderer: () => new PixiRenderer(), title: document.title, modules });
   };
   if (fromUrl !== null && fromUrl !== '') {

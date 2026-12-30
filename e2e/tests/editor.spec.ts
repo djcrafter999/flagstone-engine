@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { type Browser, expect, type Page, test } from '@playwright/test';
 
 /**
- * M7 and M8 acceptance (docs/08-roadmap.md): the editor at /editor/ on a
+ * The editor (docs/06-editor.md) at /editor/ on a
  * copy of the starter (e2e/scripts/editor-game.ts), so the files it writes
  * are thrown away. One serial file: editors on the same server hear each
  * other's edits in their status line, so these tests must not run at the
@@ -229,7 +229,7 @@ test('editing a file on disk while the editor is open updates the editor', async
   expect(errors).toEqual([]);
 });
 
-// M8: live editing.
+// Live editing.
 async function editorTab(browser: Browser, name: string): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
   await page.goto(`/editor/?name=${name}`);

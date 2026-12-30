@@ -139,6 +139,7 @@ export interface AudioApi {
   ): boolean;
 }
 
+/** A player's volume settings, 0..1: `volume` is the master, the others apply on top of it. */
 export type Volumes = { volume: number; music: number; effects: number; ambient: number };
 
 /** The audio module's browser API. */

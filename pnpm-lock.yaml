@@ -1321,6 +1321,9 @@ importers:
       '@flagstone-engine/npc':
         specifier: workspace:*
         version: link:../../modules/npc
+      '@flagstone-engine/parties':
+        specifier: workspace:*
+        version: link:../../modules/parties
       '@flagstone-engine/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol

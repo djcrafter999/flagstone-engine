@@ -2,7 +2,7 @@
   "name": "@flagstone-engine/example-starter",
   "version": "0.0.0",
   "private": true,
-  "description": "The reference game used by acceptance tests: a town and a cave with placeholder art, rats and a cave lurker, using every M4 module.",
+  "description": "The reference game used by acceptance tests: a town and a cave with placeholder art, rats and a cave lurker, using the core gameplay modules.",
   "license": "MIT",
   "type": "module",
   "dependencies": {

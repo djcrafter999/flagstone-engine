@@ -38,6 +38,7 @@ export interface EntityView {
   get<C extends ComponentDef>(def: C): ComponentValue<C> | undefined;
 }
 
+/** How a bot joins a game: who it plays, with which token and clock. */
 export interface BotOptions {
   /** The character to play: selected if the account has it, else created. */
   readonly name: string;
@@ -268,7 +269,7 @@ export class Bot {
           if (this.mapId() !== map) return true;
           const me = this.self();
           if (me.x === x && me.y === y && me.floor === floor && !me.moving) return true;
-          // Standing with a path left is waiting for a walker to clear the next tile (decision 0075).
+          // Standing with a path left is waiting for a walker to clear the next tile.
           const waiting = (me.get(Movement)?.path.length ?? 0) > 0;
           still = me.moving || waiting ? 0 : still + 1;
           return still > 2;
@@ -330,7 +331,7 @@ export class Bot {
     this.received.push(message);
     if (this.received.length > this.history) this.received.shift();
     this.mirror.apply(message);
-    // Chunks stream in as the bot walks (decision 0016).
+    // Chunks stream in as the bot walks.
     if (this.mirror.self !== null)
       for (const ref of this.mirror.chunksToRequest())
         this.send({ t: 'needChunk', floor: ref.floor, cx: ref.cx, cy: ref.cy });

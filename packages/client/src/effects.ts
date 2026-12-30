@@ -1,5 +1,5 @@
 /**
- * The effect-layer hook (decision 0047): client modules describe effects as
+ * The effect-layer hook: client modules describe effects as
  * plain draw lists, and a renderer draws them. `renderer-pixi` draws them
  * in the browser; `rasterizeEffects` draws the same lists into an RGBA
  * buffer (golden images, `flagstone map render --effects`). Nothing here
@@ -44,6 +44,7 @@ export interface EffectCircle extends ItemBase {
   readonly soft?: boolean;
 }
 
+/** A straight line between two points, in the slot's units. */
 export interface EffectLine extends ItemBase {
   readonly kind: 'line';
   readonly x1: number;
@@ -67,6 +68,7 @@ export interface EffectSprite extends ItemBase {
   readonly tint?: EffectColor;
 }
 
+/** One shape or sprite an effect layer draws. */
 export type EffectItem = EffectRect | EffectCircle | EffectLine | EffectSprite;
 
 /** A light: brightens the darkness overlay around a point, in tiles. */
@@ -144,6 +146,7 @@ export interface ComputedEffects {
   readonly screen: readonly EffectItem[];
 }
 
+/** A frame without effects. */
 export const NO_EFFECTS: ComputedEffects = { floor: 0, world: [], light: null, screen: [] };
 
 /** Multiplies two colours channel by channel. */

@@ -3,7 +3,7 @@ import { inventory } from '@flagstone-engine/inventory';
 import { GroundItem } from '@flagstone-engine/inventory/shared';
 import type { EntityId } from '@flagstone-engine/schema';
 import { worldSync } from '@flagstone-engine/server';
-import { defineScript, Position } from '@flagstone-engine/sim';
+import { defineScript, MovedEvent, Position } from '@flagstone-engine/sim';
 import { stats } from '@flagstone-engine/stats';
 import { LeveledUp } from '@flagstone-engine/stats/shared';
 import { asciiGame, startGame } from '@flagstone-engine/testkit';
@@ -70,7 +70,7 @@ const ALL = (cfg: Record<string, unknown> = {}) => [
 ];
 
 describe('npc module', () => {
-  it('starts when a spawner NPC placed at boot has an onSpawn script that uses the npc API (public #19)', async () => {
+  it('starts when a spawner NPC placed at boot has an onSpawn script that uses the npc API (flagstone-engine#19)', async () => {
     seen.length = 0;
     const { instance, api } = await game([[npc, { thinkMs: 100 }]], files({ onSpawn: 'test:pair' }, { count: 2 }));
     expect(api.list(instance)).toHaveLength(2);
@@ -133,7 +133,7 @@ describe('npc module', () => {
     world.close();
   });
 
-  it('never wanders onto or through a portal, so it stays on its map (#79)', async () => {
+  it('never wanders onto or through a portal, so it stays on its map', async () => {
     const f: Record<string, unknown> = files({ behaviour: { wander: 2, wanderChance: 1 } }, { count: 1, radius: 0 });
     // A wall of portals east of the rat's home: every tile east of x=12 lies beyond one.
     f['content/maps/map/entities.json'] = [
@@ -165,7 +165,7 @@ describe('npc module', () => {
   });
 
   for (const seed of [1, 2, 3, 4, 5])
-    it(`seed ${seed}: crowded wanderers re-planned around each other stay off a portal (public #7)`, async () => {
+    it(`seed ${seed}: crowded wanderers re-planned around each other stay off a portal (flagstone-engine#7)`, async () => {
       const f: Record<string, unknown> = files({ behaviour: { wander: 2, wanderChance: 1 } }, { count: 0 });
       f['content/maps/map/entities.json'] = [
         { id: 'door', type: 'portal', x: 12, y: 6, props: { to: { map: 'test:cave', x: 1, y: 1 } } },
@@ -192,7 +192,7 @@ describe('npc module', () => {
       world.close();
     });
 
-  it('never spawns an NPC on a portal, even when the tiles around it are taken (public #7)', async () => {
+  it('never spawns an NPC on a portal, even when the tiles around it are taken (flagstone-engine#7)', async () => {
     const f: Record<string, unknown> = files({}, { count: 0 });
     f['content/maps/map/entities.json'] = [
       { id: 'door', type: 'portal', x: 12, y: 6, props: { to: { map: 'test:cave', x: 1, y: 1 } } },
@@ -252,7 +252,7 @@ describe('npc module', () => {
     world.close();
   });
 
-  it('does not replace dead NPCs with respawn: false, but each new copy of the map has them (#153)', async () => {
+  it('does not replace dead NPCs with respawn: false, but each new copy of the map has them', async () => {
     const { world, instance, api } = await game(ALL(), files({}, { respawn: false }));
     const c = world.server.modules.use('combat');
     c.damage(null, api.list(instance)[0] as EntityId, 1000);
@@ -283,7 +283,7 @@ describe('npc module', () => {
     world.close();
   });
 
-  it('spawns an NPC at a given level, without a level-up (#154)', async () => {
+  it('spawns an NPC at a given level, without a level-up', async () => {
     const { world, instance, api } = await game(ALL(), files({ level: 2, attributes: { agility: 3 } }));
     const s = world.server.modules.use('stats');
     const ups: unknown[] = [];
@@ -324,7 +324,7 @@ describe('npc module', () => {
     world.close();
   });
 
-  it('runs onThink on every think with the current state, also in a fight (#77)', async () => {
+  it('runs onThink on every think with the current state, also in a fight', async () => {
     thoughts.length = 0;
     const { world, instance, api } = await game(
       ALL(),
@@ -353,6 +353,73 @@ describe('npc module', () => {
     const admin = { accountId: null, name: 'console', role: 'admin' } as const;
     expect(world.server.runCommand('npc:spawn test:rat 3 3', admin)).toMatchObject({ ok: true });
     expect(api.list(instance)).toHaveLength(2);
+    world.close();
+  });
+
+  // A bridge, 6 long, between two banks. NPCs walk over it both ways, on a loop.
+  const bridge = async (rows: readonly number[], count: number) => {
+    const map = Array.from({ length: 15 }, (_, y) =>
+      Array.from({ length: 60 }, (_, x) =>
+        x === 0 || y === 0 || x === 59 || y === 14 || (x >= 28 && x <= 33 && !rows.includes(y)) ? '#' : '.',
+      ).join(''),
+    );
+    const patrol = [
+      { x: 20, y: 7 },
+      { x: 40, y: 7 },
+      { x: 55, y: 7 },
+    ];
+    const world = await startGame(
+      asciiGame(map, {
+        config: { modules: [[npc, {}]], server: { lingerMs: 0 } },
+        files: {
+          'content/sprites/rat.sprite.json': files()['content/sprites/rat.sprite.json'],
+          'content/npcs/porter.json': { name: 'Porter', sprite: 'test:rat', behaviour: { patrol, leash: 100 } },
+        },
+      }),
+    );
+    const instance = world.instance();
+    if (instance === undefined) throw new Error('no instance');
+    const api = world.server.modules.use('npc');
+    const porters = Array.from({ length: count }, (_, i) =>
+      api.spawn(instance, 'test:porter' as never, { x: 5 + (i % 5), y: 5 + Math.floor(i / 5), floor: 0 }),
+    );
+    const crossed = new Map<number, number>();
+    world.server.world.onEvent(MovedEvent, (_i, e) => {
+      if (e.x === 31) crossed.set(e.entity, (crossed.get(e.entity) ?? 0) + 1);
+    });
+    return { world, instance, crossings: () => porters.map((p) => crossed.get(p ?? 0) ?? 0) };
+  };
+
+  it.each([
+    ['one tile', [7]],
+    ['two tiles', [7, 8]],
+  ])('a column of NPCs crosses a bridge %s wide both ways without jamming', async (_width, rows) => {
+    const { world, crossings } = await bridge(rows, 20);
+    await world.advance({ seconds: 120 });
+    const before = crossings();
+    await world.advance({ seconds: 120 });
+    // Everyone still crosses, after the two directions have met many times.
+    for (const [i, n] of crossings().entries()) expect(n - (before[i] ?? 0)).toBeGreaterThanOrEqual(2);
+    world.close();
+  });
+
+  it('never walks through a player, who can hold a bridge', async () => {
+    const { world, instance, crossings } = await bridge([7], 5);
+    const ada = await world.bot('ada');
+    instance.requestTransfer(ada.self().id as EntityId, { map: instance.mapId, x: 30, y: 7, floor: 0 });
+    await world.advance({ seconds: 60 });
+    expect(ada.self()).toMatchObject({ x: 30, y: 7 });
+    expect(crossings()).toEqual([0, 0, 0, 0, 0]);
+    world.close();
+  });
+
+  it('goes on past a patrol point where somebody stands', async () => {
+    const { world, instance, crossings } = await bridge([7, 8], 5);
+    const ada = await world.bot('ada');
+    instance.requestTransfer(ada.self().id as EntityId, { map: instance.mapId, x: 40, y: 7, floor: 0 });
+    await world.advance({ seconds: 90 });
+    expect(ada.self()).toMatchObject({ x: 40, y: 7 });
+    for (const n of crossings()) expect(n).toBeGreaterThanOrEqual(2);
     world.close();
   });
 });

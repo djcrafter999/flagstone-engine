@@ -1,5 +1,5 @@
 import type { EntityId, MapId } from '@flagstone-engine/schema';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createWorld, type InstanceRequest, Position, spawnCharacter } from '../src/index.ts';
 import { asciiGame, START_MAP } from './fixture.ts';
 
@@ -45,6 +45,27 @@ function setup() {
 }
 
 describe('instance policies', () => {
+  it('finds the instance of an entity without going through them all', () => {
+    const t = setup();
+    const a = t.spawn('char:1', 2);
+    const here = t.world.instances.create(CAVE, 'far');
+    const item = here.entities.create();
+    const list = vi.spyOn(t.world.instances, 'list');
+    expect(t.world.instanceOf(a)).toBe(t.town);
+    expect(t.world.instanceOf(item)).toBe(here);
+    expect(list).not.toHaveBeenCalled();
+    // Moved to another store, destroyed, and gone with its instance.
+    const moved = here.entities.extract(item);
+    expect(t.world.instanceOf(item)).toBeUndefined();
+    t.town.entities.adopt(item, moved);
+    expect(t.world.instanceOf(item)).toBe(t.town);
+    t.town.entities.destroy(item);
+    expect(t.world.instanceOf(item)).toBeUndefined();
+    const left = here.entities.create();
+    t.world.instances.release(CAVE, 'far');
+    expect(t.world.instanceOf(left)).toBeUndefined();
+  });
+
   it('a portal asks the target map policy for the instance key', () => {
     const t = setup();
     const a = t.spawn('char:1', 2);

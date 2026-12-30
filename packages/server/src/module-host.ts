@@ -113,7 +113,10 @@ export interface ServerContext<M extends ModuleDef> extends ModuleAccess {
    * Deterministic; return `'shared'` to send it to the shared instance.
    */
   instancePolicy(name: keyof NonNullable<M['instancePolicies']> & string, resolve: InstancePolicy): void;
-  /** Runs after a map instance is created (a policy asked for a new key); not for the shared instances made at boot. */
+  /**
+   * Runs after a map instance is created (a policy asked for a new key); not for the shared instances made at
+   * boot. On a map with `persistence`, what was saved under that key is already in it.
+   */
   onInstanceCreated(listener: (instance: MapInstance) => void): void;
   /** Runs before an instance is released (`world.instances.release`); its entities are still in it. */
   onInstanceReleased(listener: (instance: MapInstance) => void): void;
@@ -220,6 +223,7 @@ export class ModuleSetupError extends Error {
   }
 }
 
+/** What the server gives its modules to work with. */
 export interface ModuleHostOptions {
   readonly project: Project;
   readonly world: World;

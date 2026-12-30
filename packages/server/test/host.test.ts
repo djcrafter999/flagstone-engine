@@ -1,4 +1,5 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { connectBot } from '@flagstone-engine/bots';
@@ -12,16 +13,18 @@ afterEach(async () => {
   for (const h of hosts.splice(0)) await h.close();
 });
 
-async function start(options: { connectionsPerIp?: number; trustProxy?: boolean } = {}) {
-  const config =
-    options.connectionsPerIp === undefined ? {} : { server: { connectionsPerIp: options.connectionsPerIp } };
+async function start(options: { connectionsPerIp?: number; trustProxy?: boolean; name?: string; title?: string } = {}) {
+  const config = {
+    ...(options.connectionsPerIp === undefined ? {} : { server: { connectionsPerIp: options.connectionsPerIp } }),
+    ...(options.name === undefined ? {} : { name: options.name }),
+  };
   const project = projectOf(asciiGame(['#######', '#.....#', '#.....#', '#######'], { config }));
   const gameDir = mkdtempSync(join(tmpdir(), 'tw-game-'));
   mkdirSync(join(gameDir, 'content/tilesets'), { recursive: true });
   writeFileSync(join(gameDir, 'content/tilesets/tiles.png'), 'png-bytes');
   writeFileSync(join(gameDir, 'secret.txt'), 'nope');
   const clientDir = mkdtempSync(join(tmpdir(), 'tw-client-'));
-  writeFileSync(join(clientDir, 'index.html'), '<!doctype html><title>client</title>');
+  writeFileSync(join(clientDir, 'index.html'), `<!doctype html><title>${options.title ?? 'client'}</title>`);
   const host = await startHost({
     server: new GameServer({ project }),
     gameDir,
@@ -48,6 +51,15 @@ describe('startHost', () => {
     expect((await get('/game/assets/..%2F..%2Fetc%2Fpasswd')).status).toBe(404);
     expect(await (await get('/')).text()).toContain('<title>client</title>');
     expect((await get('/../../etc/passwd')).status).toBe(404);
+  });
+
+  it("puts the game's name in the built client's title, escaped", async () => {
+    const host = await start({ title: 'Flagstone', name: "Tom & <b>Jerry</b> $& $'" });
+    for (const path of ['/', '/index.html']) {
+      const res = await fetch(`${host.url}${path}`);
+      expect(res.headers.get('content-type')).toContain('text/html');
+      expect(await res.text()).toBe("<!doctype html><title>Tom &amp; &lt;b&gt;Jerry&lt;/b&gt; $&amp; $'</title>");
+    }
   });
 
   it('sends security headers with every response', async () => {
@@ -93,6 +105,21 @@ describe('startHost', () => {
       for (const ws of sockets) ws.close();
     }
   });
+
+  it('stops within a moment while a client holds on to its connection', async () => {
+    const host = await start();
+    hosts.splice(hosts.indexOf(host), 1);
+    const socket = connect(host.port, '127.0.0.1');
+    const ended = new Promise((done) => socket.once('close', done));
+    socket.on('error', () => {});
+    // A request that never finishes, as a waiting page's kept connection looks to the server.
+    await new Promise<void>((done) => socket.write('GET /health HTTP/1.1\r\nhost: x\r\n', () => done()));
+    await fetch(`${host.url}/health`);
+    const before = performance.now();
+    await host.close();
+    expect(performance.now() - before).toBeLessThan(5000);
+    await ended;
+  }, 15_000);
 
   it('two bots over real WebSockets see each other move', async () => {
     const host = await start();

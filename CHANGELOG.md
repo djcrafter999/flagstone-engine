@@ -6,6 +6,146 @@ come with upgrade notes.
 
 ## Unreleased
 
+## 1.5.0 - 2026-12-30
+
+- Fixed: the browser tab and the login page's heading show the game's `name`
+  from its config instead of "Flagstone", in `dev` and `start`. A client
+  that sets `document.title` itself keeps working and can drop that line.
+- Fixed (`parties`, `guilds`): in a game without the chat module, a refused
+  invitation or other party or guild action showed nothing. The reason now
+  shows in the party or guild window, or over the player while that window is
+  closed. The party window mentions `/p` only with chat.
+- Added (`shops`): the shop window has "Sell all" for a stack of more than one,
+  and "Buy 10" for items that stack (fewer when a stack holds fewer or fewer
+  are left). "For sale" is left out when a shop has no stock.
+- Added: Escape closes the open window that opened last, one per press, unless
+  the player is typing. Closing a shop, trade, dialogue or container this way
+  works like its x. **Upgrading:** what a module binds to Escape, such as
+  clearing the combat target, now runs only when no window is open. A game
+  that closes windows on Escape itself can drop that code. `PanelHost` has
+  `closeNewest()`.
+- Added: `minTiles: { across, down }` in `flagstone.config.ts`, the fewest
+  tiles a screen shows (default 12 each, the zoom of earlier versions). With
+  32 px tiles, `across: 40` keeps zoom 1 at 1366x768. The zoom is never below
+  1, so a small window can show fewer. `flagstone validate` warns (`TW1079`)
+  when it is wider than `viewRadius` reaches. `fitZoom` takes the least tiles
+  down as a fifth argument.
+- Fixed: a new character could get the ID of a deleted one, and with it
+  what modules keep by character, such as its building plot or its private
+  map copy. IDs are never used again. **Upgrading:** the server migrates the
+  database when it starts; older versions then refuse it, so take a backup
+  first (`flagstone db backup`).
+- Fixed: a persistent map copy that was made again gave modules'
+  `instance:created` listeners an empty world, so one that places its things
+  only when they are missing placed them twice, beside the saved ones. The
+  saved entities are now there first.
+- Fixed (`npc`): NPCs patrolling both ways over a narrow bridge jammed for
+  good after about a minute. Two NPCs that each want the other's tile now
+  trade places. They never pass through a player or an NPC that stands still
+  on purpose. A patrol point somebody stands on counts as reached from the
+  tile beside it.
+- Fixed (`parties`): in a game without the stats module, every party member
+  showed "Lv 1" and an empty health bar. The frames and the party window now
+  show only names there.
+- Fixed (`ui`): the white text on the login page's and character list's
+  buttons was hard to read. The blue and red buttons are darker now, 4.9 and
+  5.0 to 1. Links and errors keep their colours. **Upgrading:** a game that
+  sets `--tw-ui-accent` or `--tw-ui-danger` looks as before. A game that only
+  reads them in its own styles must add a default, such as
+  `var(--tw-ui-accent, #6a8cff)`, because the kit no longer sets them.
+- Fixed (`client`): in a page narrower than about 700 px the chat covered the
+  hotbar, so its skills could not be clicked. The chat now sits above it
+  there. Wide pages look as before.
+- Fixed: phones laid the game's page out 980 px wide and shrank it, so text
+  was about 5 px high. The page now uses the phone's real width.
+  **Upgrading:** a phone held upright is about 390 px wide and shows 12 tiles
+  across, and open windows can cover each other there. Check your game's own
+  windows at that size.
+- Docs: every public export now has a comment that says what it is for, so
+  editors show it on hover. 241 older ones had none.
+- Docs: the deployment guide's restore steps did not restore the backup after a
+  crash: SQLite played the old database's `-wal` file back into it. The steps
+  now delete the `-wal` and `-shm` files first and give the copy to the user
+  the game runs as (with Docker it belonged to root, and every login failed).
+  A mistyped backup name deletes nothing. **Upgrading:** nothing to change in a game, but if you kept
+  a copy of the old steps, replace it.
+- Fixed: a planned stop of the server (an update, a restart, the `shutdown`
+  command) put every player out until they reloaded the page. The page now
+  waits and reconnects, as after a crash, and players come back with the
+  character they played. If the server comes back with other content or client
+  code, the page loads again and players choose their character.
+- Fixed: after a reconnect the walking keys could stay dead when one had been
+  pressed while the connection was down.
+- Fixed (`ui`): "Back to characters", pressed while the server was down, hung
+  on "Loading...". The page now says that the game could not be loaded and has
+  a "Try again" button. `startClient` rejects in that case and leaves nothing
+  in the page.
+- Fixed: open browser connections could hold up the server's stop. They are
+  now closed after a second.
+- Fixed (`stats`): logging in cut health, mana and other resources to the
+  maximum without gear or bonuses of other modules. A character now comes back
+  with what it left with, up to its maximum once every module's
+  `onPlayerEnter` has run. **Upgrading:** a module that gives a bonus to a
+  maximum should add it in `onPlayerEnter`; a game that put the lost health
+  back itself can drop that.
+- Fixed: Enter opened the chat instead of pressing the button that had the
+  keyboard focus, and so did any key a module binds. Enter and Space now press
+  the focused button or link, and no binding runs then. After a mouse click on
+  a button both keys still belong to the game. **Upgrading:** a game that
+  handled Enter on its own buttons to get around this can drop that code.
+- Fixed (`stats`): the default `mana` never came back from 0, though it
+  regenerated from any other value. It now does, 1 a second.
+  **Upgrading:** in a game that uses the default `resources`, a caster who
+  runs dry recovers, so check the balance of your fights again. To keep the
+  old behaviour, set `resources` in the stats config yourself and leave
+  `regenWhenEmpty` out of `mana`: `health: { base: 40, perLevel: 10, from:
+  { stamina: 4 }, regenPerSecond: 1, public: true, color: '#e04848' }` and
+  `mana: { base: 20, perLevel: 5, from: { intellect: 3 }, regenPerSecond: 1,
+  color: '#4a7be0' }` are the defaults. A game with its own `resources` sees
+  no change; the option itself is still `false` unless you set it.
+- Fixed: finding the map copy an entity is in took longer with every open
+  copy, so parties in private copies could slow the server down. With 60
+  players in 15 parties and 30 copies, the slowest 1% of ticks went from
+  13 ms to 4 ms. `world.instances.of(entity)` is the look-up behind
+  `world.instanceOf`.
+- Fixed (`client`): a window taller than the page could not be scrolled and
+  covered the hotbar. A window now ends above the HUD elements under it, and
+  its content scrolls below its title.
+- Fixed (`client`): the "Playing as" line covered the bottom of the chat
+  input, or of the hotbar on a phone. The chat and the hotbar now sit above
+  it, also when it wraps. `new PanelHost(container, status)` takes the line.
+- Fixed (`parties`, `guilds`): after Enter in a name box the walking keys
+  typed into it, and Escape did not leave it. Both now give the keys back to
+  the game, as in the chat.
+- Fixed (`parties`, `guilds`): in a narrow page the Invite and Create buttons
+  stuck out of their windows.
+- Fixed (`building`): the build window showed the IDs of the items something
+  costs. It now shows their names.
+- Fixed (`client`): after the server stalled, `ctx.clock()` and an effect
+  frame's `serverMs` stayed ahead by the length of the stall until the player
+  connected again, so countdowns and effects were off. They are right again
+  within about a second of the server's next messages. After a stall the
+  clock can go back; otherwise it still only runs forward.
+- Fixed (`renderer-pixi`): effect layers drew out of order in the browser
+  when shapes and sprites mixed, for example a sprite that appeared late over
+  a shape of a higher layer. They now draw by `order`, as in `map render`.
+  **Upgrading:** if your layers looked right only because of the old
+  behaviour, check their `order`.
+- Fixed (`audio`): a positional sound at an entity the player's client does
+  not have (out of view) played at full volume. It is now silent.
+  **Upgrading:** to have such a sound heard, play it at a tile, within its
+  `range`.
+- Fixed (`chat`): with `global: false` or `whisper: false` the tab, the slash
+  words and the line in `/help` stayed. They are gone, and a module's channel
+  can use the words, such as `/g`.
+- Fixed (`chat`): speech over a head stopped at 40 characters. It now wraps,
+  up to 6 lines, ends in "..." if there is more, and stays longer.
+- Fixed (`bots`): the 21st new bot at a server was refused with "too many
+  failed logins". `connectBot` and `authenticate` now register first and log
+  in when the name is taken.
+- Docs: the bots example in the authoring guide used an option that does not
+  exist (`user` instead of `name`).
+
 ## 1.4.0 - 2026-12-25
 
 - Fixed (`dialogue`): a double click on an answer, or a click that arrives
@@ -217,9 +357,9 @@ come with upgrade notes.
 - Fixed: `flagstone build` (and, more rarely, other commands) could
   finish its work and then never exit on Node 24, a bug in Node's exit
   (nodejs/node#64274). The CLI now turns off the V8 compilers whose
-  background jobs cause it (decision 0069).
+  background jobs cause it.
 - The browser tests wait for the game instead of fixed times, and on CI
-  retry a failed test once and report it as flaky (decision 0070).
+  retry a failed test once and report it as flaky.
 
 ## 1.1.1 - 2026-12-15
 

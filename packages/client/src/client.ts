@@ -50,8 +50,10 @@ import {
   tileTable,
 } from './presentation.ts';
 import type { Renderer } from './renderer.ts';
+import { ServerClock } from './server-clock.ts';
 import { type ClientMapInfo, mapInfo, TilePropertyIndex } from './world-view.ts';
 
+/** What the browser client starts with. */
 export interface StartClientOptions {
   /** Element that receives the canvas and status line. */
   readonly container: HTMLElement;
@@ -67,7 +69,7 @@ export interface StartClientOptions {
   readonly lobby?: LobbyListener;
   /** Server origin; defaults to the page's. */
   readonly serverUrl?: string;
-  /** The game config's `modules` list; their client parts are set up (decision 0029). */
+  /** The game config's `modules` list; their client parts are set up. */
   readonly modules?: readonly unknown[];
   /** Shows frame times in a corner. Default: when the page URL has `?stats`. */
   readonly stats?: boolean;
@@ -123,17 +125,29 @@ interface StepSeen {
  * The browser runtime: connects with a session token, mirrors the world, draws it
  * through the Renderer, and turns WASD/arrows and clicks into intents.
  */
+/** The keys that press a focused button or link. */
+const PRESS_KEYS: ReadonlySet<string> = new Set(['Enter', 'NumpadEnter', 'Space']);
+
+/** The button or link that an event is on, if any. */
+function pressable(target: EventTarget | null): Element | null {
+  return target instanceof Element ? target.closest('button, a[href], [role="button"], summary') : null;
+}
+
 /** How often held keys are checked between frames and messages. */
 const KEY_PUMP_MS = 20;
 /** How many recent intent round trips set how early held keys send. */
 const ROUND_TRIP_SAMPLES = 5;
 
+/**
+ * The running browser client: connection, world state, input, camera and module parts. Made by
+ * `startClient`.
+ */
 export class GameClient {
   readonly mirror = new WorldMirror();
   state: ClientState = 'loading';
   private ws: WebSocket | null = null;
   private codecName: CodecName = 'bin';
-  /** A new codec per connection: the binary codec remembers keys (decision 0048). */
+  /** A new codec per connection: the binary codec remembers keys. */
   private codec: Codec<ClientMessage, ServerMessage> = clientCodec('bin');
   private content: ClientContent | null = null;
   private readonly renderer: Renderer;
@@ -166,7 +180,7 @@ export class GameClient {
   private blocking = new Set<number>();
   /** `moveCost` of the current map's global tile IDs that have one other than 1. */
   private moveCosts = new Map<number, number>();
-  /** The local player's steps drawn before the server confirms them (decision 0049). */
+  /** The local player's steps drawn before the server confirms them. */
   private readonly predictor = new MovePredictor();
   private character = '';
   private lobby: LobbyListener = {};
@@ -176,8 +190,17 @@ export class GameClient {
   private wsUrl: URL | null = null;
   /** Set by `kick` or a fatal error: the server does not want this client back. */
   private kicked = false;
+  /** The server said that it stops (an update, a restart): the client waits for it. */
+  private restarting = false;
+  /** Where the content came from and its text, to see whether a restarted server has another. */
+  private contentUrl: URL | null = null;
+  private contentText = '';
+  /** The character chosen last, chosen again when a new connection starts without one in the world. */
+  private selected: number | null = null;
+  private characters: readonly CharacterSummary[] = [];
   private retries = 0;
   private stopped = false;
+  private rendererReady = false;
   private panels: PanelHost | null = null;
   private readonly moduleApis = new Map<string, unknown>();
   private readonly decorators: ((e: EntityView) => Decoration | undefined)[] = [];
@@ -194,8 +217,7 @@ export class GameClient {
   private readonly tileProps = new TilePropertyIndex(this.mirror, () => this.content);
   private readonly frameTimes: number[] = [];
   private frameCursor = 0;
-  /** Server time minus `performance.now()`, the largest seen (the least delayed message); see `clock`. */
-  private clockOffset = Number.NEGATIVE_INFINITY;
+  private readonly serverClock = new ServerClock();
   private instanceKey = '';
   /** Where each drawn entity was drawn in the last frame (between tiles while stepping). */
   private readonly drawnAt = new Map<number, { x: number; y: number; floor: number }>();
@@ -219,8 +241,9 @@ export class GameClient {
   async start(options: StartClientOptions): Promise<void> {
     const base = new URL(options.serverUrl ?? window.location.href);
     this.setState('loading', 'Loading...');
-    const response = await fetch(new URL('/game/content.json', base));
-    const parsed = ClientContentSchema.safeParse(await response.json());
+    this.contentUrl = new URL('/game/content.json', base);
+    this.contentText = await fetchText(this.contentUrl);
+    const parsed = ClientContentSchema.safeParse(JSON.parse(this.contentText));
     if (!parsed.success) {
       this.setState('closed', 'The server sent content this client cannot read.');
       return;
@@ -230,6 +253,7 @@ export class GameClient {
     this.character = options.character ?? '';
     this.lobby = options.lobby ?? {};
     await this.renderer.init(this.container);
+    this.rendererReady = true;
     await this.renderer.loadAssets(content.tileSize, content.tilesets, content.sprites);
     this.setupModules(options.modules ?? []);
     this.bindInput();
@@ -239,7 +263,7 @@ export class GameClient {
     const codec =
       options.codec ?? (new URLSearchParams(window.location.search).get('codec') === 'json' ? 'json' : 'bin');
     wsUrl.searchParams.set('codec', codec);
-    // `?lag=300` in the page URL: a `flagstone dev` server delays this connection's frames (decision 0049).
+    // `?lag=300` in the page URL: a `flagstone dev` server delays this connection's frames.
     const lag = new URLSearchParams(window.location.search).get('lag');
     if (lag !== null && /^\d+$/.test(lag)) wsUrl.searchParams.set('lag', lag);
     this.codecName = codec;
@@ -299,7 +323,7 @@ export class GameClient {
    */
   private connect(): void {
     const content = this.content;
-    if (this.wsUrl === null || content === null) return;
+    if (this.stopped || this.wsUrl === null || content === null) return;
     this.setState('connecting', this.retries === 0 ? 'Connecting...' : 'Reconnecting...');
     const ws = new WebSocket(this.wsUrl);
     ws.binaryType = 'arraybuffer';
@@ -316,11 +340,48 @@ export class GameClient {
         if (this.state !== 'closed') this.setState('closed', `Disconnected${event.reason ? `: ${event.reason}` : ''}.`);
         return;
       }
-      const delay = Math.min(8000, 500 * 2 ** this.retries);
-      this.retries++;
-      this.setState('connecting', `Connection lost. Reconnecting in ${Math.ceil(delay / 1000)} s...`);
-      setTimeout(() => this.connect(), delay);
+      this.retryLater();
     });
+  }
+
+  private retryLater(): void {
+    const delay = Math.min(8000, 500 * 2 ** this.retries);
+    this.retries++;
+    const why = this.restarting ? 'The server is restarting' : 'Connection lost';
+    this.setState('connecting', `${why}. Reconnecting in ${Math.ceil(delay / 1000)} s...`);
+    setTimeout(() => void this.reconnect(), delay);
+  }
+
+  /**
+   * Connects again. A server that stopped on purpose may come back with an update, which this page's
+   * code and content do not fit, so the page then loads again instead.
+   */
+  private async reconnect(): Promise<void> {
+    if (this.stopped) return;
+    if (this.restarting) {
+      let updated: boolean;
+      try {
+        updated = await this.gameUpdated();
+      } catch {
+        if (!this.stopped) this.retryLater();
+        return;
+      }
+      if (this.stopped) return;
+      if (updated) {
+        window.location.reload();
+        return;
+      }
+    }
+    this.connect();
+  }
+
+  /** Whether the server now has other content, or a page that loads other scripts. Throws while it is down. */
+  private async gameUpdated(): Promise<boolean> {
+    if (this.contentUrl === null) return false;
+    if ((await fetchText(this.contentUrl)) !== this.contentText) return true;
+    const scripts = [...document.querySelectorAll('script[type="module"][src]')].map((s) => s.getAttribute('src'));
+    const page = await fetchText(new URL(window.location.pathname, window.location.href));
+    return scripts.some((src) => src !== null && !page.includes(src));
   }
 
   stop(): void {
@@ -328,7 +389,8 @@ export class GameClient {
     cancelAnimationFrame(this.frameHandle);
     clearInterval(this.keyTimer);
     this.ws?.close();
-    this.renderer.destroy();
+    // A renderer that never started (the content did not load) has nothing to take down.
+    if (this.rendererReady) this.renderer.destroy();
     this.panels?.destroy();
     this.status.remove();
   }
@@ -355,7 +417,7 @@ export class GameClient {
     );
     for (const p of problems) console.error(`${p.code} ${p.path}: ${p.message} Fix: ${p.fix}`);
     if (modules.length === 0) return;
-    const panels = new PanelHost(this.container);
+    const panels = new PanelHost(this.container, this.status);
     this.panels = panels;
     for (const m of modules) {
       const def = m.def;
@@ -513,10 +575,12 @@ export class GameClient {
   }
 
   selectCharacter(id: number): void {
+    this.selected = id;
     this.send({ t: 'selectCharacter', id });
   }
 
   private chooseCharacter(characters: readonly CharacterSummary[]): void {
+    this.characters = characters;
     if (this.character === '') {
       this.setState('lobby', 'Choose a character.');
       this.lobby.characters?.(this.account, characters);
@@ -540,17 +604,24 @@ export class GameClient {
     this.mirror.apply(message);
     if (this.content !== null && (message.t === 'enter' || message.t === 'delta' || message.t === 'pong')) {
       const tick = message.t === 'pong' ? message.serverTick : message.tick;
-      this.clockOffset = Math.max(this.clockOffset, (tick * 1000) / this.content.tickRate - performance.now());
+      this.serverClock.sample((tick * 1000) / this.content.tickRate, performance.now());
     }
     switch (message.t) {
       case 'welcome':
         this.retries = 0;
+        this.restarting = false;
+        // An answer that the old connection still owed never comes; keys would wait for it for good.
+        this.awaiting = null;
         // A new server (restart) counts ticks from its own start.
-        this.clockOffset = (message.serverTick * 1000) / (this.content?.tickRate ?? 20) - performance.now();
+        this.serverClock.reset((message.serverTick * 1000) / (this.content?.tickRate ?? 20), performance.now());
         this.account = message.account;
         this.predictor.clear();
         this.container.dataset.serverModules = message.modules.map((m) => m.id).join(',');
-        if (message.resumed === null) this.chooseCharacter(message.characters);
+        if (message.resumed !== null) this.selected = message.resumed;
+        else if (message.characters.some((c) => c.id === this.selected)) {
+          this.characters = message.characters;
+          this.send({ t: 'selectCharacter', id: this.selected ?? 0 });
+        } else this.chooseCharacter(message.characters);
         break;
       case 'characters':
         this.chooseCharacter(message.characters);
@@ -594,10 +665,22 @@ export class GameClient {
           this.kicked = true;
           this.setState('closed', `${message.code}: ${message.message}`);
           this.lobby.closed?.(message.code, message.message);
-        } else if (this.state === 'lobby') this.lobby.error?.(message.code, message.message);
-        else if (this.state !== 'playing') this.setState('closed', `${message.code}: ${message.message}`);
+        } else if (this.state === 'lobby') {
+          this.selected = null;
+          this.lobby.error?.(message.code, message.message);
+        } else if (this.state === 'connecting' && this.character === '' && this.selected !== null) {
+          // The character could not come back by itself (a full map): show the characters and why.
+          this.selected = null;
+          this.chooseCharacter(this.characters);
+          this.lobby.error?.(message.code, message.message);
+        } else if (this.state !== 'playing') this.setState('closed', `${message.code}: ${message.message}`);
         break;
       case 'kick':
+        // A planned stop (an update, a restart) puts nobody out: the close that follows starts the retries.
+        if (message.reason === 'shutdown') {
+          this.restarting = true;
+          break;
+        }
         this.kicked = true;
         this.setState('closed', `Kicked: ${message.reason}.`);
         this.lobby.closed?.('kicked', message.reason);
@@ -608,10 +691,9 @@ export class GameClient {
     this.pumpKeys();
   }
 
-  /** Server time in ms (decision 0047): the latest tick estimate, never behind the page clock's pace. */
+  /** Server time in ms: the latest tick, advanced smoothly in between. */
   clock(): number {
-    const offset = Number.isFinite(this.clockOffset) ? this.clockOffset : 0;
-    return Math.max(0, performance.now() + offset);
+    return this.serverClock.read(performance.now());
   }
 
   private mapChanged(): void {
@@ -627,11 +709,38 @@ export class GameClient {
   }
 
   private bindInput(): void {
+    // A button keeps the focus after a mouse click; the player then goes on with the game, so keys stay the game's.
+    let clicked: Element | null = null;
+    window.addEventListener(
+      'pointerdown',
+      (event) => {
+        clicked = pressable(event.target);
+      },
+      true,
+    );
+    window.addEventListener('focusin', (event) => {
+      if (event.target !== clicked) clicked = null;
+    });
     window.addEventListener('keydown', (event) => {
       if (isTyping(event.target)) return;
+      // Enter and Space press the button or link that the player went to with the keyboard.
+      const target = pressable(event.target);
+      if (target !== null && target !== clicked && PRESS_KEYS.has(event.code)) {
+        // Browsers press a link with Enter only.
+        if (event.code === 'Space' && target instanceof HTMLAnchorElement) {
+          event.preventDefault();
+          if (!event.repeat) target.click();
+        }
+        return;
+      }
       const dir = directionForKey(event.code);
       if (dir === undefined) {
         if (event.repeat || this.state !== 'playing') return;
+        // Escape closes one window at a time; bindings get it once none is open.
+        if (event.code === 'Escape' && this.panels?.closeNewest() === true) {
+          event.preventDefault();
+          return;
+        }
         const handlers = this.bindings.get(event.code) ?? [];
         const panel = this.panels?.key(event.code) ?? false;
         for (const h of handlers) h();
@@ -711,7 +820,7 @@ export class GameClient {
     this.tapped = null;
     this.intent('core:step', { dir });
     this.queuedByKey = step !== null;
-    // Why a key step was or was not predicted, for tests and agents (decision 0049).
+    // Why a key step was or was not predicted, for tests and agents.
     this.container.dataset.prediction = this.predictStep(dir, now, tickMs, mov.data.speedMs, step, seen?.at ?? now);
   }
 
@@ -999,7 +1108,11 @@ export class GameClient {
     for (const id of seen) this.drawn.add(id);
     const view = this.renderer.viewSize();
     if (camera !== null)
-      this.renderer.setCamera(camera.x, camera.y, fitZoom(view.width, view.height, content.tileSize));
+      this.renderer.setCamera(
+        camera.x,
+        camera.y,
+        fitZoom(view.width, view.height, content.tileSize, content.minTiles.across, content.minTiles.down),
+      );
     if (camera !== null) {
       const tx = Math.round(camera.x);
       const ty = Math.round(camera.y);
@@ -1070,9 +1183,21 @@ function spriteIcon(content: ClientContent, spriteId: string, animation: string,
   return canvas;
 }
 
-/** Starts the client in a page. */
+/** The body of a GET; throws when the server cannot be reached or answers with an error. */
+async function fetchText(url: URL): Promise<string> {
+  const response = await fetch(url, { cache: 'no-cache' });
+  if (!response.ok) throw new Error(`${url.pathname} answered ${response.status}.`);
+  return response.text();
+}
+
+/** Starts the client in a page. Throws when the game cannot be loaded, and leaves nothing in the page then. */
 export async function startClient(options: StartClientOptions): Promise<GameClient> {
   const client = new GameClient(options.container, options.renderer);
-  await client.start(options);
+  try {
+    await client.start(options);
+  } catch (error) {
+    client.stop();
+    throw error;
+  }
   return client;
 }

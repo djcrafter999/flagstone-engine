@@ -1,7 +1,7 @@
 import { capture } from '@flagstone-engine/cli';
 
 /**
- * The README clip (`pnpm docs:screenshots`, decision 0073): the player and
+ * The README clip (`pnpm docs:screenshots`): the player and
  * bob, a bot, go out to the rats south of the town hall, kill one together
  * and the player picks up its loot. The browser tests run it too, as a test
  * of real play: every step is a check.
@@ -57,17 +57,38 @@ export const ratFight = capture(async (c) => {
     },
     { timeoutMs: 30_000, message: 'the rat did not die within 30 s' },
   );
-  const fell = bob.see(rat.id) ?? rat;
 
-  // The loot: the rat always drops a tail; the player picks up what lies where it fell.
+  // The loot: the rat always drops a tail; the player picks up all of it. It is found by its owners, not by
+  // where the rat was last seen: on a slow machine the corpse can be gone before the check above looks again.
   const loot = () =>
-    bob
-      .entities()
-      .filter(
-        (e) => e.components['inventory:ground'] !== undefined && Math.abs(e.x - fell.x) + Math.abs(e.y - fell.y) <= 1,
-      );
+    bob.entities().filter((e) => {
+      const ground = e.components['inventory:ground'] as { owners: readonly string[] } | undefined;
+      return ground?.owners.some((name) => name === me || name === 'bob') === true;
+    });
   await c.waitFor(() => loot().length > 0, { message: 'the rat dropped nothing' });
+  // The page can be a moment behind bob, and a click aimed while the view still scrolls misses its tile. So
+  // before each click the page shows the loot that bob sees, and the player has stood still for longer than
+  // a step takes.
+  const dropped = new Set(loot().map((e) => e.name));
+  const pageShowsLoot = async () => {
+    const shown = ((await c.player.attribute('names')) ?? '').split(',').filter((name) => dropped.has(name));
+    const lying = loot().map((e) => e.name);
+    return shown.sort().join() === lying.sort().join();
+  };
+  let stoodAt = '';
+  let stoodSince = 0;
+  const standsStill = async () => {
+    const drawn = (await c.player.attribute('self-drawn')) ?? '';
+    if (drawn !== stoodAt) {
+      stoodAt = drawn;
+      stoodSince = Date.now();
+    }
+    return Date.now() - stoodSince >= 400;
+  };
   for (const item of loot()) {
+    await c.waitFor(async () => (await standsStill()) && (await pageShowsLoot()), {
+      message: `${me} does not stand still and see the loot`,
+    });
     await c.player.click(item.x, item.y);
     await c.waitFor(() => bob.see(item.id) === undefined, {
       message: `${me} did not pick up ${item.name ?? 'the loot'}`,

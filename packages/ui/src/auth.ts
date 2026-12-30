@@ -1,5 +1,6 @@
 import { AuthResponseSchema } from '@flagstone-engine/protocol';
 
+/** The answer to a login or registration: a session token, or a code and a message to show. */
 export type AuthOutcome =
   | { readonly ok: true; readonly token: string }
   | { readonly ok: false; readonly code: string; readonly message: string };
@@ -49,6 +50,7 @@ export interface TokenStore {
   clear(): void;
 }
 
+/** Keeps the session token in the browser's `localStorage`, so a reload stays logged in. */
 export function localTokenStore(storage: Storage = window.localStorage): TokenStore {
   return {
     get: () => storage.getItem(TOKEN_KEY),

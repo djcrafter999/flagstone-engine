@@ -44,6 +44,7 @@ export function variantsOf(schema: JsonSchema): JsonSchema[] {
   return Array.isArray(list) ? list.filter(isRecord) : [];
 }
 
+/** What kind of value a schema describes, to choose its form field. `any` when it doesn't say. */
 export function kindOf(schema: JsonSchema): SchemaKind {
   if ('const' in schema) return 'const';
   if (Array.isArray(schema['enum'])) return 'enum';

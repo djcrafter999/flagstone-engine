@@ -20,14 +20,14 @@ import { newAdminToken, writeAdminFile } from './server-tools.ts';
 
 export const BUILD_USAGE = `Usage: flagstone build [dir] [--out <dir>] [--json]
 
-Builds the game's browser client for \`flagstone start\` (decision 0050):
+Builds the game's browser client for \`flagstone start\`:
 the app with the game's client modules, into <dir>/dist/client (or --out).
 Run it after every change to the config, modules or engine version; content
 and maps are served from the game folder and need no build.`;
 
 export const START_USAGE = `Usage: flagstone start [dir] [options]
 
-Runs the game as a production server (decision 0050): no file watching, no
+Runs the game as a production server: no file watching, no
 \`?name=\` logins, no editor shortcuts. Build the client first with
 \`flagstone build\`. Stops cleanly on SIGTERM or Ctrl+C (saves first).
 

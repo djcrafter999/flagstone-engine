@@ -39,6 +39,7 @@ const MemberSchema = z.strictObject({
   /** On the same map as you. */
   near: z.boolean(),
 });
+/** A party member as the frames and the party window show them. */
 export type PartyMember = z.output<typeof MemberSchema>;
 
 const PartyViewSchema = z.strictObject({
@@ -47,6 +48,7 @@ const PartyViewSchema = z.strictObject({
   members: z.array(MemberSchema),
   loot: z.enum(['ffa', 'roundRobin']),
 });
+/** The party as its members see it: `leader` and `members` are entity IDs with their data. */
 export type PartyView = z.output<typeof PartyViewSchema>;
 
 /** The player's party for the frames (null: none). Sent to its owner. */
@@ -68,6 +70,7 @@ export const AnswerIntent = defineIntent({
   name: 'parties:answer',
   schema: z.strictObject({ entity: z.number().int(), accept: z.boolean() }),
 });
+/** Leave your party. */
 export const LeaveIntent = defineIntent({ name: 'parties:leave', schema: z.strictObject({}) });
 /** Leader only. */
 export const KickIntent = defineIntent({ name: 'parties:kick', schema: z.strictObject({ entity: z.number().int() }) });
@@ -83,11 +86,13 @@ export const PartyInvited = defineEvent({
   schema: z.strictObject({ from: z.number(), name: z.string(), to: z.number() }),
   broadcast: false,
 });
+/** A player joined a party. A new party emits it for the inviter too. */
 export const PartyJoined = defineEvent({
   name: 'parties:joined',
   schema: z.strictObject({ party: z.number(), entity: z.number() }),
   broadcast: false,
 });
+/** A player left a party. The last one left in a party leaves it too, with the reason `left`. */
 export const PartyLeft = defineEvent({
   name: 'parties:left',
   schema: z.strictObject({ party: z.number(), entity: z.number(), reason: z.enum(['left', 'kicked', 'logout']) }),
@@ -105,6 +110,7 @@ export const partiesModule = defineModule({
   events: { PartyInvited, PartyJoined, PartyLeft },
 });
 
+/** What a party call answers. `code` says why it was refused, such as `party_full`. */
 export type PartyResult = { ok: true } | { ok: false; code: string };
 
 /** The parties module's public server API: `ctx.use('parties')`. */

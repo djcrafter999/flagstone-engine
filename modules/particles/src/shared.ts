@@ -149,6 +149,7 @@ export interface PreparedDef {
   readonly colors: readonly number[];
 }
 
+/** Parses an emitter's colours once, before drawing it. */
 export function prepare(def: ParticleDef): PreparedDef {
   return { def, colors: def.colors.map(parseHex) };
 }

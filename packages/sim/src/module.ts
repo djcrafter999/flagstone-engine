@@ -87,7 +87,7 @@ export type ModuleConfig<M extends ModuleSpec> = M['configSchema'] extends z.Zod
 // biome-ignore lint/suspicious/noEmptyInterface: filled in by module declaration merging.
 export interface ModuleApis {}
 
-/** Reaches enabled modules' public APIs (decision 0007). */
+/** Reaches enabled modules' public APIs. */
 export interface ModuleAccess {
   /** The public API of an enabled module. Throws if it is not enabled or not declared as a dependency. */
   use<K extends keyof ModuleApis>(id: K): ModuleApis[K];
@@ -110,6 +110,7 @@ export interface ResolvedModule<P> {
   readonly config: unknown;
 }
 
+/** The enabled modules in dependency order, what they add to the game's formats, and the problems found. */
 export interface ResolveModulesResult<P> {
   readonly modules: ResolvedModule<P>[];
   readonly problems: Problem[];

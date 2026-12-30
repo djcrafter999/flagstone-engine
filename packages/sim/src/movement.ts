@@ -41,7 +41,7 @@ export const FloorChangedEvent = defineEvent({
   schema: z.strictObject({ entity: z.number(), from: z.number(), floor: z.number(), x: z.number(), y: z.number() }),
   broadcast: false,
 });
-/** An entity ended a step on a placed trigger. Scripts (M4) run `onEnter`. */
+/** An entity ended a step on a placed trigger. Scripts run `onEnter`. */
 export const TriggerEnteredEvent = defineEvent({
   name: 'core:triggerEntered',
   schema: z.strictObject({ entity: z.number(), trigger: z.string(), onEnter: z.string().optional() }),
@@ -112,8 +112,7 @@ export function pathOn(
 /**
  * Search budget of a re-plan around entities: a detour near the walk, not the
  * whole map. When the only way on is taken (a walker standing in a one-tile
- * door) the search fails after this many tiles instead of `PATH_BUDGET`
- * (decision 0075).
+ * door) the search fails after this many tiles instead of `PATH_BUDGET`.
  */
 function replanBudget(pathLength: number): number {
   return Math.min(PATH_BUDGET, 64 + 8 * pathLength);
@@ -124,12 +123,12 @@ const key = (p: { x: number; y: number; floor: number }): string => `${p.x},${p.
 /**
  * The path around entities when the next tile of `path` is taken. It enters
  * no portal that `path` does not enter: a walker whose path was planned
- * around portals (an NPC) stays on its map (decision 0074).
+ * around portals (an NPC) stays on its map.
  *
  * It looks for a new way to the goal first, then for the nearest way back
  * onto `path` past the taken tile. The second search keeps a long walk going
- * when walls make a new way to the goal cost more than its budget
- * (decision 0077). Both are bounded by `replanBudget` (decision 0075).
+ * when walls make a new way to the goal cost more than its budget.
+ * Both are bounded by `replanBudget`.
  */
 function replan(instance: MapInstance, id: EntityId, from: FloorPoint, path: readonly FloorPoint[]): FloorPoint[] {
   const goal = path[path.length - 1];
@@ -163,14 +162,14 @@ function replan(instance: MapInstance, id: EntityId, from: FloorPoint, path: rea
   return [...back, ...path.slice((planned.get(key(joined)) ?? path.length) + 1)];
 }
 
-/** Steps (of the slower of the two) that a walker stays aside for another before it walks on (decision 0087). */
+/** Steps (of the slower of the two) that a walker stays aside for another before it walks on. */
 const YIELD_STEPS = 10;
-/** How long a walker waits behind others that are moving on before it looks for another way (decision 0087). */
+/** How long a walker waits behind others that are moving on before it looks for another way. */
 const MAX_WAIT_MS = 10_000;
 
 /** What a walker waits for, and since which tick. */
 interface Waits {
-  /** Walkers that stepped aside for another (decision 0075): who for, and the tile they left. */
+  /** Walkers that stepped aside for another: who for, and the tile they left. */
   readonly yields: Map<EntityId, { readonly other: EntityId; readonly tile: string; readonly since: number }>;
   /** Walkers whose next tile is taken by walkers that are moving on: the first tick they waited. */
   readonly behind: Map<EntityId, number>;
@@ -206,7 +205,7 @@ function mayWait(instance: MapInstance, id: EntityId): boolean {
 /**
  * True while a walker that stepped aside still waits for the other to pass the
  * tile it left. The wait is limited: in a crowd the other can be waiting for
- * this walker in turn, and then none of them would ever move (decision 0087).
+ * this walker in turn, and then none of them would ever move.
  */
 function stillYielding(instance: MapInstance, id: EntityId): boolean {
   const yields = waiting.get(instance)?.yields;
@@ -259,7 +258,7 @@ function asideTile(
  * Two walkers meet head-on: `id`'s next tile holds `other`, an idle walker
  * whose next tile is `id`'s. One of them steps aside onto a free tile off the
  * other's way and comes back once the other has passed; `id` if it can, else
- * `other` (decision 0075). False if neither can.
+ * `other`. False if neither can.
  */
 function giveWay(instance: MapInstance, id: EntityId, pos: FloorPoint, path: readonly FloorPoint[]): boolean {
   const next = path[0];
@@ -309,8 +308,7 @@ function takenByMovers(instance: MapInstance, id: EntityId, at: FloorPoint, pos:
 /**
  * If idle with a path, starts the next step. If the next tile is taken it
  * waits while the walkers there are moving on, for a limited time; otherwise it re-plans around
- * entities once, and two walkers meeting head-on let one step aside
- * (decision 0075).
+ * entities once, and two walkers meeting head-on let one step aside.
  */
 function advance(instance: MapInstance, id: EntityId): void {
   const mov = instance.entities.get(id, Movement);
@@ -342,7 +340,7 @@ function advance(instance: MapInstance, id: EntityId): void {
 }
 
 /**
- * What happens when a step ends on a tile (decision 0013 C): stairs move the
+ * What happens when a step ends on a tile: stairs move the
  * walker to their target on another floor, a portal asks the world to move
  * it to another map after the tick, and a trigger emits an event.
  */

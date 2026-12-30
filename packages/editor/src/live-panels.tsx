@@ -159,7 +159,7 @@ const VIEWS: readonly { what: AdminQuery; label: string }[] = [
 const time = (ms: number): string => new Date(ms).toLocaleString();
 
 /**
- * The web admin panel (06-editor.md, D20): online players with kick, mute,
+ * The web admin panel (06-editor.md): online players with kick, mute,
  * ban and "go to", instances, the audit and edit logs, server stats.
  * Actions run the server's admin commands as this account.
  */

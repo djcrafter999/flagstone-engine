@@ -77,6 +77,7 @@ export async function readProjectSource(dir: string): Promise<{ source: ProjectS
   return { source: { configFile: CONFIG_FILE, config, files, images, assets } };
 }
 
+/** A game folder that was opened. `project` is null when the config can't be used. */
 export interface OpenProjectResult {
   readonly dir: string;
   readonly project: Project | null;

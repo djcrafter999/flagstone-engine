@@ -36,6 +36,7 @@ export const EffectSchema = z.union([
 ]);
 export type Effect = z.output<typeof EffectSchema>;
 
+/** The area a skill hits. Sizes are in tiles. */
 export const ShapeSchema = z.union([
   z.strictObject({ type: z.literal('single') }),
   z.strictObject({ type: z.literal('circle'), radius: z.number().int().min(1).max(10) }),
@@ -239,6 +240,7 @@ export const Statuses = defineComponent({
   persist: false,
   sync: 'observers',
 });
+/** A status effect on an entity: how many stacks, who applied it and when it ends. */
 export type ActiveStatusValue = z.output<typeof ActiveStatus>;
 
 /** A character's statuses with their time left, written every second, read when it enters. */
@@ -268,11 +270,13 @@ export const HotbarIntent = defineIntent({
   schema: z.strictObject({ slot: z.number().int().min(0).max(9), skill: z.string().min(1).max(128).nullable() }),
 });
 
+/** An entity started a cast that takes `ms`. Skills without a cast time don't emit it. */
 export const CastStarted = defineEvent({
   name: 'skills:castStarted',
   schema: z.strictObject({ caster: z.number(), skill: z.string(), ms: z.number() }),
   broadcast: true,
 });
+/** A cast ended without its effect. `reason` is a code, such as `moved`, `dead`, `prevented` or `cost`. */
 export const CastInterrupted = defineEvent({
   name: 'skills:castInterrupted',
   schema: z.strictObject({ caster: z.number(), skill: z.string(), reason: z.string() }),
@@ -304,16 +308,19 @@ export const SkillLanded = defineEvent({
   }),
   broadcast: true,
 });
+/** A status was put on an entity or renewed; `stacks` is how many it has now. */
 export const StatusApplied = defineEvent({
   name: 'skills:statusApplied',
   schema: z.strictObject({ entity: z.number(), status: z.string(), stacks: z.number(), source: z.number().nullable() }),
   broadcast: true,
 });
+/** A status ran out or was removed. */
 export const StatusEnded = defineEvent({
   name: 'skills:statusEnded',
   schema: z.strictObject({ entity: z.number(), status: z.string() }),
   broadcast: true,
 });
+/** An entity learned a skill. */
 export const SkillLearned = defineEvent({
   name: 'skills:learned',
   schema: z.strictObject({ entity: z.number(), skill: z.string() }),
@@ -394,6 +401,7 @@ export interface Dir {
   readonly dy: -1 | 0 | 1;
 }
 
+/** A skill's area as plain data, for `shapeTiles`. */
 export type ShapeSpec =
   | { readonly type: 'single' }
   | { readonly type: 'circle'; readonly radius: number }

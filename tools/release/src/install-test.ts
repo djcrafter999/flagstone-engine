@@ -7,9 +7,8 @@ import { packAll } from './packages.ts';
 
 /**
  * `node tools/release/src/install-test.ts [--keep <dir>]`: the deployment
- * guide's first steps on the packed packages, in an empty folder
- * (decision 0054). Packs every package, installs the CLI from the
- * tarballs, runs `flagstone new`, installs the game, then `validate`,
+ * guide's first steps on the packed packages, in an empty folder.
+ * Packs every package, installs the CLI from the tarballs, runs `flagstone new`, installs the game, then `validate`,
  * `test`, `build` and `start`, and plays one bot over the real socket.
  * The only change from the guide: packages come from the tarballs, not
  * the registry. With --keep the game folder stays at <dir>, with the
@@ -34,7 +33,7 @@ const fileSpec = (name: string): string => {
 
 /**
  * Runs one step. A step that outlives its timeout fails with its name and
- * the time it got (#71: a `flagstone build` that never exited used up the
+ * the time it got (a `flagstone build` that never exited used up the
  * job's 10 minutes and showed only `spawnSync npx ETIMEDOUT`).
  */
 const run = (cwd: string, cmd: string, args: readonly string[], timeoutMs = 180_000): string => {
@@ -92,7 +91,7 @@ step('flagstone new mygame');
 const game = resolve(keep ?? join(work, 'mygame'));
 const created = JSON.parse(run(tool, 'npx', ['flagstone', 'new', game, '--json'])) as { ok: boolean };
 if (!created.ok) throw new Error('new failed');
-// Dotfiles and folders must survive npm pack: the project kit (decision 0063).
+// Dotfiles and folders must survive npm pack: the project kit.
 for (const file of ['.github/workflows/ci.yml', '.claude/settings.json', '.nvmrc', 'art-source/README.md'])
   if (!existsSync(join(game, file))) throw new Error(`flagstone new from npm left out ${file}`);
 

@@ -11,6 +11,7 @@ import {
 } from './components.ts';
 import type { MapInstance } from './instance.ts';
 
+/** The character to spawn and where. */
 export interface SpawnCharacterOptions {
   readonly name: string;
   readonly characterId: string;

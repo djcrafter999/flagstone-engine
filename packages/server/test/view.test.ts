@@ -35,7 +35,7 @@ function setup() {
   return { server, connect, instance };
 }
 
-describe('GameServer interest management (decision 0016)', () => {
+describe('GameServer interest management', () => {
   it('lists only the chunks around the player in enter, and serves only those', () => {
     const { connect } = setup();
     const a = connect('alice');

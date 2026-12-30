@@ -53,6 +53,7 @@ export interface ConnectionHandle {
   closed(): void;
 }
 
+/** What a game server runs with. Only `project` is needed. */
 export interface GameServerOptions {
   /** A loaded project without validation errors (`openProject`). */
   readonly project: Project;
@@ -66,7 +67,7 @@ export interface GameServerOptions {
   readonly intentsPerSecond?: number;
   readonly intentBurst?: number;
   /**
-   * Message bucket per connection for every message type (decision 0053):
+   * Message bucket per connection for every message type:
    * a connection that empties it is kicked with `flooding`. Default 100/s, burst 200.
    */
   readonly messagesPerSecond?: number;
@@ -120,15 +121,16 @@ interface Session {
   entity: EntityId | null;
   instance: MapInstance | null;
   readonly known: Set<number>;
-  /** Chunks in view (decision 0016), by `floor/cx/cy`. */
+  /** Chunks in view, by `floor/cx/cy`. */
   readonly view: Map<string, ChunkKey>;
   invalid: number;
   tokens: number;
-  /** Message bucket for all message types (decision 0053). */
+  /** Message bucket for all message types. */
   messages: number;
   lastSeenTick: number;
 }
 
+/** What `flagstone inspect` gets back. */
 export type InspectResult =
   | { readonly ok: true; readonly result: unknown }
   | { readonly ok: false; readonly error: string; readonly fix: string };
@@ -228,6 +230,12 @@ export class GameServer {
     this.lingerTicks = this.config.server.lingerMs === 0 ? 0 : this.world.ticksFor(this.config.server.lingerMs);
     this.adminHost = this.makeAdminHost();
     for (const script of options.scripts ?? []) this.world.scripts.register(script);
+    // Before the modules' listeners: they find the saved state of a new copy in place. Copies that
+    // exist by the end of the modules' setup are restored then, once every component is known.
+    let booted = false;
+    this.world.instances.onCreated((instance) => {
+      if (booted) this.restoreInstance(instance);
+    });
     this.modules = new ModuleHost(this.config.modules, {
       project: this.project,
       world: this.world,
@@ -254,7 +262,7 @@ export class GameServer {
     });
     this.startedAt = this.now();
     for (const instance of this.world.instances.list()) this.restoreInstance(instance);
-    this.world.instances.onCreated((instance) => this.restoreInstance(instance));
+    booted = true;
     this.world.instances.onReleased((instance) => this.instanceReleased(instance));
     this.ticking = false;
   }
@@ -863,8 +871,7 @@ export class GameServer {
 
   /**
    * The entities a player observes: its own, those without a position, and
-   * those on its floor (decision 0013 A) within `viewRadius` tiles in both
-   * directions (decision 0016). Ascending.
+   * those on its floor within `viewRadius` tiles in both directions. Ascending.
    */
   private visibleIds(
     session: Session,

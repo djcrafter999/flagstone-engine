@@ -2,6 +2,7 @@ import { AuthResponseSchema } from '@flagstone-engine/protocol';
 import { Bot } from './bot.ts';
 import { realtimeClock, webSocketTransport } from './transport.ts';
 
+/** How a bot joins a running server by its address. */
 export interface ConnectBotOptions {
   /** Account and character name. */
   readonly name: string;
@@ -34,20 +35,19 @@ async function post(url: URL, body: unknown): Promise<{ token: string } | { erro
 }
 
 /**
- * Logs in at a running server, registering the account first if it does not
- * exist yet. Resolves with a session token for `hello`.
+ * Registers an account at a running server, or logs in if it already
+ * exists. Resolves with a session token for `hello`.
  */
 export async function authenticate(url: string, username: string, password: string): Promise<string> {
   const base = new URL(url);
-  const login = await post(new URL('/auth/login', base), { username, password });
-  if ('token' in login) return login.token;
-  if (login.error !== 'bad_credentials') throw new AuthError(login.error, login.message);
+  // Registering first: a login for a name that does not exist yet counts as a failed one, and the server
+  // allows few of those from one address.
   const reg = await post(new URL('/auth/register', base), { username, password });
   if ('token' in reg) return reg.token;
-  throw new AuthError(
-    reg.error === 'name_taken' ? 'bad_credentials' : reg.error,
-    reg.error === 'name_taken' ? login.message : reg.message,
-  );
+  const login = await post(new URL('/auth/login', base), { username, password });
+  if ('token' in login) return login.token;
+  if (login.error === 'bad_credentials' && reg.error !== 'name_taken') throw new AuthError(reg.error, reg.message);
+  throw new AuthError(login.error, login.message);
 }
 
 /** Connects a bot to a running server over a real WebSocket, in real time. `url` is the server's http(s) URL. */

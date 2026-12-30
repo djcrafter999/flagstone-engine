@@ -1,6 +1,6 @@
 # audio
 
-Sound effects and music (decision 0047): sounds play on events, quieter
+Sound effects and music: sounds play on events, quieter
 and panned with distance from the player; each map can loop music, which
 cross-fades on a map change. Volumes are set by the player in the Sound
 window (key O) and kept in the browser. Web Audio; nothing plays until the
@@ -34,7 +34,7 @@ Sound files (`.wav`, `.ogg`, `.mp3`) sit next to the JSON file;
 | `volume` | 1 | 0..1. |
 | `pitchSpread` | 0 | Speed varies by up to this fraction. |
 | `positional` | true | Quieter with distance, panned. |
-| `range` | 12 | Tiles at which it can no longer be heard. |
+| `range` | 12 | Tiles at which it can no longer be heard. A sound at an entity the player's client does not have (out of `viewRadius`) is not heard either, whatever the range; give a tile for that. |
 | `channel` | `effects` | `effects`, `music` or `ambient` (which slider). |
 | `on` | `[]` | Cues `{ event, at = 'entity', when? }`, as in the particles module. |
 

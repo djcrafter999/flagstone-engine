@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { Marked } from 'marked';
 
 /**
- * The documentation site (decision 0057): static HTML from the
+ * The documentation site: static HTML from the
  * repository's Markdown and the generated `flagstone docs` reference,
  * with a sidebar and a client-side search that works from `file://`.
  */
@@ -76,12 +76,11 @@ export function collectPages(): Page[] {
   return pages;
 }
 
-/**
- * The paths kept out of the public repository (tools/release/private-paths.txt,
- * decision 0060): the site leaves them out too, so it is the same built from either.
- */
+/** Paths that this checkout marks as not for publishing: the site leaves them out. A checkout without the list has none. */
 function privatePaths(): (path: string) => boolean {
-  const list = readFileSync(join(ROOT, 'tools/release/private-paths.txt'), 'utf8')
+  const file = join(ROOT, 'tools/release/private-paths.txt');
+  if (!existsSync(file)) return () => false;
+  const list = readFileSync(file, 'utf8')
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => line !== '' && !line.startsWith('#'));

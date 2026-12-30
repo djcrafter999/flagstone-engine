@@ -16,6 +16,7 @@
     "test:e2e": "pnpm --filter @flagstone-engine/e2e test",
     "test:load": "vitest run --config vitest.load.config.ts",
     "check": "pnpm build && pnpm typecheck && pnpm lint && pnpm test",
+    "public:check": "node .github/privacy-check.mjs",
     "ci:local": "node tools/release/src/ci-local.ts",
     "clean": "tsc -b --clean",
     "art:placeholder": "node tools/placeholder-art/src/cli.ts",

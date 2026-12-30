@@ -12,7 +12,7 @@ import { asciiGame, startGame } from '@flagstone-engine/testkit';
 import { describe, expect, it } from 'vitest';
 
 /**
- * 5,000 full containers on one map (issue #147): what a save costs when one
+ * 5,000 full containers on one map: what a save costs when one
  * of them changed, what a tick costs while 20 players have one open, and how
  * long a restart takes. Medians.
  */

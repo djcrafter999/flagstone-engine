@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 /**
  * Where the engine is: a checkout of the repository (this file is
  * packages/cli/{src,dist}/engine) or packages installed from npm, where
- * the template ships inside this package (decision 0054).
+ * the template ships inside this package.
  */
 
 /** The `@flagstone-engine/cli` package folder. */
@@ -26,7 +26,7 @@ export const ENGINE_ROOT = ENGINE_CHECKOUT ?? CLI_ROOT;
 export const TEMPLATE_DIR =
   ENGINE_CHECKOUT === null ? join(CLI_ROOT, 'template') : join(ENGINE_CHECKOUT, 'examples', 'template');
 
-/** This CLI's version (all engine packages share it, decision 0054). */
+/** This CLI's version (all engine packages share it). */
 export const CLI_VERSION: string = (() => {
   const pkg: unknown = JSON.parse(readFileSync(join(CLI_ROOT, 'package.json'), 'utf8'));
   return typeof pkg === 'object' && pkg !== null && 'version' in pkg && typeof pkg.version === 'string'

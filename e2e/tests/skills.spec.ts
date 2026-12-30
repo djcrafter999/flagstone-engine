@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
 
 /**
- * #135: a skill's `requires` script refuses it, and the player sees the
+ * A skill's `requires` script refuses it, and the player sees the
  * skill's own line for the code, at the start and at the end of a cast.
  * Runs on its own copy of the starter, because it adds skills and a script
  * and the editor tests' server tells every editor about changed files.
@@ -72,7 +72,7 @@ test.afterAll(() => {
   server.kill('SIGTERM');
 });
 
-test('a refused skill shows its own line, at once and when a cast ends (#135)', async ({ page }) => {
+test('a refused skill shows its own line, at once and when a cast ends', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   // Floating text is drawn on a canvas, so note every text the page draws.

@@ -10,9 +10,13 @@ export const CONTENT_ID_PATTERN = /^[a-z0-9_-]+:[a-z0-9_-]+$/;
 /** A game ID, which is also the game's content namespace. */
 export const GAME_ID_PATTERN = /^[a-z0-9_-]+$/;
 
+/** A checked game ID. */
 export type GameId = Brand<string, 'GameId'>;
+/** A checked map ID, such as `starter:town`. */
 export type MapId = Brand<string, 'MapId'>;
+/** A checked tileset ID, such as `starter:placeholder`. */
 export type TilesetId = Brand<string, 'TilesetId'>;
+/** A checked sprite ID, such as `starter:character`. */
 export type SpriteId = Brand<string, 'SpriteId'>;
 /** An entity's ID inside one world. Positive integer. */
 export type EntityId = Brand<number, 'EntityId'>;

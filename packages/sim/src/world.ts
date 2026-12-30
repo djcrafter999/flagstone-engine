@@ -11,6 +11,7 @@ import { Rng } from './rng.ts';
 import { ScriptRegistry } from './scripts.ts';
 import { orderSystems, type SystemDef } from './systems.ts';
 
+/** What a world is made from. */
 export interface WorldOptions {
   /** A loaded, valid project (`loadProject` + `validateProject`). */
   readonly project: Project;
@@ -46,7 +47,7 @@ export interface InstanceRequest {
 }
 
 /**
- * Picks the instance key of a map for an entering entity (D13), or null
+ * Picks the instance key of a map for an entering entity, or null
  * when there is no room (a portal then fails with `no_instance`; a login
  * goes to the start map). Must be deterministic. `shared` is the core
  * policy; modules add others.
@@ -64,7 +65,7 @@ export const TransferFailedEvent = defineEvent({
 });
 
 /**
- * The running copies of map templates (D13): every map has a `shared`
+ * The running copies of map templates: every map has a `shared`
  * instance; other instance keys are created on demand (dungeons, housing).
  */
 export class InstanceManager {
@@ -73,6 +74,8 @@ export class InstanceManager {
   private readonly policies = new Map<string, InstancePolicy>([['shared', () => 'shared']]);
   private readonly createdListeners: ((instance: MapInstance) => void)[] = [];
   private readonly releasedListeners: ((instance: MapInstance) => void)[] = [];
+  /** The instance each entity is in, kept by the instances' stores. */
+  private readonly homes = new Map<EntityId, MapInstance>();
   /** Releases asked for during a tick; done at the start of the next one. */
   private pending: string[] = [];
 
@@ -121,7 +124,10 @@ export class InstanceManager {
     if (this.byKey.has(key)) throw new Error(`Instance ${key} already exists.`);
     const map = this.world.project.maps.get(mapId);
     if (map === undefined) throw new Error(`Unknown map '${mapId}'.`);
-    const instance = new MapInstance(this.world, map, instanceKey);
+    const instance: MapInstance = new MapInstance(this.world, map, instanceKey, {
+      added: (id) => this.homes.set(id, instance),
+      removed: (id) => this.homes.delete(id),
+    });
     this.byKey.set(key, instance);
     for (const listener of this.createdListeners) listener(instance);
     return instance;
@@ -168,6 +174,11 @@ export class InstanceManager {
       const instance = this.byKey.get(key);
       if (instance !== undefined) this.release(instance.mapId, instance.instanceKey);
     }
+  }
+
+  /** The instance an entity is in; as fast with many instances as with one. */
+  of(entity: EntityId): MapInstance | undefined {
+    return this.homes.get(entity);
   }
 
   /** All instances, sorted by key. */
@@ -258,8 +269,7 @@ export class World {
 
   /** The instance an entity is in (entity IDs are unique in the world). */
   instanceOf(entity: EntityId): MapInstance | undefined {
-    for (const instance of this.instances.list()) if (instance.entities.exists(entity)) return instance;
-    return undefined;
+    return this.instances.of(entity);
   }
 
   /** The shared (or given) instance of a map. */
@@ -349,7 +359,7 @@ export class World {
   }
 }
 
-/** Creates a world with the core systems and intents, and the shared instance of every map (D13). */
+/** Creates a world with the core systems and intents, and the shared instance of every map. */
 export function createWorld(options: WorldOptions): World {
   const world = new World(options);
   registerMovement(world);

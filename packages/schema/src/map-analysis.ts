@@ -168,6 +168,7 @@ function hasAnyTile(map: MapDef, floor: number, x: number, y: number): boolean {
   return map.meta.layers.some((l) => getTile(map, floor, l.id, x, y) !== 0);
 }
 
+/** Which part of a map to show as text. */
 export interface AsciiOptions {
   readonly floor?: number;
   /** Show this layer's tile IDs instead of the collision view. */
@@ -176,6 +177,7 @@ export interface AsciiOptions {
   readonly region?: { x: number; y: number; w: number; h: number };
 }
 
+/** A map as text: one string per row of tiles. */
 export interface AsciiMap {
   readonly rows: string[];
   /** Character to meaning. */

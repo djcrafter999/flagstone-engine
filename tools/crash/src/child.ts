@@ -193,11 +193,14 @@ const gemCount = (bot: Bot): number =>
     .self()
     .get(Bag)
     ?.slots.reduce((n, s) => n + (s?.item === GEM ? s.count : 0), 0) ?? 0;
-const groundGem = (): number => {
+const groundGems = (): number[] => {
   const instance = world.instance();
-  for (const e of instance?.entities.with(GroundItem) ?? [])
-    if (instance?.entities.get(e, GroundItem)?.item === GEM) return e;
-  throw new Error('no gem on the ground');
+  return (instance?.entities.with(GroundItem) ?? []).filter((e) => instance?.entities.get(e, GroundItem)?.item === GEM);
+};
+const groundGem = (): number => {
+  const e = groundGems()[0];
+  if (e === undefined) throw new Error('no gem on the ground');
+  return e;
 };
 
 const chest = (): number => {
@@ -207,6 +210,13 @@ const chest = (): number => {
     .find((n) => world.instance()?.entities.get(n, Name)?.name === 'Chest');
   if (e === undefined) throw new Error('no chest');
   return e;
+};
+/** The gems a player needs to get through any cycle. */
+const CYCLE_GEMS = 5;
+const wallsUp = (): number[] => (world.instance()?.tileOverrides() ?? []).map((t) => t.x);
+const banked = (bot: Bot): number => {
+  const owner = world.instance()?.entities.get(id(bot), PlayerControlled)?.characterId;
+  return owner === undefined ? 0 : (server.modules.use('crash').bank()[owner] ?? 0);
 };
 const poorerFirst = (): [Bot, Bot] => (gemCount(ada) < gemCount(bob) ? [ada, bob] : [bob, ada]);
 
@@ -224,6 +234,23 @@ for (let cycle = 0; ; cycle++) {
     const into = gemSlot(taker) >= 0 ? gemSlot(taker) : (taker.self().get(Bag)?.slots.indexOf(null) ?? 0);
     await ok(taker, 'inventory:openContainer', { entity });
     await ok(taker, 'inventory:store', { entity, from: { container: 0 }, to: { bag: into } });
+    await world.advance({ ticks: 1 });
+  }
+  // Every kill can leave a gem more on the ground, in the walls or in the bank, until a player has
+  // none. So take back all but two walls and a banked gem each, let the poorer player pick up
+  // what lies on the ground, and give that player what is still missing from the richer one.
+  for (const x of wallsUp().slice(2)) await ok(poorerFirst()[0], 'crash:wall', { x });
+  for (const bot of [ada, bob]) for (let n = banked(bot); n > 1; n--) await ok(bot, 'crash:bank', { put: false });
+  await world.advance({ ticks: 1 });
+  for (const e of groundGems()) {
+    await ok(poorerFirst()[0], 'inventory:pickUp', { entity: e });
+    await world.advance({ ticks: 1 });
+  }
+  const [poor, rich] = poorerFirst();
+  if (gemCount(poor) < CYCLE_GEMS) {
+    await ok(rich, 'inventory:drop', { bag: gemSlot(rich), count: CYCLE_GEMS - gemCount(poor) });
+    await world.advance({ ticks: 1 });
+    await ok(poor, 'inventory:pickUp', { entity: groundGem() });
     await world.advance({ ticks: 1 });
   }
   // Change the map: one drops a gem and the other picks it up (they take turns).
@@ -249,16 +276,14 @@ for (let cycle = 0; ; cycle++) {
   await world.advance({ ticks: 1 });
   // Pay a gem for a wall; with three up, the poorer player takes the first down for its gem.
   const [richer, poorer] = gemCount(ada) >= gemCount(bob) ? [ada, bob] : [bob, ada];
-  const up = (world.instance()?.tileOverrides() ?? []).map((t) => t.x);
+  const up = wallsUp();
   const free = Array.from({ length: 10 }, (_, i) => 1 + ((cycle + i) % 10)).find((x) => !up.includes(x)) ?? 1;
   await ok(richer, 'crash:wall', { x: free });
   await world.advance({ ticks: 3 });
   if (up.length >= 2) await ok(poorer, 'crash:wall', { x: up[0] });
   // Bank a gem; the other player takes theirs out, so records come and go.
   await ok(dropper, 'crash:bank', { put: true });
-  const banked = server.modules.use('crash').bank();
-  const theirs = server.world.instances.list()[0]?.entities.get(id(finder), PlayerControlled)?.characterId;
-  if (theirs !== undefined && (banked[theirs] ?? 0) > 0) await ok(finder, 'crash:bank', { put: false });
+  if (banked(finder) > 0) await ok(finder, 'crash:bank', { put: false });
   // Trade a gem for two coins, saved at once; the buyer alternates.
   const [buyer, seller] = cycle % 2 === 0 ? [ada, bob] : [bob, ada];
   await ok(ada, 'trade:request', { entity: id(bob) });

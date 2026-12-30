@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { budgetMs, fromJsonSchema, runFor } from '../src/arbitrary.ts';
 
 /**
- * Fuzzing the server (decision 0052): a player and an admin's editor
+ * Fuzzing the server: a player and an admin's editor
  * session on the starter (every module enabled) send schema-shaped but
  * hostile messages, intents for every registered intent with hostile data,
  * and garbage, a tick at a time. A crash is an exception out of message

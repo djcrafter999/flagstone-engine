@@ -36,6 +36,7 @@ export class StorageError extends Error {
   }
 }
 
+/** Which database to open, and what to do about pending migrations. */
 export interface SqliteStorageOptions {
   /** File path, or `:memory:` for tests. Missing folders are created. */
   readonly path: string;
@@ -45,6 +46,7 @@ export interface SqliteStorageOptions {
   readonly migrations?: readonly Migration[];
 }
 
+/** A database's schema version, the newest one, and the migrations between them. */
 export interface MigrationStatus {
   readonly current: number;
   readonly latest: number;

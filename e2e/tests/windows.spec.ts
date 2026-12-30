@@ -1,0 +1,130 @@
+import { type ChildProcess, spawn } from 'node:child_process';
+import { join } from 'node:path';
+import { expect, type Page, test } from '@playwright/test';
+
+/**
+ * Windows and HUD elements keep inside the page and off each other. Runs on
+ * a copy of the starter with a server of its own: other browser tests count
+ * the players in the town.
+ */
+const PORT = 5193;
+const health = () =>
+  fetch(`http://127.0.0.1:${PORT}/health`).then(
+    (r) => r.ok,
+    () => false,
+  );
+test.use({ baseURL: `http://127.0.0.1:${PORT}` });
+
+let server: ChildProcess;
+test.beforeAll(async () => {
+  server = spawn('node', ['e2e/scripts/editor-game.ts', String(PORT), 'windows-game'], {
+    cwd: join(import.meta.dirname, '../..'),
+    stdio: 'ignore',
+  });
+  await expect.poll(health, { timeout: 30_000 }).toBe(true);
+});
+test.afterAll(() => {
+  server.kill('SIGTERM');
+});
+
+const play = async (page: Page, name: string): Promise<void> => {
+  await page.goto(`/?name=${name}`);
+  await expect(page.locator('#app')).toHaveAttribute('data-state', 'playing', { timeout: 30_000 });
+};
+const box = (page: Page, selector: string) =>
+  page.locator(selector).evaluate((el) => {
+    const { left, right, top, bottom } = el.getBoundingClientRect();
+    return { left, right, top, bottom };
+  });
+const BUILD = '[data-panel="building:build"]';
+const HOTBAR = '[data-panel="skills:hotbar"]';
+
+test('a long window ends above the hotbar and scrolls', async ({ page }) => {
+  await play(page, 'longwin');
+  await page.keyboard.press('KeyU');
+  const row = page.locator(`${BUILD} [data-buildable]`).first();
+  await expect(row).toBeVisible();
+  const short = await box(page, BUILD);
+  // More to build than fits on the page.
+  await row.evaluate((el) => {
+    for (let i = 0; i < 60; i++) el.parentElement?.append(el.cloneNode(true));
+  });
+  const long = await box(page, BUILD);
+  expect(long.bottom).toBeGreaterThan(short.bottom);
+  expect(long.bottom).toBeLessThanOrEqual((await box(page, HOTBAR)).top);
+  const last = page.locator(`${BUILD} [data-buildable]`).last();
+  await expect(last).not.toBeInViewport();
+  await page.mouse.move(long.left + 40, long.top + 120);
+  await page.mouse.wheel(0, 5000);
+  await expect(last).toBeInViewport();
+  // The title with its x stays in place.
+  await page.locator(BUILD).getByTitle('Close').click();
+  await expect(page.locator(BUILD)).toBeHidden();
+});
+
+for (const [width, height] of [
+  [1280, 720],
+  [640, 480],
+  [390, 664],
+  [320, 568],
+] as const)
+  test(`at ${width}x${height} the status line covers neither the chat nor the hotbar`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await play(page, `status${width}`);
+    const overlaps = async (): Promise<string[]> => {
+      const line = await box(page, '.tw-status');
+      const over: string[] = [];
+      for (const selector of ['.tw-chat-input', HOTBAR]) {
+        const b = await box(page, selector);
+        if (b.left < line.right && line.left < b.right && b.bottom > line.top) over.push(selector);
+      }
+      return over;
+    };
+    await expect.poll(overlaps).toEqual([]);
+  });
+
+test('the Invite and Create buttons stay inside their windows on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await play(page, 'narrowbox');
+  for (const [key, panel, name] of [
+    ['KeyP', 'parties:window', 'Invite'],
+    ['KeyG', 'guilds:window', 'Create'],
+  ] as const) {
+    await page.keyboard.press(key);
+    const button = page.locator(`[data-panel="${panel}"]`).getByRole('button', { name });
+    await expect(button).toBeVisible();
+    const right = await button.evaluate((el) => el.getBoundingClientRect().right);
+    expect(right, name).toBeLessThanOrEqual((await box(page, `[data-panel="${panel}"]`)).right);
+    await page.keyboard.press(key);
+  }
+});
+
+test('Enter that sends and Escape both leave the party and guild name boxes', async ({ page }) => {
+  await play(page, 'leavebox');
+  for (const [key, panel, placeholder] of [
+    ['KeyP', 'parties:window', 'Character name'],
+    ['KeyG', 'guilds:window', 'Guild name'],
+  ] as const) {
+    await page.keyboard.press(key);
+    const field = page.locator(`[data-panel="${panel}"]`).getByPlaceholder(placeholder);
+    await field.click();
+    await page.keyboard.type('no!');
+    await page.keyboard.press('Enter');
+    await expect(field).not.toBeFocused();
+    await expect(field).toHaveValue('');
+    await page.keyboard.type('d');
+    await expect(field).toHaveValue('');
+    await field.click();
+    await page.keyboard.press('Escape');
+    await expect(field).not.toBeFocused();
+    // Escape left the box; the window is still open.
+    await expect(field).toBeVisible();
+    await page.keyboard.press(key);
+  }
+});
+
+test('the build window names what things cost', async ({ page }) => {
+  await play(page, 'buildcost');
+  await page.keyboard.press('KeyU');
+  await expect(page.locator(`${BUILD} [data-buildable]`, { hasText: 'Chest' })).toContainText('4 Plank');
+});

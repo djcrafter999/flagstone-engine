@@ -5,7 +5,7 @@
 - WebSocket, one connection per session.
 - Messages pass through a `Codec` interface. The connection picks one with
   `/ws?codec=bin` or `/ws?codec=json` (the default, when the query is
-  missing). Both carry the same message objects (decision 0048):
+  missing). Both carry the same message objects:
   - `json`: one text frame per message, `JSON.stringify` of the object.
   - `bin`: one binary frame per message, MessagePack of the object, with
     per-connection key tables: the first time a map key (32 UTF-16 units
@@ -69,14 +69,11 @@ non-fatal: `bad_name` (1-16 letters, digits or `_`), `name_taken` (names
 are unique on the server without regard to case), `too_many_characters`
 (`server.maxCharacters`, default 5), `no_character` (not on this account),
 `world_full`. Intents and `needChunk` before `enter` get `not_playing`;
-character messages after it get `already_playing`. Guest login (M1-M2,
-decision 0008 B) is gone (decision 0022). `enter` also carries the current `tick`
-and the map's `width`, `height`, `tileSize`, `floors`, `tilesets` (in
-order; chunk tiles are global tile IDs through this list) and `layers`
-(`{id, pass}`, decision 0017) and, from protocol 4, its `properties`
-(decision 0047). The browser
-fetches tileset and sprite definitions from `GET /game/content.json`
-(decision 0011).
+character messages after it get `already_playing`. `enter` also carries the
+current `tick` and the map's `width`, `height`, `tileSize`, `floors`,
+`tilesets` (in order; chunk tiles are global tile IDs through this list) and `layers`
+(`{id, pass}`) and, from protocol 4, its `properties`. The browser
+fetches tileset and sprite definitions from `GET /game/content.json`.
 
 ## Server -> client messages
 
@@ -88,14 +85,14 @@ fetches tileset and sprite definitions from `GET /game/content.json`
 | `enter` | Player entered a map instance: full snapshot of visible state. |
 | `delta` | Per tick, only if something changed: `{tick, enter[], update[], leave[]}`. `update` carries changed components only. |
 | `chunk` | Tile data for a chunk `{floor, cx, cy, hash, layers}`; sent on demand. |
-| `chunkRefs` | Chunks that came into view `{add: [{floor, cx, cy, hash}], drop: [{floor, cx, cy}]}`; sent before the tick's `delta` (decision 0016). |
+| `chunkRefs` | Chunks that came into view `{add: [{floor, cx, cy, hash}], drop: [{floor, cx, cy}]}`; sent before the tick's `delta`. |
 | `tiles` | Tile changes inside a chunk in view `{floor, cx, cy, hash, tiles: [{x, y, layer, tile}]}` (tile overrides, live edit, building); `hash` is the chunk's new hash. |
 | `event` | One-shot broadcast event `{name, data}` (damage number, chat line, effect). |
 | `ack` / `reject` | Result for an intent: `{seq}` or `{seq, code}`. Sent after that tick's `delta`, so the state an ack led to has already arrived. |
 | `pong` | Time sync reply. |
 | `kick` | Disconnect with reason. |
 | `commandResult` | `{id, ok, output}` for a `command`. |
-| `mapProperties` | `{properties}`: the current map's `properties` changed (live edit, hot reload); protocol 4, decision 0047. |
+| `mapProperties` | `{properties}`: the current map's `properties` changed (live edit, hot reload); protocol 4. |
 
 ## Client -> server messages
 
@@ -122,12 +119,11 @@ Core intents: `core:step {dir}`, `core:moveTo {x, y, floor}`, `core:stop`,
 - Updates are whole-component replacements. A component may define an
   `observerView` that trims what players other than its owner receive
   (`core:movement` sends others only the step in progress, not the rest
-  of the path). Per-field deltas were measured and not needed (decision
-  0048).
+  of the path). Per-field deltas were measured and not needed.
 - A player sees entities on its floor within `viewRadius` tiles in both
-  directions, and the chunks overlapping that square on every floor
-  (decision 0016). `enter.chunkRefs` lists the chunks in view; `chunkRefs`
-  messages update the list as the player walks.
+  directions, and the chunks overlapping that square on every floor.
+  `enter.chunkRefs` lists the chunks in view; `chunkRefs` messages update
+  the list as the player walks.
 - Chunk tile data is per instance (template plus tile overrides); clients
   cache it in memory (and optionally IndexedDB) keyed by hash.
 
@@ -139,7 +135,7 @@ Core intents: `core:step {dir}`, `core:moveTo {x, y, floor}`, `core:stop`,
   60) and per intent where modules specify.
 - Every message of any type also spends from a second bucket per
   connection (default 100/s, burst 200); a connection that empties it is
-  kicked with `flooding` (decision 0053).
+  kicked with `flooding`.
 - One remote IP may hold `server.connectionsPerIp` game sockets (default
   16); more get HTTP 429 at the upgrade. Loopback is not limited.
 - Maximum message size 64 KB inbound (8 MB for editor sessions, whose
@@ -154,20 +150,22 @@ it). Reconnecting with the same token resumes with a fresh `enter` snapshot:
 `welcome.resumed` names the character and `enter` follows without
 `selectCharacter`. Any login to the account resumes it, and an old
 connection still open is kicked with `logged_in_elsewhere`. Kicks do not
-linger. The browser client reconnects with backoff (0.5 s doubling to 8 s).
-Decision 0024.
+linger. The browser client reconnects with backoff (0.5 s doubling to 8 s),
+also after a kick with the reason `shutdown` (a planned stop), and selects the
+character played last if it is no longer in the world. When a server comes back
+from a planned stop with other content or scripts, the page loads again.
 
 ## Admin commands
 
 `command {id, line}` runs an admin command line (`kick bob spamming`, a
 leading `/` is allowed); the server answers `commandResult {id, ok,
 output}`. The account's role decides what may run; every attempt except
-`help` is written to the audit log. Decision 0023.
+`help` is written to the audit log.
 
-## Editor and admin channel (M8)
+## Editor and admin channel
 
 Protocol version 3. The live editor and the admin panel join the game
-socket as an editor session (decision 0046): `hello {..., mode: 'editor',
+socket as an editor session: `hello {..., mode: 'editor',
 tab?}` with the token of a moderator or admin account. The session has no
 character and does not count as the account's one connection (a player
 tab and editor tabs can be open together); it is answered with `welcome`

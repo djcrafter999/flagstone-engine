@@ -10,7 +10,7 @@ const OPEN = Array.from({ length: SIZE }, () => '.'.repeat(SIZE));
 
 /**
  * Replays a bot's messages and checks that, after every message, each
- * entity it knows of stands within RADIUS tiles of it (decision 0016).
+ * entity it knows of stands within RADIUS tiles of it.
  */
 class ViewChecker {
   private readonly seen = new WeakSet<ServerMessage>();
@@ -47,7 +47,7 @@ class ViewChecker {
   }
 }
 
-describe('M2 acceptance: interest management', () => {
+describe('interest management', () => {
   scenario(
     'on a 512x512 map a bot only receives entities within viewRadius; chunks arrive as it walks',
     async (t) => {

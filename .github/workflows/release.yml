@@ -1,9 +1,9 @@
 name: Release
 
-# Stages every engine package on npm when a v<version> tag is pushed
-# (decisions 0054, 0061). No token: npm trusted publishing (OIDC) accepts
-# this workflow, release.yml in djcrafter999/flagstone-engine, for staging
-# only. The owner then approves the versions on npmjs.com with 2FA.
+# Stages every engine package on npm when a v<version> tag is pushed.
+# No token: npm trusted publishing (OIDC) accepts this workflow, release.yml
+# in djcrafter999/flagstone-engine, for staging only. The owner
+# then approves the versions on npmjs.com with 2FA.
 on:
   push:
     tags: ["v*"]
@@ -19,8 +19,8 @@ concurrency:
 jobs:
   publish:
     name: Check and publish
-    # Only the public repository publishes: npm provenance checks that the
-    # package's repository URL is the repository that built it (decision 0059).
+    # Only djcrafter999/flagstone-engine publishes: npm provenance checks that the
+    # package's repository URL is the repository that built it.
     if: github.repository == 'djcrafter999/flagstone-engine'
     runs-on: ubuntu-latest
     timeout-minutes: 45

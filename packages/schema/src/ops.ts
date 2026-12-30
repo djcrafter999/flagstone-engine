@@ -43,6 +43,10 @@ export const MapSnapshotSchema = z.strictObject({
 });
 export type MapSnapshot = z.input<typeof MapSnapshotSchema>;
 
+/**
+ * One change to a project: tiles, placed entities, content or map settings. The map tools and the
+ * editor edit through these.
+ */
 export const EditOpSchema = z.discriminatedUnion('op', [
   z.strictObject({
     op: z.literal('setTiles'),
@@ -90,6 +94,10 @@ export const EditOpSchema = z.discriminatedUnion('op', [
 export type EditOp = z.input<typeof EditOpSchema>;
 type ParsedOp = z.output<typeof EditOpSchema>;
 
+/**
+ * What applying operations gave. Applied: the operations that undo it and the files it touched.
+ * Refused: why, with nothing changed.
+ */
 export type ApplyResult =
   | { readonly ok: true; readonly inverse: EditOp[]; readonly touched: string[] }
   | { readonly ok: false; readonly problems: Problem[] };
@@ -99,6 +107,7 @@ const fail = (code: string, path: string, message: string, fix: string): ApplyRe
   problems: [{ code, severity: 'error', path, message, fix }],
 });
 
+/** What the enabled modules add, so that operations on it can be checked. */
 export interface ApplyOptions {
   readonly entityTypes?: EntityTypeRegistry;
   /** Module content types by folder name; `putContent` / `removeContent` accept these too. */

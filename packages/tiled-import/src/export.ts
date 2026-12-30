@@ -1,6 +1,7 @@
 import { firstGids, getTile, type MapDef, type Project, type TileProperties } from '@flagstone-engine/schema';
 import type { TiledProperty } from './tiled.ts';
 
+/** A map as Tiled files: the map, its tilesets and the images they need. */
 export interface TiledExport {
   /** The .tmj content. Tilesets are referenced as `<name>.tsj` next to it. */
   readonly map: Record<string, unknown>;

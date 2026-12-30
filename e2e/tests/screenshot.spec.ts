@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { PNG } from 'pngjs';
 
-test('flagstone screenshot logs in as a test user and saves a PNG (M4)', ({ baseURL }) => {
+test('flagstone screenshot logs in as a test user and saves a PNG', ({ baseURL }) => {
   const out = join(mkdtempSync(join(tmpdir(), 'tw-shot-')), 'shot.png');
   const browser = process.env.PLAYWRIGHT_EXECUTABLE_PATH;
   const stdout = execFileSync(
@@ -38,7 +38,7 @@ test('flagstone screenshot logs in as a test user and saves a PNG (M4)', ({ base
   expect([png.width, png.height]).toEqual([640, 360]);
 });
 
-test('flagstone screenshot moves the character, presses keys, chats and clips a panel (M5)', ({ baseURL }) => {
+test('flagstone screenshot moves the character, presses keys, chats and clips a panel', ({ baseURL }) => {
   const out = join(mkdtempSync(join(tmpdir(), 'tw-shot-')), 'bag.png');
   const browser = process.env.PLAYWRIGHT_EXECUTABLE_PATH;
   const stdout = execFileSync(

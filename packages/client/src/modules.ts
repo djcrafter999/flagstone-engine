@@ -28,13 +28,14 @@ export interface EntityView {
   readonly position: { readonly x: number; readonly y: number; readonly floor: number } | undefined;
 }
 
-/** World-attached drawing for one entity (D21: drawn in the canvas). */
+/** World-attached drawing for one entity (drawn in the canvas). */
 export interface Decoration {
   readonly bars?: readonly { readonly value: number; readonly color: string }[];
   readonly labelColor?: string;
   readonly highlight?: string;
 }
 
+/** Where a panel docks. Panels at the same place stack. */
 export type PanelPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'center';
 
 /** A panel or HUD element. Module UI is plain DOM: `mount` fills `el` and may return a cleanup. */
@@ -51,6 +52,7 @@ export interface PanelDef {
   mount(el: HTMLElement): undefined | (() => void);
 }
 
+/** A panel a module added: opens and closes it. `element` is where its content goes. */
 export interface PanelHandle {
   open(): void;
   close(): void;
@@ -80,7 +82,11 @@ export interface ClientContext<M extends ModuleDef> {
   /** A broadcast event from the server; data that does not match the schema is dropped. */
   on<S extends z.ZodType>(def: EventDef<S>, listener: (data: z.output<S>) => void): void;
   panel(def: PanelDef): PanelHandle;
-  /** A key (`KeyboardEvent.code`) binding; ignored while typing in a text field. `release` runs when the key comes up. */
+  /**
+   * A key (`KeyboardEvent.code`) binding; ignored while typing in a text field. `release` runs when the key comes up.
+   * `Escape` closes the newest open window first: its bindings run only when no window is open.
+   * `Enter` and `Space` press the button or link that has the keyboard focus, and no binding runs then.
+   */
   bind(code: string, label: string, handler: () => void, release?: () => void): void;
   /** The tile under the mouse (with the floor a click there means), or null when the mouse is off the map view. */
   pointerTile(): { x: number; y: number; floor: number } | null;
@@ -106,7 +112,7 @@ export interface ClientContext<M extends ModuleDef> {
   /** Runs every drawn frame. */
   onFrame(handler: (nowMs: number) => void): void;
   /**
-   * Adds an effect layer (decision 0047): `draw` runs every frame and
+   * Adds an effect layer: `draw` runs every frame and
    * returns renderer-neutral items (`world`, `screen` slots) or an ambient
    * and lights (`light` slot).
    */

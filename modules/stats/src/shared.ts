@@ -90,6 +90,7 @@ export const StatsConfigSchema = z
           perLevel: 5,
           from: { intellect: 3 },
           regenPerSecond: 1,
+          regenWhenEmpty: true,
           color: '#4a7be0',
         }),
       })
@@ -161,6 +162,7 @@ export const Vitals = defineComponent({
   sync: 'observers',
 });
 
+/** A change to a stat that lasts until its source removes it, or until a tick. */
 export const ModifierSchema = z.strictObject({
   /** Who added it, e.g. `inventory:equip` or `skills:battle_shout`; removal is by source. */
   source: z.string().describe('Who added it, e.g. `inventory:equip` or `skills:battle_shout`; removal is by source.'),
@@ -173,6 +175,7 @@ export const ModifierSchema = z.strictObject({
   until: z.number().int().optional().describe('Tick it ends at; absent = until removed.'),
 });
 export type Modifier = z.output<typeof ModifierSchema>;
+/** A modifier as `addModifier` takes it: `add` and `mul` may be left out. */
 export type ModifierInput = z.input<typeof ModifierSchema>;
 
 /**
@@ -187,6 +190,7 @@ export const Modifiers = defineComponent({
   sync: 'owner',
 });
 
+/** An entity's resource, such as health, changed by `delta` to `current`. */
 export const ResourceChanged = defineEvent({
   name: 'stats:resourceChanged',
   schema: z.strictObject({
@@ -204,11 +208,16 @@ export const Depleted = defineEvent({
   schema: z.strictObject({ entity: z.number(), resource: z.string() }),
   broadcast: false,
 });
+/** An entity gained `amount` XP. `level` and `xp` are its level and progress afterwards. */
 export const XpGained = defineEvent({
   name: 'stats:xpGained',
   schema: z.strictObject({ entity: z.number(), amount: z.number(), xp: z.number(), level: z.number() }),
   broadcast: true,
 });
+/**
+ * An entity reached a level. Emitted once per level, before the stats are saved, so take the level
+ * from the event.
+ */
 export const LeveledUp = defineEvent({
   name: 'stats:leveledUp',
   schema: z.strictObject({ entity: z.number(), level: z.number() }),

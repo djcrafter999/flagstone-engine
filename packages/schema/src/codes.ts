@@ -223,6 +223,12 @@ export const PROBLEM_CODES: Readonly<Record<string, CodeInfo>> = {
     'A content object names a file (a sound) that is not in the project, relative to the content file.',
     'Put the file next to the JSON file (`.wav`, `.ogg` or `.mp3`), or fix the path.',
   ),
+  TW1079: c(
+    'config',
+    'Screens show more than players see',
+    '`minTiles` asks for more tiles across or down than `viewRadius` covers (2 x `viewRadius` + 1). Nothing further away is sent, so characters appear and vanish inside the screen and the edges can stay dark.',
+    'Raise `viewRadius` to at least half of `minTiles`, or lower `minTiles`.',
+  ),
   TW1027: c(
     'config',
     'Start tile blocks movement',
@@ -244,7 +250,7 @@ export const PROBLEM_CODES: Readonly<Record<string, CodeInfo>> = {
   TW1032: c(
     'config',
     'Inline content in the config',
-    'The config holds maps, tilesets or sprites inline (the M1 format), which is no longer read.',
+    'The config holds maps, tilesets or sprites inline, which is no longer read.',
     'Move them into content files; `flagstone map new` creates maps.',
   ),
 
@@ -838,7 +844,7 @@ export const PROBLEM_CODES: Readonly<Record<string, CodeInfo>> = {
     'boundaries',
     'Forbidden dependency',
     'A package.json declares a dependency the policy forbids.',
-    'Remove it, or change the policy with a decision record.',
+    'Remove it, or change the policy in tools/boundaries/src/policy.ts and say why.',
   ),
   TWB008: c(
     'boundaries',

@@ -8,6 +8,7 @@ export interface PathPoint {
   readonly floor: number;
 }
 
+/** The grid a path is searched on, and what a step costs. */
 export interface PathOptions {
   readonly width: number;
   readonly height: number;
@@ -86,7 +87,7 @@ class Heap {
  * A* over the floors of one map. Each step costs the `cost` of the tile
  * entered; diagonal steps may not cut corners. Stepping onto a linked tile
  * (stairs) continues from the link's target, as the movement system does
- * when a step ends there (decision 0013 C). Returns the tiles to walk,
+ * when a step ends there. Returns the tiles to walk,
  * excluding `from` (a stairs tile is walked onto; its target is not listed),
  * or null if there is no path within the search budget.
  */

@@ -20,6 +20,7 @@ export function codecName(value: string | null | undefined): CodecName {
   return value === 'bin' ? 'bin' : 'json';
 }
 
+/** A decoded message, or why the frame is not one. */
 export type DecodeResult<T> =
   | { readonly ok: true; readonly message: T }
   | { readonly ok: false; readonly error: string };
@@ -85,9 +86,8 @@ export const jsonClientCodec: Codec<ClientMessage, ServerMessage> = jsonCodec(
 );
 
 /**
- * A server-side binary codec (MessagePack with per-connection key tables,
- * decision 0048) for one connection: it remembers the keys it has seen, so
- * each connection needs its own, and the editor limit applies throughout.
+ * A server-side binary codec (MessagePack with per-connection key tables) for
+ * one connection: it remembers the keys it has seen, so each connection needs its own, and the editor limit applies throughout.
  * Editor sessions share the connection's key tables with the player codec.
  */
 export function binaryServerCodecs(): {

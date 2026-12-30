@@ -1,10 +1,10 @@
 name: Documentation site
 
 # Publishes `pnpm docs:site` on GitHub Pages,
-# https://djcrafter999.github.io/flagstone-engine/ (decision 0078). A push to
-# main of the public repository is a release, so the site follows the latest
-# one. Needs Settings, Pages, Source set to "GitHub Actions" there. Every job
-# is skipped in the private development repository.
+# https://djcrafter999.github.io/flagstone-engine/. A push to main of that
+# repository is a release, so the site follows the latest one. Needs
+# Settings, Pages, Source set to "GitHub Actions" there. Every job is skipped
+# in other copies of the repository.
 on:
   push:
     branches: [main]

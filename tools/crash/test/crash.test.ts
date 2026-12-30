@@ -19,7 +19,7 @@ import {
 } from '../src/game.ts';
 
 /**
- * Kills a game server with SIGKILL (issue #58): between saves, inside a save
+ * Kills a game server with SIGKILL: between saves, inside a save
  * before it commits and at random moments, each time restarting on the same
  * database. After every kill the database opens, holds exactly the saves
  * that committed, never duplicates or loses an item, and is at most one save
@@ -123,8 +123,8 @@ function survived(name: string, lines: readonly JournalLine[], before: WorldStat
   // it was at the end of a tick no more than SAVE_TICKS before the last one.
   const ticks = lines.flatMap((l) => (l.type === 'tick' ? [l] : []));
   const last = ticks.at(-1)?.tick ?? 0;
-  // A save at the end of a tick that died before the tick's journal line
-  // (#69): the database is the world at that tick, which no tick line shows.
+  // A save at the end of a tick that died before the tick's journal line:
+  // the database is the world at that tick, which no tick line shows.
   const unjournaled = lastSave !== null && lastSave.tick > last ? [lastSave] : [];
   const same = [{ tick: 0, state: ready.state }, ...ticks, ...unjournaled].filter((t) => holds(t.state));
   // A save that committed as the process died: its tick may not have ended.

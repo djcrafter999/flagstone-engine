@@ -11,6 +11,12 @@ export interface StoreChanges {
   readonly updated: readonly { readonly id: EntityId; readonly components: readonly string[] }[];
 }
 
+/** Told by a store which entities are in it, right when that changes. */
+export interface EntityPresence {
+  added(id: EntityId): void;
+  removed(id: EntityId): void;
+}
+
 const ascending = (a: number, b: number): number => a - b;
 
 /**
@@ -29,15 +35,18 @@ export class EntityStore {
   private readonly watchers = new Map<string, ((id: EntityId) => void)[]>();
   private readonly changeWatchers: ((id: EntityId, def: ComponentDef) => void)[] = [];
   private readonly destroyWatchers: ((id: EntityId) => void)[] = [];
+  private readonly presence: EntityPresence | undefined;
 
-  /** `allocate` is shared across instances so IDs are unique in the world. */
-  constructor(allocate: () => EntityId) {
+  /** `allocate` is shared across instances so IDs are unique in the world; `presence` hears who is here. */
+  constructor(allocate: () => EntityId, presence?: EntityPresence) {
     this.allocate = allocate;
+    this.presence = presence;
   }
 
   create(): EntityId {
     const id = this.allocate();
     this.alive.add(id);
+    this.presence?.added(id);
     this.created.add(id);
     return id;
   }
@@ -73,6 +82,7 @@ export class EntityStore {
   adopt(id: EntityId, components: readonly [ComponentDef, unknown][]): void {
     if (this.alive.has(id)) throw new Error(`Entity ${id} already exists here.`);
     this.alive.add(id);
+    this.presence?.added(id);
     this.created.add(id);
     this.removed.delete(id);
     for (const [def, value] of components) this.setRaw(id, def, value);
@@ -82,6 +92,7 @@ export class EntityStore {
     if (!this.alive.has(id)) return;
     for (const fn of this.destroyWatchers) fn(id);
     this.alive.delete(id);
+    this.presence?.removed(id);
     for (const values of this.data.values()) values.delete(id);
     this.dirty.delete(id);
     if (!this.created.delete(id)) this.removed.add(id);

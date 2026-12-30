@@ -166,6 +166,18 @@ median of 7:
 What counts is how much changes within one save interval (10 seconds by
 default), over all maps together: about 1.5 ms per 1,000 tiles.
 
+## Parties in private copies
+
+`tools/load/scenarios/parties.load.ts` puts 15 parties of 4 in private
+copies of a dungeon with 20 NPCs each, with 13 more copies left open and
+empty, for one simulated minute. In-process, as in "Simulation alone".
+Node.js 22.24, 4-vCPU cloud VM, 2026-12-27:
+
+| | p50 | p95 | p99 | Max |
+|---|----:|----:|----:|----:|
+| Before the look-up kept an index | 2.6 ms | 11.0 ms | 13.0 ms | 14.3 ms |
+| After | 1.7 ms | 2.8 ms | 3.7 ms | 7.1 ms |
+
 ## Run it yourself
 
 From a checkout of the repository:

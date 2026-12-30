@@ -27,6 +27,7 @@ export interface ProjectSource {
   readonly assets?: ReadonlySet<string>;
 }
 
+/** A loaded tileset: its file's content, ID and paths. */
 export interface TilesetDef extends TilesetFile {
   readonly id: TilesetId;
   readonly file: string;
@@ -34,12 +35,14 @@ export interface TilesetDef extends TilesetFile {
   readonly imagePath: string;
 }
 
+/** A loaded sprite: its file's content, ID and paths. */
 export interface SpriteDef extends SpriteFile {
   readonly id: SpriteId;
   readonly file: string;
   readonly imagePath: string;
 }
 
+/** A loaded prefab: its file's content, ID and path. */
 export interface PrefabDef extends PrefabFile {
   readonly id: string;
   readonly file: string;
@@ -50,6 +53,7 @@ export type ChunkLayer = number[];
 /** Layers of one chunk by layer ID. */
 export type ChunkData = Map<string, ChunkLayer>;
 
+/** A loaded map: its settings, tiles and placed entities. */
 export interface MapDef {
   readonly id: MapId;
   /** Project-relative folder, e.g. `content/maps/town`. */
@@ -99,6 +103,7 @@ export interface ContentEntry {
   readonly path: string;
 }
 
+/** The content every game has, by its field in `Project`. Module content is kept apart. */
 export type ContentKind = 'tilesets' | 'sprites' | 'maps' | 'prefabs';
 
 /** True if this content's file exists but failed to load. */
@@ -112,14 +117,17 @@ export function knownIds(project: Project, kind: ContentKind): string[] {
   return [...project[kind].keys(), ...broken];
 }
 
+/** The key of a chunk in `MapDef.chunks`: `<floor>/<cx>_<cy>`. */
 export const chunkKey = (floor: number, cx: number, cy: number): string => `${floor}/${cx}_${cy}`;
 
+/** The floor and chunk a `chunkKey` stands for. Throws on anything else. */
 export function parseChunkKey(key: string): { floor: number; cx: number; cy: number } {
   const m = /^(-?\d+)\/(\d+)_(\d+)$/.exec(key);
   if (m === null) throw new Error(`Bad chunk key ${key}`);
   return { floor: Number(m[1]), cx: Number(m[2]), cy: Number(m[3]) };
 }
 
+/** The project-relative path of a chunk's file. */
 export const chunkFilePath = (map: MapDef, floor: number, cx: number, cy: number): string =>
   `${map.dir}/chunks/${floor}/${cx}_${cy}.json`;
 

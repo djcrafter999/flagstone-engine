@@ -98,7 +98,7 @@ describe('GameServer saves', () => {
     world.close();
   });
 
-  it('loads a character saved with component v1 under v2 (M3 acceptance: migration)', async () => {
+  it('loads a character saved with component v1 under v2 (migration)', async () => {
     const world = await startGame(asciiGame(ROOM, { config: { server: { lingerMs: 0 } } }));
     world.server.world.components.register(HpV1);
     const alice = await world.bot('alice');

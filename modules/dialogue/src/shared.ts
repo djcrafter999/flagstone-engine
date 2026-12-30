@@ -126,6 +126,7 @@ export const GotoSchema = z.union([
 ]);
 export type Goto = z.output<typeof GotoSchema>;
 
+/** One answer the player can give at a node. */
 export const ChoiceSchema = z.strictObject({
   /** What the player says. */
   text: z.string().min(1).describe('What the player says.'),
@@ -137,6 +138,7 @@ export const ChoiceSchema = z.strictObject({
   to: GotoSchema.optional().describe('The next node; absent ends the conversation.'),
 });
 
+/** One step of a dialogue: what the speaker says, and the answers. */
 export const NodeSchema = z.strictObject({
   /** What the speaker says. `{player}` is the player's name, `{speaker}` the speaker's. */
   text: z
@@ -232,6 +234,7 @@ const OpenDialogueSchema = z.strictObject({
   /** Goes up each time a node is shown, also the same one again; an answer names it. */
   turn: z.number().int().describe('Goes up each time a node is shown, also the same one again; an answer names it.'),
 });
+/** What the dialogue window shows: the speaker, the text and the answers that can be chosen now. */
 export type OpenDialogueValue = z.output<typeof OpenDialogueSchema>;
 
 /** The conversation a player is in: what the window shows (null: none). Sent to its owner. */
@@ -257,6 +260,7 @@ export const ChooseIntent = defineIntent({
 /** Leave the conversation. */
 export const CloseIntent = defineIntent({ name: 'dialogue:close', schema: z.strictObject({}) });
 
+/** A player started a conversation. `npc` is the speaker's NPC content ID, null if it is not an NPC. */
 export const DialogueStarted = defineEvent({
   name: 'dialogue:started',
   schema: z.strictObject({
@@ -267,11 +271,16 @@ export const DialogueStarted = defineEvent({
   }),
   broadcast: false,
 });
+/**
+ * A player gave an answer: `choice` is its text, `node` where it was given. Emitted before its
+ * actions run.
+ */
 export const DialogueChose = defineEvent({
   name: 'dialogue:chose',
   schema: z.strictObject({ player: z.number(), dialogue: z.string(), node: z.string(), choice: z.string() }),
   broadcast: false,
 });
+/** A player's conversation ended. */
 export const DialogueEnded = defineEvent({
   name: 'dialogue:ended',
   schema: z.strictObject({ player: z.number(), dialogue: z.string() }),

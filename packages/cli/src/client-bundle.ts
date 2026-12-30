@@ -53,7 +53,7 @@ export function bundleKey(options: GameBundleOptions): string {
 }
 
 /**
- * Builds the browser app for a game with modules (decision 0029): an entry
+ * Builds the browser app for a game with modules: an entry
  * that imports the game's config, so Vite bundles each module's client part
  * (the `browser` export condition), and boots the app with the module list.
  * Output goes to `<game>/data/client/` and is reused while the key matches.

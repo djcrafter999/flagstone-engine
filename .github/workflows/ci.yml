@@ -1,12 +1,11 @@
 name: CI
 
 # Runs by itself in the public repository, djcrafter999/flagstone-engine,
-# where GitHub Actions minutes are free. In the private development repository
-# every job is skipped (no runner, no minutes), so day-to-day PRs are tested
-# locally with `pnpm check` and `pnpm ci:local --only <ids>` (decision 0067).
-# There all jobs run once per release: on a PR with the `release` label (its
-# pushes run them again) or when the workflow is started by hand (decision
-# 0068). Adding any other label runs nothing.
+# where GitHub Actions minutes are free. In any other copy every job is
+# skipped (no runner, no minutes): test there with `pnpm check` and
+# `pnpm ci:local --only <ids>`. All jobs do run in a copy on a PR with the
+# `release` label (its pushes run them again) or when the workflow is started
+# by hand. Adding any other label runs nothing.
 on:
   push:
     branches: [main]
@@ -23,7 +22,7 @@ concurrency:
 
 jobs:
   check:
-    # On .nvmrc and on the oldest supported Node, the engines floor (decision 0065).
+    # On .nvmrc and on the oldest supported Node, the engines floor.
     name: pnpm check (Node ${{ matrix.node || '.nvmrc' }})
     if: >-
       (github.event.action != 'labeled' || github.event.label.name == 'release') &&
@@ -44,11 +43,11 @@ jobs:
           node-version-file: ${{ matrix.node == '' && '.nvmrc' || '' }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Dependency audit (decision 0053)
+      - name: Dependency audit
         if: matrix.node == ''
         run: pnpm audit --prod --audit-level moderate && pnpm audit --audit-level high
       - run: pnpm check
-      - name: Documentation site (decision 0057)
+      - name: Documentation site
         if: matrix.node == ''
         run: pnpm docs:site
       - if: matrix.node == ''
@@ -123,7 +122,7 @@ jobs:
       - run: pnpm test:fuzz
 
   floor:
-    # Packed packages install and run on the oldest supported Node (decision 0065).
+    # Packed packages install and run on the oldest supported Node.
     name: Install on Node 24.11.0
     if: >-
       (github.event.action != 'labeled' || github.event.label.name == 'release') &&
@@ -143,7 +142,7 @@ jobs:
       - run: pnpm test:install
 
   deploy:
-    # Follows docs/deploy.md on the packed packages (decisions 0054, 0055).
+    # Follows docs/deploy.md on the packed packages.
     name: Install and deployment guide (Docker, Caddy, TLS)
     if: >-
       (github.event.action != 'labeled' || github.event.label.name == 'release') &&
@@ -172,7 +171,7 @@ jobs:
         working-directory: ${{ github.workspace }}/../mygame
         run: |
           echo "DOMAIN=$DOMAIN" > deploy/.env
-          # A process of the GitHub runner can listen on 127.0.0.2:443, and then 0.0.0.0:443 is taken (#141).
+          # A process of the GitHub runner can listen on 127.0.0.2:443, and then 0.0.0.0:443 is taken.
           # The checks below only use localhost, so publish the ports there.
           printf 'services:\n  caddy:\n    ports: !override\n      - "127.0.0.1:80:80"\n      - "127.0.0.1:443:443"\n' > "$RUNNER_TEMP/ci-ports.yaml"
           docker compose -f deploy/compose.yaml -f "$RUNNER_TEMP/ci-ports.yaml" up -d --build --wait --wait-timeout 180

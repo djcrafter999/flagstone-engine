@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 /** A flag name: lowercase words, `:` and `.` allowed to group them (`elder.met`, `mygame:door_open`). */
 export const FLAG_NAME = /^[a-z][a-z0-9_.:-]*$/;
+/** Schema of a flag name (`FLAG_NAME`, at most 64 characters). */
 export const FlagName = z.string().max(64).regex(FLAG_NAME, 'Use lowercase letters, digits, _ . : and -.');
 
 /** The flags module's config: the second element of its `modules` entry. */

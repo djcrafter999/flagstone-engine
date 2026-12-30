@@ -1,6 +1,5 @@
 /**
- * Converts Tiled (.tmj/.tsj) maps to the Flagstone map format, and back
- * (decision 0018).
+ * Converts Tiled (.tmj/.tsj) maps to the Flagstone map format, and back.
  */
 
 export { exportTiled, type TiledExport, tiledProperties } from './export.ts';

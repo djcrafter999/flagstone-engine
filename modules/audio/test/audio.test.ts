@@ -107,6 +107,11 @@ describe('audio', () => {
     // A hit on the player itself is at full volume.
     client.receive({ t: 'event', name: 'test:hit', data: { target: ada.self().id } });
     expect(fake.played.at(-1)).toMatchObject({ url: '/game/assets/content/sounds/hit.wav', gain: 1, pan: 0 });
+    // At an entity this player does not see: nothing, for a cue and for a sound from the server.
+    const heard = fake.played.length;
+    client.receive({ t: 'event', name: 'test:hit', data: { target: 9999 } });
+    client.receive({ t: 'event', name: 'audio:play', data: { id: 'test:hit', at: 9999 } });
+    expect(fake.played).toHaveLength(heard);
     world.server.modules.use('audio').play('test:step', null);
     await world.advance({ ticks: 1 });
     for (const m of ada.received.slice(-5)) if (m.t === 'event' && m.name === 'audio:play') client.receive(m);
@@ -137,7 +142,7 @@ describe('audio', () => {
     world.close();
   });
 
-  it('a sound at a point on a perParty map reaches the players at that point (public #20)', async () => {
+  it('a sound at a point on a perParty map reaches the players at that point (flagstone-engine#20)', async () => {
     const { world } = await setup(undefined, { instancePolicy: 'own' });
     // As perParty does: each player gets a copy of the cave of their own.
     world.server.world.instances.registerPolicy('own', (r) => `own-${r.entity}`);
@@ -160,7 +165,7 @@ describe('audio', () => {
     world.close();
   });
 
-  it('a sound at a point with an instance stays in that copy of the map (#112)', async () => {
+  it('a sound at a point with an instance stays in that copy of the map', async () => {
     const { world } = await setup(undefined, { instancePolicy: 'own' });
     world.server.world.instances.registerPolicy('own', (r) => `own-${r.entity}`);
     const [ada, bob] = await world.bots('ada', 'bob');

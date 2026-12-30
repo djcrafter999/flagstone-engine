@@ -1,5 +1,5 @@
 /**
- * A MessagePack encoding of plain JSON-like values (decision 0048).
+ * A MessagePack encoding of plain JSON-like values.
  *
  * Only the types JSON has are written: nil, booleans, numbers, strings,
  * arrays and maps with string keys. Object keys whose value is `undefined`
@@ -237,8 +237,8 @@ function writeKey(w: Writer, key: string, keys: Map<string, number> | null): voi
 }
 
 /**
- * The map keys one side of a connection has written or read, in order
- * (decision 0048). A key's first appearance is written as a string; later
+ * The map keys one side of a connection has written or read, in order.
+ * A key's first appearance is written as a string; later
  * ones as its index, an integer key. Both ends keep a table per direction
  * and must see every frame in order, so a table belongs to one connection.
  */

@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-// M5 acceptance: the edit loop stays fast. Each check runs the real binary
+// The edit loop stays fast. Each check runs the real binary
 // in a fresh Node process, so start-up and loading the game count.
 const here = dirname(fileURLToPath(import.meta.url));
 const bin = join(here, '../dist/bin.js');

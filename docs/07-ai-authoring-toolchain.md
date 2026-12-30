@@ -2,7 +2,7 @@
 
 Flagstone's first user is an AI agent working in a terminal. This document
 defines what that requires. These are product features, not developer
-conveniences, and they are built alongside the engine from M1.
+conveniences.
 
 ## Principles
 
@@ -28,7 +28,7 @@ flagstone new <name>                scaffold a game project
 flagstone dev                       server + client + editor (/editor/), hot reload
 flagstone build [--out dir]         build the game's browser client for start
 flagstone start [--port --host --db --trust-proxy]
-                                     production server (decision 0050)
+                                     production server
 flagstone validate [--json]         check the whole project
 flagstone test [pattern]            run scenario tests headless
 flagstone schema [name] [--out dir] list, print or write JSON Schemas for all
@@ -45,33 +45,31 @@ flagstone art inspect <png>         report size, grid guess, palette; write
                                      a contact sheet with tile indices overlaid
 flagstone art tileset|sprite ...    create definitions from an image
 flagstone capture <script> [dir]    play a script (browser player + bots) and
-                                     save PNG stills and GIFs (decision 0073)
+                                     save PNG stills and GIFs
 flagstone screenshot [--as user]    capture the browser client view to PNG
 flagstone inspect <query>           query a running dev server (players,
                                      instances, at x y, entity <id>)
 flagstone admin <command>           run an admin command on a running server
                                      (`instance reset <map> [instance]`,
                                      `instances:list`, `building:plots`, ...)
-flagstone db backup|migrate         database maintenance (M3: decision 0025)
+flagstone db backup|migrate         database maintenance
 ```
 
 `flagstone docs` is generated from the same schemas and module definitions
-the engine runs on, so it cannot go stale (decision 0032). `docs module
+the engine runs on, so it cannot go stale. `docs module
 <id>` also prints the module's server API interface from its type
-declarations (decision 0036). Every problem
-code is in one catalogue (`docs errors`).
+declarations. Every problem code is in one catalogue (`docs errors`).
 
-`flagstone art inspect` matters because the owner's art arrives as PNG
+`flagstone art inspect` matters because art packs arrive as PNG
 sheets with no metadata: the contact sheet with numbered cells lets the
-agent look at the image and write correct tileset and sprite definitions
-(decision 0035).
+agent look at the image and write correct tileset and sprite definitions.
 
 ## Bots
 
 `packages/bots` provides a headless client that speaks the real protocol.
 
 ```ts
-const alice = await connectBot(server, { user: 'alice' });
+const alice = await connectBot(server, { name: 'alice' });
 await alice.moveTo(12, 8);
 await alice.intent('combat:setTarget', { entityId: rat.id });
 await alice.waitFor(() => alice.see(rat.id) === undefined);
@@ -79,7 +77,7 @@ await alice.waitFor(() => alice.see(rat.id) === undefined);
 
 - Works against a remote server (real time) or, through `packages/testkit`,
   an in-process server (simulated time). `bots` itself never imports
-  `server` (decision 0004).
+  `server`.
 - Helpers: `moveTo`, `step`, `intent`, `waitFor(predicate, {timeoutTicks})`,
   `see`, `find(name)`, `entities`, `self`, `events`, `command`, and with
   the chat module `say(text, channel?, to?)` and `heard()`. Intent helpers
@@ -105,7 +103,7 @@ scenario('two players kill a rat and loot it', async (t) => {
 - `world.restart` proves persistence.
 - `world.command(line)` runs an admin command, `world.instance(map)`
   gives a running instance, `world.ascii(floor, map)` draws any map.
-- `world.editor(name, {role?, tab?})` joins as a live editor (M8): an
+- `world.editor(name, {role?, tab?})` joins as a live editor: an
   `EditorBot` with `edit(ops, {label, target})`, `undo`, `redo`,
   `cursor(...)`, `others()` (presence), `edits()` (what other editors did)
   and `query(what)` (the admin panel's data). It is how a test (or an agent
@@ -119,24 +117,22 @@ expect(r.ok).toBe(true);
 - Failures print the tick, every map a bot is on as ASCII, and each
   bot's last messages.
 - `flagstone test` type-checks the game (its `tsconfig.json`) before
-  running tests, so wrong uses of module APIs fail early (decision 0036).
-- Engine acceptance criteria in the roadmap are written as scenario tests.
+  running tests, so wrong uses of module APIs fail early.
+- The engine's own gameplay is checked with scenario tests too.
   Games write their own in `tests/`.
 
 ## Seeing the game
 
 - `flagstone map render` rasterizes a map with a pure-JS PNG compositor (no
-  browser needed). With `--effects all|<module ids>` (M9, decision 0047)
-  it also runs the game's world and client modules headless and draws
+  browser needed). With `--effects all|<module ids>` it also runs the game's world and client modules headless and draws
   their effects: `--time HH:MM` (lighting), `--weather <id>` and `--ms n`
   (how long the world runs first, default 5000) set the scene.
 - `flagstone screenshot` starts or attaches to a dev server, opens the real
   client in headless Chromium via Playwright, logs in as a test user and
-  saves a PNG. Used to check UI and rendering. The M4 version (decision
-  0030) takes `--as`, `--out`, `--url`, `--size`, `--scale`, `--wait-ms`
-  and `--browser`; M5 added `--at`, `--press`, `--say` and `--clip`; M9
-  added `--time HH:MM`, `--weather <id>` and `--command <admin line>`
-  (repeatable) to set the scene first.
+  saves a PNG. Used to check UI and rendering. It takes `--as`,
+  `--out`, `--url`, `--size`, `--scale`, `--wait-ms`, `--browser`, `--at`,
+  `--press`, `--say` and `--clip`, and `--time HH:MM`, `--weather <id>` and
+  `--command <admin line>` (repeatable) to set the scene first.
 - The client page carries `data-state`, `data-self`, `data-floor`,
   `data-entities` and `data-names` (drawn entity names) on `#app`, for
   browser tests and tools, and `data-frame-ms`, `data-frame-p95` (the
@@ -145,8 +141,7 @@ expect(r.ok).toBe(true);
 
 ## Capturing play
 
-`flagstone capture <script> [dir]` (decision 0073) starts a fresh dev
-server of the game (seed 1, in-memory database), logs a player in to the
+`flagstone capture <script> [dir]` starts a fresh dev server of the game (seed 1, in-memory database), logs a player in to the
 real client in headless Chromium and runs a script against it:
 
 ```ts
@@ -183,8 +178,7 @@ export const fight = capture(async (c) => {
 project. They explain, briefly and with examples: project layout, the
 edit -> validate -> test -> look loop, how to add each kind of content, how
 to write scripts and scenario tests, and where `flagstone docs` has the
-reference. They are part of the engine's test suite: M5's acceptance test
-has an agent session build a small game using only those docs.
+reference. An agent should be able to build a small game from them alone.
 `new` also writes `node_modules/.bin/flagstone`, a launcher for the
 engine's CLI, so `npx flagstone <command>` works in the game folder.
 

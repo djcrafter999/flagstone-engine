@@ -1,6 +1,6 @@
 /**
  * Scenario test harness: boots a server in-process and drives bots with
- * simulated time (decision 0004).
+ * simulated time.
  */
 
 export { asciiMap } from './ascii.ts';

@@ -78,7 +78,7 @@ export class InstanceChunks {
 
 /**
  * The chunks a player at (x, y) subscribes to: those overlapping the square
- * of `radius` tiles around it, on every floor of the map (decision 0016).
+ * of `radius` tiles around it, on every floor of the map.
  */
 export function chunksInView(instance: MapInstance, pos: { x: number; y: number }, radius: number): ChunkKey[] {
   const { width, height, floors } = instance.map.meta;

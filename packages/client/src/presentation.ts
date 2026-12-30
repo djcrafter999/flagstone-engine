@@ -78,9 +78,18 @@ export function anchorPixels(frameSize: number, anchor: number): number {
   return Math.round(frameSize * anchor);
 }
 
-/** Largest integer zoom that shows at least `minTiles` tiles across the shorter side. */
-export function fitZoom(viewWidth: number, viewHeight: number, tileSize: number, minTiles = 12): number {
-  return Math.max(1, Math.floor(Math.min(viewWidth, viewHeight) / (tileSize * minTiles)));
+/**
+ * Largest integer zoom that shows at least `minTiles` tiles across and `minDown` down (default: the same
+ * number, so the shorter side decides). Never less than 1, so a small view can show fewer.
+ */
+export function fitZoom(
+  viewWidth: number,
+  viewHeight: number,
+  tileSize: number,
+  minTiles = 12,
+  minDown = minTiles,
+): number {
+  return Math.max(1, Math.floor(Math.min(viewWidth / (tileSize * minTiles), viewHeight / (tileSize * minDown))));
 }
 
 const KEYS: Record<string, Direction> = {
@@ -99,6 +108,7 @@ export function directionForKey(code: string): Direction | undefined {
   return KEYS[code];
 }
 
+/** What `shouldSendStep` decides from: the current step and what is still under way. */
 export interface StepTiming {
   /** An intent is waiting for its ack or reject. */
   readonly awaiting: boolean;
@@ -180,7 +190,7 @@ export function tileFrameAt(animation: readonly { tile: number; ms: number }[], 
 }
 
 /**
- * The highest floor to draw (decision 0013 B). With roof hiding on, every
+ * The highest floor to draw. With roof hiding on, every
  * floor above the player is hidden while any of them has a tile on the
  * player's tile (standing indoors). `hasTile` says whether a floor has a
  * tile there on any layer.

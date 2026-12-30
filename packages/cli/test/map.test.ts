@@ -68,7 +68,7 @@ describe('flagstone validate', () => {
     expect((await run('validate', starter, '--json')).json()).toMatchObject({ ok: true, errors: 0, warnings: 0 });
   });
 
-  it('explains that an M1-style config with inline maps is no longer read', async () => {
+  it('explains that a config with inline maps is no longer read', async () => {
     const dir = writeGameFolder(demoGameSpec());
     writeFileSync(join(dir, 'flagstone.config.ts'), 'export default { id: "old", maps: [] };\n');
     expect((await run('validate', dir, '--json')).json()).toMatchObject({ ok: false, problems: [{ code: 'TW1032' }] });

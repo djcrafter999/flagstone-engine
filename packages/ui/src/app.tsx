@@ -26,7 +26,7 @@ type Screen =
   | { readonly name: 'connecting' }
   | { readonly name: 'characters'; readonly account: string; readonly characters: readonly CharacterSummary[] }
   | { readonly name: 'playing' }
-  | { readonly name: 'message'; readonly text: string };
+  | { readonly name: 'message'; readonly text: string; readonly action: string };
 
 const AUTH_MESSAGES: Readonly<Record<string, string>> = {
   bad_token: 'Your login has expired. Please log in again.',
@@ -96,13 +96,24 @@ export function startGameUi(options: GameUiOptions): { stop(): void } {
             screen.value = {
               name: 'message',
               text: code === 'kicked' ? `You were disconnected: ${message}.` : message,
+              action: 'Back to characters',
             };
           }
         },
       },
-    }).then((c) => {
-      client = c;
-    });
+    }).then(
+      (c) => {
+        client = c;
+      },
+      (reason: unknown) => {
+        console.error(reason);
+        screen.value = {
+          name: 'message',
+          text: 'The game could not be loaded. The server may be restarting.',
+          action: 'Try again',
+        };
+      },
+    );
   };
 
   const submit = (mode: 'login' | 'register', username: string, password: string): void => {
@@ -162,7 +173,7 @@ export function startGameUi(options: GameUiOptions): { stop(): void } {
         return (
           <MessageScreen
             text={s.text}
-            action="Back to characters"
+            action={s.action}
             onAction={() => {
               const token = tokens.get();
               if (token === null) backToLogin(null);

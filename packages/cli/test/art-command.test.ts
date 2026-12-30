@@ -11,7 +11,7 @@ const template = join(here, '../../../examples/template');
 const tileset = join(template, 'content/tilesets/placeholder-tileset.png');
 const character = join(template, 'content/sprites/placeholder-character.png');
 const creatures = join(template, 'content/sprites/placeholder-creatures.png');
-// Own folder: test files run in parallel and afterAll removes only this one (#63).
+// Own folder: test files run in parallel and afterAll removes only this one.
 const tmp = join(here, '.tmp', 'art');
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 

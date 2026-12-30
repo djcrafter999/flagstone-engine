@@ -1,0 +1,25 @@
+# Fails a pull request that would make private information public.
+# "edited" runs it again when the title or description changes. On main it
+# reads every file, once "checkMain" is true in privacy-check.json.
+name: privacy
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+permissions:
+  contents: read
+jobs:
+  privacy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.11.0
+      - run: node .github/privacy-check.mjs
+        env:
+          PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}

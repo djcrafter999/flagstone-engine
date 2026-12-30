@@ -28,7 +28,7 @@ export const inventoryModule = defineModule({
   configSchema: z.object({ bagSlots: z.number().int().default(20) }),
   components: { Bag, Equipment, GroundItem },
   contentTypes: { items: ItemSchema, loot_tables: LootTableSchema },
-  serverOnlyContent: ['loot_tables'], // never sent to browsers (decision 0053)
+  serverOnlyContent: ['loot_tables'], // never sent to browsers
   entityTypes: { },
   intents: { move: MoveIntent, drop: DropIntent, pickUp: PickUpIntent, use: UseIntent },
   events: { itemAdded: ..., itemRemoved: ..., itemUsed: ... },
@@ -38,8 +38,7 @@ export const inventoryModule = defineModule({
 - `server.ts` exports `inventory = defineServer(inventoryModule, (ctx) => {...})`
   (from `@flagstone-engine/server`) which registers systems and handlers and
   returns the module's **public API** (e.g. `give(entity, itemId, count)`),
-  reachable by other modules and scripts as `ctx.use('inventory')`
-  (decision 0027).
+  reachable by other modules and scripts as `ctx.use('inventory')`.
 - `client.ts` does the same for the browser with `defineClient` from
   `@flagstone-engine/client`.
 - Bundling takes `shared` + `client` for browsers and `shared` + `server`
@@ -52,24 +51,23 @@ export const inventoryModule = defineModule({
   `ctx.use('<module>')` into scope. Entry files do not re-export `shared`.
 - Besides registration, the server context offers `content(type)`,
   `placed(entityType)`, `runScript`, `players()`, `findPlayer(name)`,
-  `character(idOrName)` (a character who may be offline; decision 0082),
+  `character(idOrName)` (a character who may be offline),
   `notify(event, data, to)` (send an event to some players now),
   `guard(check)` (refuse any intent, e.g. while dead) and
   `guard(PlaceIntent, (instance, entity, data) => code)` (refuse one intent
-  by its validated data, e.g. building on a road; decision 0079; a guard
+  by its validated data, e.g. building on a road; a guard
   that throws refuses the intent with `guard_failed` and is logged),
   `command({ name: 'loop:plan', role: 'player', aliases: ['plan'], ... })`
-  (`/loop:plan`, and `/plan` for short; decision 0084),
-  `onPlayerEnter` /
-  `onPlayerLeave`, `store`, `savedStore` and `log` (decisions 0027, 0031).
+  (`/loop:plan`, and `/plan` for short), `onPlayerEnter` /
+  `onPlayerLeave`, `store`, `savedStore` and `log`.
   `store` and `savedStore` are the same key-value store: `store` writes at
   once, `savedStore` with the next save, together with characters and
   maps. Use `savedStore` for a record that belongs to something in the
   world (an item taken, a tile built), so that a crash keeps both or
-  neither (decision 0081). Entities a
+  neither. Entities a
   module spawns that must not be saved with the map get the core
   `Unsaved` component (NPCs; spawners make them again).
-- Live world (M8, decision 0046): `placed(type)` is a live list, and
+- Live world: `placed(type)` is a live list, and
   `onPlacedChanged(type, ({added, removed, updated}) => ...)` follows live
   edits and hot reload of placed entities (npc spawners spawn and despawn).
   `contentUsers(type, (id) => descriptions)` tells the live editor what
@@ -81,7 +79,7 @@ export const inventoryModule = defineModule({
   state fills each new instance, as npc spawners do).
 - The client context has `onTileClick((tile, button) => handled)` for
   modes that click on tiles (building), besides `onEntityClick`.
-- Effects (M9, decision 0047): `defineModule({ mapProperties: { key:
+- Effects: `defineModule({ mapProperties: { key:
   schema }, tileProperties: { key: schema } })` claims keys of map.json
   `properties` and of tileset tiles' `properties`; validation checks them
   and the editor's map form shows them. `fileRef()` marks a content field
@@ -112,6 +110,19 @@ export const inventoryModule = defineModule({
    use (module turned off, newer version) are kept unchanged and written
    back, never dropped. Register component types on
    `world.components` before players join.
+
+## Windows and Escape
+
+A client part opens windows with `ctx.panel`. Escape closes the window that
+opened last, one per press, unless the player is typing. That counts as
+closing it with its x, so a window that the server opened (a shop, a trade)
+must notice `isOpen` going false and tell the server, as `shops` does. HUD
+elements stay. `ctx.bind('Escape', ...)` runs only when no window is open.
+
+Enter and Space press the button or link that has the keyboard focus, and what
+is bound to them does not run then. A button that has the focus only because
+the player clicked it does not count: after a click on the hotbar, Enter still
+opens the chat.
 
 ## Changing the world from a module
 
@@ -286,7 +297,9 @@ A module with an instance policy of its own closes a copy with
 `ctx.world.instances.release(mapId, instanceKey)`. It answers false for a
 shared map and while a player is inside. Asked from a system, the copy
 closes at the start of the next tick. A map with `persistence` is saved
-first and comes back with the same key.
+first and comes back with the same key. A `ctx.onInstanceCreated` listener
+runs after that saved state is in place, so before it fills a copy it can
+check whether its things are there already.
 
 ### Refusing what players do
 
@@ -320,10 +333,9 @@ first and comes back with the same key.
 
 ## Module catalogue
 
-Order reflects the roadmap. "Deps" are hard dependencies; "opt" are optional
-integrations.
+"Deps" are hard dependencies; "opt" are optional integrations.
 
-### M4 (first playable)
+### Core gameplay
 
 **stats** - deps: none.
 Attributes (configurable list), derived stats, resources (health, mana, any
@@ -334,8 +346,8 @@ with sources and durations (used later by equipment and status effects).
 Item content type (stackable, weight optional, tags, equip slot, stat
 modifiers, use script). Bags, equipment slots (configurable), ground items
 with ownership window and decay, loot tables, currency as an item or a
-counter (config). Containers: entities that hold items, saved with the map
-(decision 0083). UI: bag, container and equipment panels with drag and drop, ground
+counter (config). Containers: entities that hold items, saved with the map.
+UI: bag, container and equipment panels with drag and drop, ground
 item tooltips.
 
 **combat** - deps: stats.
@@ -357,11 +369,11 @@ Channels: local (range), global, whisper; other modules register channels.
 Slash commands registry (shared with admin commands). Mute, flood limits,
 message length limits. Hook for a word filter. UI: chat window with tabs.
 
-### M6 (RPG kit)
+### RPG systems
 
 **flags** - deps: none.
 Saved per-character flags and counters (numbers) for scripts, dialogue
-conditions and quests (decision 0037).
+conditions and quests.
 
 **skills** - deps: stats, combat. opt: npc.
 Skill content type: cost, cooldown, cast time, range, targeting (self,
@@ -401,7 +413,7 @@ Rules for when players may damage players: per-map or per-zone setting
 
 **kit-rpg** - a preset: `kitRpg(overrides?)` returns stats, flags, inventory, combat, npc, chat, quests, shops, dialogue, skills, trade, parties, guilds, pvp, instances and building with default configs; an override replaces a config, `false` leaves a module out.
 
-### M8
+### Instances and building
 
 **instances** - opt: parties, chat. Instance policies `perParty` (a
 party's own copy; a player without a party gets their own) and `perPlayer`
@@ -415,14 +427,13 @@ object, with an item cost); `building:place` / `remove` on maps with
 `persistence.tiles` (objects also `persistence.entities`); placed entity
 type `building_plot`, an area one player claims and allows others on
 (`requirePlot` for housing-only games). Server calls read, free and hand
-over plots, also of offline players, and rules refuse builds (decision
-0082). A buildable with `container: { slots }` holds items for whoever may
-build on its plot (decision 0083). UI: build window (key U) with a
-ghost preview.
+over plots, also of offline players, and rules refuse builds.
+A buildable with `container: { slots }` holds items for whoever may build on
+its plot. UI: build window (key U) with a ghost preview.
 
-### M9 (client-side effect modules)
+### Client-side effects
 
-Decision 0047. All four draw through the effect-layer hook and own map or
+All four draw through the effect-layer hook and own map or
 tile properties; each works alone.
 
 **lighting** - no deps. A day/night cycle every client computes from

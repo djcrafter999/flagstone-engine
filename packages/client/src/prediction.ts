@@ -4,7 +4,7 @@ export interface TilePoint {
   readonly y: number;
 }
 
-/** A step the client drew before the server confirmed it (decision 0049). */
+/** A step the client drew before the server confirmed it. */
 export interface Prediction {
   /** The intent that asked for it: a reject of this intent drops the prediction. */
   readonly seq: number;
@@ -21,7 +21,7 @@ const MAX_PENDING = 4;
 const same = (a: TilePoint, b: TilePoint): boolean => a.x === b.x && a.y === b.y;
 
 /**
- * Optimistic movement for the local player (decision 0049). The client
+ * Optimistic movement for the local player. The client
  * starts drawing a step as soon as it sends the intent; when the server's
  * step for the player arrives with the same tiles it is drawn as if it had
  * started at the predicted time (no jump, no second start), and anything

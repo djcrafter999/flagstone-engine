@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { formatProblem } from '@flagstone-engine/schema';
 import { type GameServer, type RunningHost, reloadGame } from '@flagstone-engine/server';
 
-/** What one hot reload reports (`flagstone dev`, decision 0034). */
+/** What one hot reload reports (`flagstone dev`). */
 export interface ReloadReport {
   readonly files: readonly string[];
   readonly applied: readonly string[];

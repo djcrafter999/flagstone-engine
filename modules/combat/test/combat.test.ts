@@ -100,7 +100,7 @@ describe('combat', () => {
     world.close();
   });
 
-  it('respawns with a share of its own per resource, or keeps one as it was (#152)', async () => {
+  it('respawns with a share of its own per resource, or keeps one as it was', async () => {
     const pool = { base: 100 };
     const resources = { health: pool, mana: pool, energy: pool, hunger: pool, rage: pool };
     const { world, s, c } = await game(

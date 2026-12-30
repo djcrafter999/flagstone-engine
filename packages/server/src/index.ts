@@ -1,6 +1,6 @@
 /**
- * Node host: sockets, sessions, replication, interest management and
- * storage. Accounts and admin arrive during M3.
+ * Node host: sockets, sessions, replication, interest management,
+ * storage, accounts and admin.
  */
 
 export {

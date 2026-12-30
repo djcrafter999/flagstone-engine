@@ -38,9 +38,27 @@ describe('presentation', () => {
     expect(frameAt(anims.once, 1000)).toBe(5);
   });
 
-  it('chooses an integer zoom and maps keys', () => {
+  it('chooses an integer zoom', () => {
     expect(fitZoom(1280, 720, 32)).toBe(1);
     expect(fitZoom(1920, 1080, 16)).toBe(5);
+  });
+
+  it('shows the least tiles asked for across and down', () => {
+    // Without a setting the shorter side shows 12, as before.
+    expect(fitZoom(1366, 768, 32)).toBe(2);
+    expect(fitZoom(768, 1366, 32)).toBe(2);
+    expect(fitZoom(1366, 768, 32, 12, 12)).toBe(2);
+    // 40 across: zoom 1 on both laptop sizes, 2 once 80 tiles fit.
+    expect(fitZoom(1280, 720, 32, 40, 12)).toBe(1);
+    expect(fitZoom(1366, 768, 32, 40, 12)).toBe(1);
+    expect(fitZoom(2560, 1440, 32, 40, 12)).toBe(2);
+    // Either side can decide.
+    expect(fitZoom(2560, 1440, 32, 12, 24)).toBe(1);
+    // Never below 1: a small window shows fewer.
+    expect(fitZoom(640, 360, 32, 40, 22)).toBe(1);
+  });
+
+  it('maps keys', () => {
     expect(directionForKey('KeyW')).toBe('north');
     expect(directionForKey('ArrowLeft')).toBe('west');
     expect(directionForKey('KeyQ')).toBeUndefined();

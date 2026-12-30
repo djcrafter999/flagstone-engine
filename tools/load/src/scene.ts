@@ -5,7 +5,7 @@ import { npc } from '@flagstone-engine/npc';
 import { stats } from '@flagstone-engine/stats';
 import { asciiGame, type GameFolderSpec } from '@flagstone-engine/testkit';
 
-/** The load scene (M4, reused by the M10 WebSocket test): an open field, 100 spawners of 10 rats each. */
+/** The load scene (reused by the WebSocket test): an open field, 100 spawners of 10 rats each. */
 export const SIZE = 160;
 export const SPAWNERS = 100;
 export const PER_SPAWNER = 10;

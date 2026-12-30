@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { codecName, type Frame, MAX_EDITOR_INBOUND_BYTES } from '@flagstone-engine/protocol';
@@ -24,11 +25,35 @@ function frameOf(data: RawData, isBinary: boolean): Frame {
   return isBinary ? new Uint8Array(bytes) : bytes.toString();
 }
 
+/** The title of the browser app that `pnpm build` writes (packages/cli/web/index.html). */
+const DEFAULT_TITLE = '<title>Flagstone</title>';
+
+function escapeHtml(text: string): string {
+  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
+/**
+ * Sends the client's page with the game's name as its title, which is also
+ * the login page's heading. One prebuilt app serves every game without
+ * modules, so only the server knows the name. A page with a title of its
+ * own (a custom `clientDir`) keeps it.
+ */
+async function sendPage(res: ServerResponse, file: string, name: string): Promise<void> {
+  let html: string;
+  try {
+    html = await readFile(file, 'utf8');
+  } catch {
+    return notFound(res);
+  }
+  res.writeHead(200, { 'content-type': TYPES['.html'] ?? 'text/html' });
+  res.end(html.replace(DEFAULT_TITLE, () => `<title>${escapeHtml(name)}</title>`));
+}
+
 /** The most simulated latency a page may ask a dev server for (`/ws?lag=`). */
 const MAX_LAG_MS = 2000;
 
 /**
- * Sent with every HTTP response (decision 0053). The CSP only limits framing,
+ * Sent with every HTTP response. The CSP only limits framing,
  * plugins and `<base>`: scripts stay as the built client needs them.
  */
 const SECURITY_HEADERS: readonly (readonly [string, string])[] = [
@@ -38,6 +63,7 @@ const SECURITY_HEADERS: readonly (readonly [string, string])[] = [
   ['content-security-policy', "frame-ancestors 'self'; object-src 'none'; base-uri 'self'"],
 ];
 
+/** How a game server is put on the network. */
 export interface HostOptions {
   readonly server: GameServer;
   /** Serves `POST /auth/register`, `/auth/login` and `/auth/logout`. Default: the server's. */
@@ -67,13 +93,14 @@ export interface HostOptions {
   /**
    * Behind a reverse proxy on this machine: take the client's address from
    * the last `X-Forwarded-For` entry of requests from loopback, and treat
-   * such requests as remote (decision 0050).
+   * such requests as remote.
    */
   readonly trustProxy?: boolean;
   /** Serve the editor and admin panel at `/editor` (live mode over the game socket). */
   readonly editor?: EditorHostOptions;
 }
 
+/** A game server that is listening. */
 export interface RunningHost {
   readonly url: string;
   readonly port: number;
@@ -178,7 +205,7 @@ function bearerMatches(req: IncomingMessage, token: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-/** The local admin endpoint for `flagstone admin` and `flagstone inspect` (decision 0025). */
+/** The local admin endpoint for `flagstone admin` and `flagstone inspect`. */
 async function handleAdmin(
   server: GameServer,
   token: string,
@@ -208,6 +235,9 @@ async function handleAdmin(
       : [];
   sendJson(res, 200, server.inspect(args));
 }
+
+/** How long open HTTP connections may last once the server stops. */
+const CLOSE_GRACE_MS = 1000;
 
 /** How often the host checks tick times and logs a warning when ticks run slow. */
 const TICK_REPORT_MS = 60_000;
@@ -252,9 +282,16 @@ export async function startHost(options: HostOptions): Promise<RunningHost> {
 
   const trustProxy = options.trustProxy === true;
   const mode = options.mode ?? 'dev';
+  let closing = false;
   const http = createServer((req: IncomingMessage, res: ServerResponse) => {
     const path = requestPath(req);
     for (const [name, value] of SECURITY_HEADERS) res.setHeader(name, value);
+    // A page that waits for the restart asks again over a connection it kept: that must not hold up the stop.
+    if (closing) {
+      res.writeHead(503, { connection: 'close' });
+      res.end();
+      return;
+    }
     if (path === null) {
       res.writeHead(400);
       res.end();
@@ -328,11 +365,13 @@ export async function startHost(options: HostOptions): Promise<RunningHost> {
     }
     if (clientDir === undefined) return notFound(res);
     const file = inside(clientDir, path === '/' ? 'index.html' : path);
-    return file === null ? notFound(res) : void sendFile(res, file);
+    if (file === null) return notFound(res);
+    if (file === inside(clientDir, 'index.html')) return void sendPage(res, file, server.config.name);
+    return void sendFile(res, file);
   });
 
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_EDITOR_INBOUND_BYTES });
-  /** Open game sockets by remote address (decision 0053). */
+  /** Open game sockets by remote address. */
   const perIp = new Map<string, number>();
   http.on('upgrade', (req, socket, head) => {
     const url = URL.parse(req.url ?? '/', 'http://localhost');
@@ -412,12 +451,16 @@ export async function startHost(options: HostOptions): Promise<RunningHost> {
       for (const res of listeners) res.write('event: reload\ndata: {}\n\n');
     },
     async close() {
+      closing = true;
       stopTicking();
       for (const res of listeners) res.end();
       server.close('shutdown');
       for (const client of wss.clients) client.terminate();
       wss.close();
+      // Answers under way (the `shutdown` command's) get a moment; then nothing keeps the server up.
+      const cut = setTimeout(() => http.closeAllConnections(), CLOSE_GRACE_MS);
       await new Promise<void>((done) => http.close(() => done()));
+      clearTimeout(cut);
     },
   };
 }

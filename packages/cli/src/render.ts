@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { getTile, type MapDef, type Project, resolveGid, type TilesetDef } from '@flagstone-engine/schema';
 import { PNG } from 'pngjs';
 
+/** What `renderMap` draws. Default: the map's first floor, everything on it, at normal size. */
 export interface RenderOptions {
   readonly floor?: number;
   /** Draw `overhead` layers (roofs). Default true. */
@@ -21,7 +22,7 @@ const MARKERS: Record<string, readonly [number, number, number]> = {
 };
 
 /**
- * Draws one floor of a map to a PNG (decision 0006): every layer in order
+ * Draws one floor of a map to a PNG: every layer in order
  * from the tileset images, then entity outlines. Reads tileset images from
  * the game folder `dir`.
  */

@@ -157,7 +157,7 @@ export function checkRepo(root: string): Violation[] {
             : `'${label}' may not depend on '${workspaceTarget.name}'.`,
           fix: toModule
             ? 'Define an extension point in the engine (registry, event or interface) and let the module register itself.'
-            : `Allowed for '${label}': ${allowedList(owner, policy)}. Move the shared code down into one of those, or change tools/boundaries/src/policy.ts with a decision record.`,
+            : `Allowed for '${label}': ${allowedList(owner, policy)}. Move the shared code down into one of those, or change tools/boundaries/src/policy.ts and say why.`,
         });
       }
       return;
@@ -197,7 +197,7 @@ export function checkRepo(root: string): Violation[] {
         file: manifestFile,
         line: 0,
         message: `Engine package '${pkg.id}' is not listed in the dependency policy.`,
-        fix: 'Add it to ENGINE_PACKAGES in tools/boundaries/src/policy.ts and write a decision record.',
+        fix: 'Add it to ENGINE_PACKAGES in tools/boundaries/src/policy.ts and to the table in docs/02-architecture.md.',
       });
       continue;
     }

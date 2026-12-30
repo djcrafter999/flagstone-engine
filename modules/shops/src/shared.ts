@@ -2,6 +2,7 @@ import { type EntityId, ref } from '@flagstone-engine/schema';
 import { defineComponent, defineEvent, defineIntent, defineModule } from '@flagstone-engine/sim';
 import { z } from 'zod';
 
+/** One item a shop sells. */
 export const StockEntrySchema = z.strictObject({
   /** The item sold. */
   item: ref('items', 'The item sold.'),
@@ -85,6 +86,7 @@ const OpenShopSchema = z.strictObject({
   /** Sold items the player can buy back, newest first. */
   buyBack: z.array(z.strictObject({ item: z.string(), count: z.number(), price: z.number() })),
 });
+/** What the shop window shows: stock, prices the shop pays, and buy-back. */
 export type OpenShopValue = z.output<typeof OpenShopSchema>;
 
 /** The shop a player has open: what the window shows (null: none). Sent to its owner. */
@@ -112,6 +114,7 @@ export const BuyBackIntent = defineIntent({
   name: 'shops:buyBack',
   schema: z.strictObject({ index: z.number().int().min(0).max(63) }),
 });
+/** Close the open shop. */
 export const CloseShopIntent = defineIntent({ name: 'shops:close', schema: z.strictObject({}) });
 
 const trade = z.strictObject({
@@ -122,12 +125,15 @@ const trade = z.strictObject({
   /** Currency for all of them. */
   total: z.number(),
 });
+/** A player opened a shop. `keeper` is the shopkeeper, null when a script opened it without one. */
 export const ShopOpened = defineEvent({
   name: 'shops:opened',
   schema: z.strictObject({ player: z.number(), shop: z.string(), keeper: z.number().nullable() }),
   broadcast: false,
 });
+/** A player bought from a shop, or bought a sold item back. */
 export const ItemBought = defineEvent({ name: 'shops:bought', schema: trade, broadcast: false });
+/** A player sold to a shop. */
 export const ItemSold = defineEvent({ name: 'shops:sold', schema: trade, broadcast: false });
 
 /** The shops module's definition, shared by its server and browser parts. */
@@ -143,6 +149,7 @@ export const shopsModule = defineModule({
   events: { ShopOpened, ItemBought, ItemSold },
 });
 
+/** What a shop call answers. `code` says why it was refused, such as `no_shop_open`. */
 export type ShopResult = { ok: true } | { ok: false; code: string };
 
 /** The shops module's public server API: `ctx.use('shops')`. */

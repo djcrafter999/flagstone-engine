@@ -1,18 +1,17 @@
-import { execFileSync } from 'node:child_process';
-import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
+import { ownGame } from '../scripts/own-game.ts';
+
+/**
+ * On its own server and out of the rats' reach: when a rat stood on
+ * the tile where the lurker should appear, the lurker appeared two tiles away
+ * and walked up to the fighter, so it had left the tile that the test clicks.
+ * Beside the fighter from the start, it stands still.
+ */
+const game = ownGame('combat', 5180);
 
 const app = (page: Page) => page.locator('#app');
 
-/** Runs a CLI command (`admin`, `inspect`) against the starter's dev server. */
-function cli(...args: string[]): { ok: boolean; output?: string; result?: unknown } {
-  const out = execFileSync('node', ['packages/cli/dist/bin.js', ...args, '--dir', 'examples/starter', '--json'], {
-    cwd: join(import.meta.dirname, '../..'),
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'ignore'],
-  });
-  return JSON.parse(out) as { ok: boolean; output?: string; result?: unknown };
-}
+const cli = (...args: string[]) => game.cli(...args) as { ok: boolean; output?: string; result?: unknown };
 
 /** Spawns a Cave Lurker (sturdier than a rat) near a tile; returns its entity ID and tile. */
 function spawnLurker(x: number, y: number): { id: string; x: number; y: number } {
@@ -68,29 +67,19 @@ async function clickTile(page: Page, x: number, y: number): Promise<void> {
 
 // flagstone-engine#1: the combat client walked the player back to its target
 // every 400 ms, so walking away only worked after Escape.
-// Each attempt (a CI retry, --repeat-each) uses its own spots: the lurkers of an earlier attempt stay
-// near where they were spawned (no despawn command), and would join in.
-const SPOTS: readonly { click: [number, number]; key: [number, number] }[] = [
-  { click: [25, 29], key: [8, 30] },
-  { click: [30, 19], key: [12, 21] },
-  { click: [28, 10], key: [14, 12] },
-];
+// The spots are open ground with room to walk five tiles west, out of reach of the rats and the townsfolk.
+const CLICK_SPOT = [28, 10] as const;
+const KEY_SPOT = [8, 30] as const;
 
-test('a ground click or a movement key stops chasing the target; the target stays (#76)', async ({
-  page,
-}, testInfo) => {
-  const spots = SPOTS[(testInfo.retry + testInfo.repeatEachIndex) % SPOTS.length];
-  if (spots === undefined) throw new Error('no spots');
+test('a ground click or a movement key stops chasing the target; the target stays', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/?name=fighter');
+  await page.goto(`${game.url()}/?name=fighter`);
   await expect(app(page)).toHaveAttribute('data-state', 'playing', { timeout: 30_000 });
   // The target frame (a HUD panel) names the target's entity ID.
   const target = async () => (await page.locator('[data-panel="combat:target"]').getAttribute('data-target')) ?? '';
 
-  // Open road five tiles west of each spot, away from the other tests' spots; full health.
-  expect(cli('admin', 'stats:set', 'fighter', 'health', '1000')).toMatchObject({ ok: true });
-  const [x = 0, y = 0] = await teleport(page, ...spots.click);
+  const [x = 0, y = 0] = await teleport(page, ...CLICK_SPOT);
   const first = spawnLurker(x + 1, y);
   await clickTile(page, first.x, first.y);
   await expect.poll(target, { timeout: 5_000 }).toBe(first.id);
@@ -103,7 +92,7 @@ test('a ground click or a movement key stops chasing the target; the target stay
   expect(await target()).toBe(first.id);
 
   // A movement key: another lurker elsewhere, target it, then walk west with A.
-  const [x2 = 0, y2 = 0] = await teleport(page, ...spots.key);
+  const [x2 = 0, y2 = 0] = await teleport(page, ...KEY_SPOT);
   const second = spawnLurker(x2 + 1, y2);
   await clickTile(page, second.x, second.y);
   await expect.poll(target, { timeout: 5_000 }).toBe(second.id);

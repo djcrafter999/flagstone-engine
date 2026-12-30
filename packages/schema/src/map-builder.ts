@@ -16,11 +16,13 @@ export class MapBuildError extends Error {
 /** A tile: a global ID on the map, or `<tilesetId>/<index>` (e.g. `starter:placeholder/4`). 0 is empty. */
 export type TileRef = number | string;
 
+/** The floor and layer to work on. Default: the map's first of each. */
 export interface Where {
   readonly floor?: number;
   readonly layer?: string;
 }
 
+/** The size and make-up of a new map. Default: one floor, 0, with `DEFAULT_LAYERS`. */
 export interface NewMapOptions {
   readonly width: number;
   readonly height: number;

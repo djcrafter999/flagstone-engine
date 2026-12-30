@@ -33,9 +33,9 @@ packages/
   ui/              default HTML UI kit (login, character select, chat, panel frame)
   bots/            headless client that speaks the real protocol
   testkit/         scenario test harness: in-process server + bots, simulated time
-  cli/             the `flagstone` command; `web/` is the browser app entry (decision 0012)
+  cli/             the `flagstone` command; `web/` is the browser app entry
   tiled-import/    Tiled -> Flagstone converter
-  editor/          browser editor (M7+)
+  editor/          browser editor
 modules/
   stats/ inventory/ combat/ npc/ chat/ ...   one package per optional module
   kit-rpg/         preset that enables the standard set
@@ -57,7 +57,7 @@ docs/
 
 Each package may import only the engine packages listed for it. The same
 table is the data in `tools/boundaries/src/policy.ts`, which `pnpm lint`
-checks (decision 0003); changing it needs a decision record.
+checks; a change to it is a change of architecture.
 
 | Package | Runs in | May import |
 |---------|---------|------------|
@@ -141,7 +141,7 @@ progress}`, `Sprite {spriteId, animation}`, `Blocker {movement, sight}`,
 - Scheduler: run a callback after N ms (converted to ticks) or every N ms.
 - Transient entities: entities with a lifetime, used for projectiles/effects.
 - Seeded RNG, content registry lookup, per-module key-value store,
-  written at once or with the next save (decision 0081).
+  written at once or with the next save.
 
 ### Maps, floors, chunks, instances
 
@@ -164,7 +164,7 @@ progress}`, `Sprite {spriteId, animation}`, `Blocker {movement, sight}`,
 - Intents: `step(direction)` and `moveTo(x, y, floor)` (server pathfinds and
   walks the path; a new intent replaces the old path).
 - Every intent carries a client sequence number and gets an ack or reject.
-  The browser client predicts the local player's steps (decision 0049): a
+  The browser client predicts the local player's steps: a
   key or a click starts the step on screen at once; the server's step with
   the same tiles is drawn from the predicted start, and anything else the
   server says (another step, a reject, no answer) wins.
@@ -174,14 +174,13 @@ progress}`, `Sprite {spriteId, animation}`, `Blocker {movement, sight}`,
 
 - **HTTP**: static client files, `POST /auth/register`, `POST /auth/login`,
   `POST /auth/logout`, health check, the loopback-only admin endpoint for
-  the CLI (decision 0025), and (dev only) content hot-reload
+  the CLI, and (dev only) content hot-reload
   notifications.
 - **WebSocket**: one connection per player session. See `04-protocol.md`.
 - **Sessions/accounts**: auth provider interface; default provider stores
   salted `scrypt` hashes (Node `crypto`, no native dependency). Login is
-  rate-limited per IP and per account (decision 0021). A dropped player's
-  character lingers for `server.lingerMs` and is resumed by the next login
-  (decision 0024).
+  rate-limited per IP and per account. A dropped player's
+  character lingers for `server.lingerMs` and is resumed by the next login.
 - **Interest management**: each player subscribes to chunks within
   `viewRadius` tiles on relevant floors. The server sends entity
   enter/update/leave only for subscribed chunks, and chunk tile data once
@@ -191,10 +190,10 @@ progress}`, `Sprite {spriteId, animation}`, `Blocker {movement, sight}`,
   (default 10 s), on logout, after a trade and on shutdown. All writes for
   one flush happen in one transaction, and every flush writes all dirty
   records, so a crash loses at most one interval and never half of an item
-  move (decision 0066, `docs/deploy.md`). Persisted components carry their version and migrate
-  on load (decision 0022).
+  move (`docs/deploy.md`). Persisted components carry their version and migrate
+  on load.
 - **Admin**: roles, command registry (modules add commands), audit log
-  table, server console (decision 0023).
+  table, server console.
 - **Module host**: loads modules in dependency order, wires registrations.
 - **Graceful shutdown**: stop accepting, flush, close.
 - **Budget**: a tick must finish inside its interval with 100 players and
@@ -205,9 +204,10 @@ progress}`, `Sprite {spriteId, animation}`, `Blocker {movement, sight}`,
 `accounts`, `sessions`, `characters` (core columns + JSON of persisted
 components), `instances`, `instance_entities`, `instance_tile_overrides`,
 `module_kv`, `audit_log`, `schema_migrations`. Each persisted component
-carries its schema version; migrations run on load. A save writes the
+carries its schema version; migrations run on load. The ID of a deleted
+character is never used again. A save writes the
 characters, tiles and entities that changed since the last one, in one
-transaction (decisions 0066 and 0076).
+transaction.
 
 ## Client
 
@@ -220,7 +220,7 @@ transaction (decisions 0066 and 0076).
 - **Renderer interface**: tile layers per floor, sprites with anchor and
   draw-order sort key, world-attached labels/bars/floating text, effect-layer
   hook for optional modules, camera. `renderer-pixi` implements it.
-- **Effect layers** (decision 0047): client modules add layers with
+- **Effect layers**: client modules add layers with
   `ctx.effect({id, slot, draw})`; `draw(frame)` returns renderer-neutral
   draw lists (rects, circles, lines, sprite frames) for the `world` slot
   (tiles, per floor, above overhead layers), the `screen` slot (CSS
@@ -250,12 +250,11 @@ See `05-modules.md`. A module has three entry points (`shared`, `server`,
   screenshots.
 - Biome for lint and format.
 - zod for schemas (and JSON Schema generation).
-- `ws` for WebSockets, Node's built-in `node:sqlite` for SQLite (decided in
-  M3, decision 0020).
-- `preact` and `@preact/signals` for the UI kit (decision 0026).
+- `ws` for WebSockets, Node's built-in `node:sqlite` for SQLite.
+- `preact` and `@preact/signals` for the UI kit.
 - Use the latest stable version of each at install time; record exact
-  versions in the lockfile. Any dependency not listed here needs a short
-  decision record before it is added.
+  versions in the lockfile. A dependency not listed here is discussed before
+  it is added.
 
 ## Security posture (v1)
 

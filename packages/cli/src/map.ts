@@ -24,6 +24,7 @@ import { drawEffects } from './effects-render.ts';
 import { type Io, reportFailure, reportOk, reportProblems } from './output.ts';
 import { renderMapImage } from './render.ts';
 
+/** What `flagstone map --help` prints. */
 export const MAP_USAGE = `Usage: flagstone map <subcommand> [options]
 
 Every subcommand takes --dir <game folder> (default .) and --json.

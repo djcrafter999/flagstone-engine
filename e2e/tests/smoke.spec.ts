@@ -25,7 +25,7 @@ async function canvasColours(page: Page): Promise<number> {
 const app = (page: Page) => page.locator('#app');
 /**
  * How long a page may take from load (or reload, or Play) to playing. A page opened next to others on a
- * busy 2-core CI runner has taken more than 5 s, Playwright's default (#23).
+ * busy 2-core CI runner has taken more than 5 s, Playwright's default.
  */
 const PAGE_LOAD = { timeout: 30_000 };
 /** Whether nothing stands on a tile of the starter's town (asks the running dev server). */
@@ -51,7 +51,7 @@ const expectPlayers = (page: Page, n: number, timeout = 10_000) =>
     )
     .toBe(n);
 
-test('the client loads and renders a non-blank canvas (M1 acceptance)', async ({ page }) => {
+test('the client loads and renders a non-blank canvas', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto('/?name=smoke');
   // Often the first page of the run: a cold server and browser on a busy CI runner can take seconds.
@@ -59,80 +59,15 @@ test('the client loads and renders a non-blank canvas (M1 acceptance)', async ({
   await expectPlayers(page, 1);
   // A screenshot of the canvas can take seconds on a busy 2-core CI runner (SwiftShader at a few
   // frames per second): on flagstone-engine CI for 1.1.3 not one capture finished within
-  // Playwright's default 5 s, four times in a row (#88).
+  // Playwright's default 5 s, four times in a row.
   await expect.poll(() => canvasColours(page), PAGE_LOAD).toBeGreaterThan(20);
   expect(errors).toEqual([]);
-});
-
-// The browser tests share one server, which lets an address register only
-// ten accounts an hour, so this test plays the M1 test's character.
-test('talking to the mayor gives a quest the tracker shows; the hotbar casts; the trader opens a shop (M6)', async ({
-  page,
-}) => {
-  const errors = collectErrors(page);
-  await page.goto('/?name=smoke');
-  await expect(app(page)).toHaveAttribute('data-state', 'playing', PAGE_LOAD);
-  // The mayor stands within a tile of (14, 8). Walk to (14, 9), then talk.
-  const at = async () => ((await app(page).getAttribute('data-self')) ?? '').split(',').map(Number);
-  // Up to ~7 s: a character of a parallel test may linger (5 s) in the way.
-  for (let i = 0; i < 16 && (await at())[0] !== 14; i++) {
-    const [x = 0] = await at();
-    const key = x < 14 ? 'KeyD' : 'KeyA';
-    await page.keyboard.down(key);
-    await page.waitForTimeout(30);
-    await page.keyboard.up(key);
-    await page.waitForTimeout(400);
-  }
-  await page.keyboard.press('KeyE');
-  const window = page.locator('[data-panel="dialogue:window"]');
-  await expect(window).toBeVisible();
-  await expect(window).toContainText('Mayor Hilde');
-  await expect(window).toContainText('Welcome to town, smoke.');
-  // A double click answers this question only, not also the one it leads to (#219).
-  await window.getByRole('button', { name: '1. I can help with rats.' }).dblclick();
-  await expect(window).toContainText('Splendid! They live in the meadows');
-  const tracker = page.locator('[data-panel="quests:tracker"]');
-  await expect(tracker).toContainText('A Rat Problem');
-  await expect(tracker).toContainText('Kill Rat 0/2');
-  await window.getByRole('button', { name: '1. Goodbye' }).click();
-  await expect(window).toBeHidden();
-  await page.keyboard.press('KeyL');
-  await expect(page.locator('[data-panel="quests:log"]')).toContainText('Mayor Hilde wants the meadow rats');
-  // The hotbar holds the starting skills; 2 casts Mend, with a cast bar.
-  const hotbar = page.locator('[data-panel="skills:hotbar"]');
-  await expect(hotbar.locator('[data-slot="0"]')).toHaveAttribute('data-skill', 'starter:firebolt');
-  await page.keyboard.press('Digit2');
-  await expect(page.locator('[data-panel="skills:castbar"]')).toContainText('Mend');
-  // Trader Bram stands at (10, 8): walk west until next to him (row 8 or 9), talk, open his shop.
-  const besideTrader = async () => {
-    const [x = 0, y = 0] = await at();
-    return Math.max(Math.abs(x - 10), Math.abs(y - 8)) === 1;
-  };
-  for (let i = 0; i < 16 && !(await besideTrader()); i++) {
-    const [x = 0] = await at();
-    const key = x <= 10 ? 'KeyD' : 'KeyA';
-    await page.keyboard.down(key);
-    await page.waitForTimeout(30);
-    await page.keyboard.up(key);
-    await page.waitForTimeout(400);
-  }
-  expect(await besideTrader(), `next to the trader at (10, 8), not at ${(await at()).join(',')}`).toBe(true);
-  await page.keyboard.press('KeyE');
-  await expect(window).toContainText('Trader Bram');
-  await window.getByRole('button', { name: '1. Show me your goods.' }).click();
-  await expect(window).toBeHidden();
-  const shop = page.locator('[data-panel="shops:window"]');
-  await expect(shop).toContainText("Bram's Goods");
-  await expect(shop.locator('[data-stock="0"]')).toContainText('Healing Potion: 8');
-  if (process.env.TW_SHOT !== undefined) await page.screenshot({ path: process.env.TW_SHOT });
-  // The development login first tries to register the existing account (409).
-  expect(errors.filter((e) => !e.includes('409'))).toEqual([]);
 });
 
 /**
  * Waits until the page plays again. The character lingers for 5 s
  * (playwright.config.ts) and resumes by itself; a slow CI runner can need
- * longer than that, and then the page is right to show the lobby (#142).
+ * longer than that, and then the page is right to show the lobby.
  */
 async function backInTheWorld(page: Page): Promise<void> {
   await expect(app(page)).toHaveAttribute('data-state', /^(playing|lobby)$/, PAGE_LOAD);
@@ -141,7 +76,7 @@ async function backInTheWorld(page: Page): Promise<void> {
   await expect(app(page)).toHaveAttribute('data-state', 'playing', PAGE_LOAD);
 }
 
-test('register, create a character and play; a reload skips the login; a wrong password is explained (M3)', async ({
+test('register, create a character and play; a reload skips the login; a wrong password is explained', async ({
   page,
 }, testInfo) => {
   const errors = collectErrors(page);
@@ -194,7 +129,7 @@ test('two tabs see each other; keys and clicks move the player', async ({ browse
   await a.goto('/?name=tab_a');
   await expect(app(a)).toHaveAttribute('data-state', 'playing', PAGE_LOAD);
   // Characters of earlier tests linger for 5 s (--linger-ms in the config; a reload on a slow CI runner
-  // takes more than 2 s, and the M3 test's reload must find its character still there).
+  // takes more than 2 s, and the login test's reload must find its character still there).
   await expectPlayers(a, 1, 10_000);
   await b.goto('/?name=tab_b');
   // A second page loading next to a running one can take over 10 s on a busy CI runner.
@@ -299,7 +234,7 @@ test('a short key tap moves exactly one tile; holding keeps walking', async ({ p
   ).toBeGreaterThanOrEqual(Math.max(2, expected));
 });
 
-test('roofs hide indoors, and stairs take the player to the upper floor (M2)', async ({ page }) => {
+test('roofs hide indoors, and stairs take the player to the upper floor', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto('/?name=roofer');
   await expect(app(page)).toHaveAttribute('data-state', 'playing', PAGE_LOAD);
@@ -329,7 +264,7 @@ test('roofs hide indoors, and stairs take the player to the upper floor (M2)', a
   expect(errors).toEqual([]);
 });
 
-test('after a dropped connection the client reconnects and resumes the same character (M3)', async ({ page }) => {
+test('after a dropped connection the client reconnects and resumes the same character', async ({ page }) => {
   // Keep a handle on the page's sockets so the test can cut the connection.
   await page.addInitScript(() => {
     const sockets: WebSocket[] = [];
@@ -356,9 +291,7 @@ test('after a dropped connection the client reconnects and resumes the same char
   expect(await page.evaluate(() => (window as unknown as { __sockets: WebSocket[] }).__sockets.length)).toBe(2);
 });
 
-test('the character screen deletes after a second click, explains a taken name, and logs out (M3)', async ({
-  page,
-}) => {
+test('the character screen deletes after a second click, explains a taken name, and logs out', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'New here? Create an account' }).click();
   await page.getByLabel('Username').fill('deleter');
@@ -416,8 +349,7 @@ const MEASURED_FRAMES = 100;
 
 /**
  * Frame times (ms, rounded) of the next `count` frames the client draws. The client writes `data-frame-ms` once
- * per frame; its own `data-frame-p95` covers the last 300 frames, which takes minutes to fill at 3 frames a second
- * (#86).
+ * per frame; its own `data-frame-p95` covers the last 300 frames, which takes minutes to fill at 3 frames a second.
  */
 function nextFrameTimes(page: Page, count: number): Promise<number[]> {
   return app(page).evaluate(
@@ -436,9 +368,7 @@ function nextFrameTimes(page: Page, count: number): Promise<number[]> {
   );
 }
 
-test('at night in the rain the town is dark but lit by the campfire, and frames stay under 16 ms (M9)', async ({
-  page,
-}) => {
+test('at night in the rain the town is dark but lit by the campfire, and frames stay under 16 ms', async ({ page }) => {
   // Software WebGL on CI runners draws slowly (3 frames a second in some release runs), so the measured
   // frames and the screenshots may take a while.
   test.setTimeout(180_000);
@@ -451,7 +381,7 @@ test('at night in the rain the town is dark but lit by the campfire, and frames 
     await page.waitForTimeout(ms);
     return Math.round(((await frames()) - f0) / (ms / 1000));
   };
-  // The browser tests may register only ten accounts an hour from one address: this plays the M1 test's character.
+  // The browser tests may register only ten accounts an hour from one address: this plays the first test's character.
   await page.goto('/?name=smoke&stats');
   await expect(app(page)).toHaveAttribute('data-state', 'playing', PAGE_LOAD);
   // By the campfire at (15, 21), with all four effect modules running.

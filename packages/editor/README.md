@@ -1,6 +1,6 @@
 # @flagstone-engine/editor
 
-Browser map and content editor and admin panel: live mode over the game socket (M7, M8).
+Browser map and content editor and admin panel: live mode over the game socket.
 
 Part of [Flagstone](https://github.com/djcrafter999/flagstone-engine), an open-source TypeScript engine for
 top-down, tile-based, multiplayer browser RPGs.

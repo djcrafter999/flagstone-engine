@@ -166,7 +166,7 @@ describe('module host', () => {
     world.close();
   });
 
-  it('a player command can have a short alias, and a clash stops the start (#151)', async () => {
+  it('a player command can have a short alias, and a clash stops the start', async () => {
     const planner = (id: string) =>
       defineServer(defineModule({ id, version: '1.0.0' }), (ctx): Record<string, never> => {
         ctx.command({

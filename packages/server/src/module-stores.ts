@@ -10,7 +10,7 @@ export interface ModuleStore {
 }
 
 /**
- * The key-value stores of all modules (decision 0081). `store` writes at
+ * The key-value stores of all modules. `store` writes at
  * once. `savedStore` keeps its writes here until the next save, which
  * commits them with the characters and maps. Both read the same keys and
  * see writes that are not saved yet.

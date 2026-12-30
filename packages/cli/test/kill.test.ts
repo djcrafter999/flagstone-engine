@@ -39,7 +39,7 @@ function startServer(dir: string, db: string): Promise<{ child: ChildProcess; ur
   });
 }
 
-describe('kill -9 (M3 acceptance)', () => {
+describe('kill -9', () => {
   it('after an abrupt stop the database opens cleanly and loses at most one save interval', async () => {
     const row = `#${'.'.repeat(60)}#`;
     const dir = writeGameFolder(

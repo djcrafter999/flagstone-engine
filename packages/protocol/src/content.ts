@@ -45,19 +45,23 @@ export const ClientSpriteSchema = z.strictObject({
 });
 export type ClientSprite = z.output<typeof ClientSpriteSchema>;
 
-/** `GET /game/content.json`: what a browser needs to draw the game. Image fields are URLs (decision 0011). */
+/** `GET /game/content.json`: what a browser needs to draw the game. Image fields are URLs. */
 export const ClientContentSchema = z.strictObject({
   id: z.string(),
   name: z.string(),
   tileSize: z.number().int().positive(),
   tickRate: z.number().int().positive(),
-  /** Hide the floors above the player while one has a tile over it (decision 0013 B). */
+  /** Hide the floors above the player while one has a tile over it. */
   roofHiding: z.boolean().default(true),
   /** Whether players may step diagonally (the client predicts click-to-move paths with it). */
   allowDiagonal: z.boolean().default(false),
+  /** Fewest tiles to show across and down when the window is big enough. */
+  minTiles: z
+    .strictObject({ across: z.number().int().positive(), down: z.number().int().positive() })
+    .default({ across: 12, down: 12 }),
   tilesets: z.array(ClientTilesetSchema),
   sprites: z.array(ClientSpriteSchema),
-  /** Module content by type, then ID (decision 0029). Each module's client part parses its own. */
+  /** Module content by type, then ID. Each module's client part parses its own. */
   content: z.record(z.string(), z.record(z.string(), z.unknown())).default({}),
 });
 export type ClientContent = z.output<typeof ClientContentSchema>;
