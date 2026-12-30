@@ -78,6 +78,12 @@ export const quests = defineClient(questsModule, (ctx): QuestsClientApi => {
     return JSON.stringify([self?.get(QuestLog), self?.get(Bag)?.slots, self?.get(Flags)]);
   };
 
+  /** Whether the tracker lists a quest on the current map. */
+  const tracked = (id: string): boolean => {
+    const where = content.get(id)?.tracker ?? true;
+    return typeof where === 'boolean' ? where : where.includes(ctx.map()?.id ?? '');
+  };
+
   ctx.panel({
     id: 'quests:tracker',
     title: 'Quests',
@@ -87,10 +93,10 @@ export const quests = defineClient(questsModule, (ctx): QuestsClientApi => {
       el.style.cssText = 'background:#0009;border-radius:4px;padding:4px 8px;min-width:160px';
       let last = '';
       ctx.onFrame(() => {
-        const key = stateKey();
+        const key = `${ctx.map()?.id ?? ''} ${stateKey()}`;
         if (key === last) return;
         last = key;
-        const ids = active();
+        const ids = active().filter(tracked);
         el.style.display = ids.length === 0 ? 'none' : '';
         el.replaceChildren(
           ...ids.flatMap((id) => {
@@ -129,6 +135,8 @@ export const quests = defineClient(questsModule, (ctx): QuestsClientApi => {
           const title = document.createElement('b');
           title.textContent = q?.name ?? id;
           const abandon = document.createElement('button');
+          abandon.type = 'button';
+          abandon.dataset.abandon = id;
           abandon.textContent = 'Abandon';
           abandon.addEventListener('click', () => void ctx.send(AbandonIntent, { quest: id }));
           head.append(title, abandon);

@@ -47,6 +47,7 @@ export declare const particles: import("@flagstone-engine/client").ClientModule<
                 w: import("zod").ZodNumber;
                 h: import("zod").ZodNumber;
             }, import("zod/v4/core").$strict>>;
+            essential: import("zod").ZodDefault<import("zod").ZodBoolean>;
             on: import("zod").ZodDefault<import("zod").ZodArray<import("zod").ZodObject<{
                 event: import("zod").ZodString;
                 at: import("zod").ZodDefault<import("zod").ZodString>;
@@ -120,6 +121,7 @@ export declare const particles: import("@flagstone-engine/server").ServerModule<
                 w: import("zod").ZodNumber;
                 h: import("zod").ZodNumber;
             }, import("zod/v4/core").$strict>>;
+            essential: import("zod").ZodDefault<import("zod").ZodBoolean>;
             on: import("zod").ZodDefault<import("zod").ZodArray<import("zod").ZodObject<{
                 event: import("zod").ZodString;
                 at: import("zod").ZodDefault<import("zod").ZodString>;
@@ -214,6 +216,7 @@ export declare const ParticleDefSchema: z.ZodObject<{
         w: z.ZodNumber;
         h: z.ZodNumber;
     }, z.core.$strict>>;
+    essential: z.ZodDefault<z.ZodBoolean>;
     on: z.ZodDefault<z.ZodArray<z.ZodObject<{
         event: z.ZodString;
         at: z.ZodDefault<z.ZodString>;
@@ -331,6 +334,7 @@ export declare const particlesModule: import("@flagstone-engine/sim").ModuleDef<
                 w: z.ZodNumber;
                 h: z.ZodNumber;
             }, z.core.$strict>>;
+            essential: z.ZodDefault<z.ZodBoolean>;
             on: z.ZodDefault<z.ZodArray<z.ZodObject<{
                 event: z.ZodString;
                 at: z.ZodDefault<z.ZodString>;

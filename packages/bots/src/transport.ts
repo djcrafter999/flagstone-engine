@@ -16,6 +16,40 @@ export interface BotClock {
   nextTick(): Promise<void>;
 }
 
+/**
+ * A connection with network delay: `later` holds everything on its way, in
+ * both directions, and must run what it is given in order. Frames sent before
+ * a close still arrive; after its own `close()` a bot hears nothing more.
+ */
+export function delayTransport(transport: BotTransport, later: (deliver: () => void) => void): BotTransport {
+  const closeListeners: ((reason: string) => void)[] = [];
+  let open = true;
+  const shut = (reason: string): void => {
+    if (!open) return;
+    open = false;
+    for (const l of closeListeners) l(reason);
+  };
+  transport.onClose((reason) => later(() => shut(reason)));
+  return {
+    codec: transport.codec,
+    send: (frame) => {
+      if (open) later(() => transport.send(frame));
+    },
+    close: () => {
+      if (!open) return;
+      shut('closed by client');
+      later(() => transport.close());
+    },
+    onFrame: (l) =>
+      transport.onFrame((frame) =>
+        later(() => {
+          if (open) l(frame);
+        }),
+      ),
+    onClose: (l) => closeListeners.push(l),
+  };
+}
+
 /** A clock that waits on the wall clock, for bots against a running server. */
 export function realtimeClock(tickRate: number): BotClock {
   const ms = 1000 / tickRate;

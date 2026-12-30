@@ -38,6 +38,24 @@ my-game/
   a little past it, so `flagstone validate` warns when `minTiles` is wider
   than `viewRadius` reaches (2 x `viewRadius` + 1 tiles). Set `viewRadius`
   to at least half of `minTiles`; a larger one sends more to each player
+- `mapText` `{names, floating}` (default 10 and 11, new games start with 12
+  and 13): the size of names over characters and items, and of damage, speech
+  and other floating text, in screen pixels at every zoom. Larger names
+  overlap more in crowds; `decorate` can shorten, hide or move them
+  (`05-modules.md`). `mapText.aboveDark` (default `none`, new games start with
+  `own`) draws text above darkness and weather, and above a game's own
+  `screen` effects: `own` lifts the player's name and bars, those and the ring
+  of a target, and floating text. `all` lifts every name, so players see who
+  stands in the dark. What a roof or a hidden floor covers stays covered;
+  treetops of the same floor don't cover lifted text
+- `windowButtons` (`touch`, `always` or `never`; default `touch`): when the
+  page shows a row of buttons along its top, one for each window that has a
+  key (bag, skills, quest log and so on). `touch` means screens used with a
+  finger, where nothing else opens those windows
+- `uiTextScale` (1 to 1.5, default 1; 1.25 in a new game): the size of the text
+  in windows and HUD elements, which is 9 to 14 px at 1. Item and skill slots,
+  the line at the bottom of the page and the login page keep their size, and so
+  does text on the map
 - `startMap`, `startPosition`
 - `modules`: list of `[module, config]`; each config is validated by the
   module's `configSchema`
@@ -48,6 +66,12 @@ my-game/
 - Runtime data lives in the game's `data/` folder, never committed: the
   database `data/<id>.db`, backups in `data/backups/`, and `admin.json`
   while `flagstone dev` runs
+
+**Everything in this file is public.** The browser build imports the whole
+config, so every setting of every module, and the comments in the source map,
+can be read by any player. Never put a password, a key, the answer to a riddle
+or a secret rule in it. What stays on the server and what does not:
+[10-security.md](10-security.md#what-players-can-read).
 
 ## IDs and references
 
@@ -139,7 +163,8 @@ content/maps/<mapId>/
 - `persistence`: `{entities: boolean, tiles: boolean}` (default both false)
 - `properties`: free-form, schema-extended by modules: a key an enabled
   module owns (`lighting`, `weather`, `music`) is checked against its
-  schema (TW1076) and sent to clients
+  schema (TW1076). All `properties` are sent to every player who enters the
+  map, so keep secrets out of them
 
 Chunk file: for each layer, a 32x32 grid of tile IDs written one row per
 line so diffs and hand edits are readable. Missing chunk files are empty.
@@ -180,6 +205,9 @@ same map keeps the entity in its instance.
   character's own copy, released when it has been empty for a while.
 - Modules add policies: they declare them in `defineModule({
   instancePolicies })` and provide them with `ctx.instancePolicy` (05).
+
+A policy can turn an entity away. A portal then does nothing, and the
+`teleport` command fails and says so.
 
 A name no enabled module provides is a warning (TW1075) and the map runs
 shared; a near miss of a known name (`perPary`) is an error.

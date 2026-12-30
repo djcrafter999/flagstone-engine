@@ -25,6 +25,8 @@ export interface TransferTarget {
   readonly x: number;
   readonly y: number;
   readonly floor: number;
+  /** @internal The copy of the map a caller already got from the map's policy, so that it is not asked twice. */
+  readonly instance?: MapInstance;
 }
 
 /** A request, made during a tick, to move an entity to another map after the tick. */

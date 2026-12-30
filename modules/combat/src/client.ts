@@ -1,5 +1,6 @@
 import { defineClient, directionForKey, isTyping } from '@flagstone-engine/client';
 import { MoveToIntent, Name } from '@flagstone-engine/sim';
+import type {} from '@flagstone-engine/stats/client';
 import { Vitals } from '@flagstone-engine/stats/shared';
 import { CombatState, combatModule, Died, Hit, Target, TargetIntent } from './shared.ts';
 
@@ -76,6 +77,14 @@ export const combat = defineClient(combatModule, (ctx): CombatClientApi => {
       if (!isTyping(event.target) && directionForKey(event.code) !== undefined) chasing = null;
     });
 
+  // The server refuses the steps of the dead, so none is drawn.
+  const walking = ['core:step', 'core:moveTo'];
+  const deadMayWalk = config.deadMayUse.some((prefix) => walking.some((intent) => intent.startsWith(prefix)));
+  ctx.canStep(() => {
+    const id = ctx.self();
+    return deadMayWalk || id === null || ctx.entity(id)?.get(CombatState)?.dead !== true;
+  });
+
   // Keep walking after a target that moves away.
   let lastChase = 0;
   ctx.onFrame((now) => {
@@ -106,7 +115,8 @@ export const combat = defineClient(combatModule, (ctx): CombatClientApi => {
     if (d.entity === ctx.self()) ctx.floatText(d.entity, 'You died', '#ff6060', 2500);
   });
 
-  // Target frame: name, level and health of the current target.
+  // Target frame: name, level (unless the stats module hides it) and health of the current target.
+  const showLevel = !ctx.has('stats') || ctx.use('stats').showLevel;
   ctx.panel({
     id: 'combat:target',
     title: 'Target',
@@ -134,7 +144,7 @@ export const combat = defineClient(combatModule, (ctx): CombatClientApi => {
         last = key;
         el.hidden = e === undefined;
         el.dataset.target = t === null ? '' : String(t);
-        name.textContent = `${e?.get(Name)?.name ?? '?'}${v === undefined ? '' : ` (level ${v.level})`}${e?.get(CombatState)?.dead === true ? ' - dead' : ''}`;
+        name.textContent = `${e?.get(Name)?.name ?? '?'}${v === undefined || !showLevel ? '' : ` (level ${v.level})`}${e?.get(CombatState)?.dead === true ? ' - dead' : ''}`;
         fill.style.width = `${hp === undefined || hp.max === 0 ? 0 : (100 * hp.current) / hp.max}%`;
         el.dataset.health = hp === undefined ? '' : `${hp.current}/${hp.max}`;
       });

@@ -30,6 +30,17 @@ describe('client module helpers', () => {
     expect(mergeDecorations([])).toEqual({});
   });
 
+  it('merges name tags field by field: the last one set wins, also an empty one', () => {
+    expect(
+      mergeDecorations([
+        { label: 'Ada', labelOffset: 12, labelFrom: 'tile' },
+        { label: '' },
+        { labelOffset: 0 },
+        { highlight: 'red' },
+      ]),
+    ).toEqual({ label: '', labelOffset: 0, labelFrom: 'tile', highlight: 'red' });
+  });
+
   it('knows typing only happens in elements', () => {
     expect(isTyping(null)).toBe(false);
   });

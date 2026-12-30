@@ -115,7 +115,8 @@ export const inTheCave = defineScript<Args>('mygame:in_the_cave', (ctx) =>
   "modifiers": [{ "target": "attack", "add": -1 }],
   "periodic": { "everyMs": 1000, "damage": 2, "heal": 0 },
   "prevents": [],
-  "persist": true
+  "persist": true,
+  "showTime": true
 }
 ```
 
@@ -125,6 +126,12 @@ amounts are per stack; periodic damage counts as the applier's.
 `prevents`: `move` (walking intents are refused, paths cleared), `cast`.
 Death ends every status. Players keep `persist` statuses over a restart
 with their time left.
+
+`showTime: false` leaves the seconds off the icon. Use it for a status that
+lasts as long as something else does, such as an item in the bag: give it a
+long `durationMs` (a day is 86400000), take it away with `removeStatus`, and
+set `persist: false` if your module applies it again when a character enters.
+The time still counts down, and death ends it like any other.
 
 ## Config
 

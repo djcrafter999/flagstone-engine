@@ -36,8 +36,14 @@ export const particles = defineClient(particlesModule, (ctx): ParticlesClientApi
   let lastNow = 0;
   let drawn = 0;
 
-  const play = (id: string, at: LiveBurst['at']): void => {
+  /** The effect to draw, if any: with less motion only the essential ones. */
+  const shown = (id: string): PreparedDef | undefined => {
     const def = defs.get(id);
+    return def !== undefined && (def.def.essential || !ctx.reducedMotion()) ? def : undefined;
+  };
+
+  const play = (id: string, at: LiveBurst['at']): void => {
+    const def = shown(id);
     if (def === undefined) return;
     burstCount++;
     bursts.push({ def, seed: seedOf(id) ^ Math.imul(burstCount, 0x9e3779b1), start: lastNow, at });
@@ -75,7 +81,7 @@ export const particles = defineClient(particlesModule, (ctx): ParticlesClientApi
         const at = ctx.where(e.id);
         if (at === undefined || !near(at.x, at.y)) continue;
         for (const id of list.ids) {
-          const def = defs.get(id);
+          const def = shown(id);
           if (def !== undefined)
             steady(
               def,
@@ -89,7 +95,7 @@ export const particles = defineClient(particlesModule, (ctx): ParticlesClientApi
       }
       for (const t of ctx.tilesWith('particles')) {
         if (typeof t.value !== 'string' || !near(t.x, t.y)) continue;
-        const def = defs.get(t.value);
+        const def = shown(t.value);
         if (def !== undefined)
           steady(
             def,

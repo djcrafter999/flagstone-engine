@@ -67,7 +67,9 @@ export const weather = defineClient(weatherModule, (ctx): WeatherClientApi => {
       now = frame.nowMs;
       if (frame.underRoof) return [];
       const out: EffectItem[] = [];
-      for (const [spell, k] of spells()) weatherItems(spell.def, frame, frame.serverMs, k, out);
+      // With less motion rain hangs in the air and fog stays where it is; both still move with the map.
+      const ms = ctx.reducedMotion() ? 0 : frame.serverMs;
+      for (const [spell, k] of spells()) weatherItems(spell.def, frame, ms, k, out);
       return out;
     },
   });

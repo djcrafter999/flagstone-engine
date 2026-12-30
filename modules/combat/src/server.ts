@@ -8,6 +8,7 @@ import {
   PlayerControlled,
   Position,
   reject,
+  TransferFailedEvent,
 } from '@flagstone-engine/sim';
 import { Depleted, type StatsApi } from '@flagstone-engine/stats/shared';
 import {
@@ -19,6 +20,8 @@ import {
   Died,
   Hit,
   Respawned,
+  type RespawnPlace,
+  type RespawnRule,
   Target,
   TargetIntent,
 } from './shared.ts';
@@ -145,9 +148,42 @@ export const combat = defineServer(combatModule, (ctx): CombatApi => {
       instance.scheduler.after(config.respawn.delayMs, () => respawn(entity));
   });
 
+  const respawnRules: RespawnRule[] = [];
+  /** Players sent this tick to a place that a rule picked; the transfer itself comes at the end of the tick. */
+  const picked = new Map<EntityId, { tick: number; place: RespawnPlace }>();
+  const configPlace = {
+    map: (config.respawn.map ?? world.config.startMap) as MapId,
+    x: config.respawn.x ?? world.config.startPosition.x,
+    y: config.respawn.y ?? world.config.startPosition.y,
+    floor: config.respawn.map === undefined ? world.config.startPosition.floor : config.respawn.floor,
+  };
+  const notUsable = (place: RespawnPlace, why: string): void =>
+    ctx.log(
+      `respawnAt: ${JSON.stringify(place)} cannot be used (${why}). The player goes to the config's respawn place.`,
+    );
+  const pickPlace = (entity: EntityId): RespawnPlace | undefined => {
+    for (const rule of respawnRules) {
+      const place = rule(entity);
+      if (place === undefined) continue;
+      if ([place.x, place.y, place.floor ?? 0].every(Number.isInteger)) return place;
+      notUsable(place, 'x, y and floor must be whole numbers');
+      return undefined;
+    }
+    return undefined;
+  };
+  ctx.on(TransferFailedEvent, (instance, e) => {
+    const entity = e.entity as EntityId;
+    const sent = picked.get(entity);
+    if (sent === undefined || sent.tick !== world.tick) return;
+    picked.delete(entity);
+    notUsable(sent.place, e.reason);
+    instance.requestTransfer(entity, configPlace);
+  });
+
   const respawn = (entity: EntityId): void => {
     const instance = world.instanceOf(entity);
     if (instance === undefined || !stateOf(instance, entity).dead) return;
+    const place = pickPlace(entity);
     for (const r of Object.keys(stats.config.resources)) {
       const v = stats.resource(entity, r);
       const own = config.respawn.resources[r];
@@ -158,11 +194,13 @@ export const combat = defineServer(combatModule, (ctx): CombatApi => {
     }
     setState(instance, entity, { dead: false, inCombat: false });
     lastHit.delete(entity);
-    const map = (config.respawn.map ?? world.config.startMap) as MapId;
-    const x = config.respawn.x ?? world.config.startPosition.x;
-    const y = config.respawn.y ?? world.config.startPosition.y;
-    const floor = config.respawn.map === undefined ? world.config.startPosition.floor : config.respawn.floor;
-    instance.requestTransfer(entity, { map, x, y, floor });
+    for (const [id, sent] of picked) if (sent.tick !== world.tick) picked.delete(id);
+    if (place === undefined) instance.requestTransfer(entity, configPlace);
+    else {
+      picked.set(entity, { tick: world.tick, place });
+      const { map, x, y, floor } = place;
+      instance.requestTransfer(entity, { map: (map ?? instance.mapId) as MapId, x, y, floor: floor ?? 0 });
+    }
     instance.events.emit(Respawned, { entity });
   };
 
@@ -253,6 +291,9 @@ export const combat = defineServer(combatModule, (ctx): CombatApi => {
     },
     addRule: (rule) => {
       rules.push(rule);
+    },
+    respawnAt: (rule) => {
+      respawnRules.push(rule);
     },
     damage,
     isDead,

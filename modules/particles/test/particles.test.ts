@@ -16,6 +16,7 @@ const FILES = {
     colors: ['#ffff00', '#ff0000'],
     on: [{ event: 'test:hit', at: 'target' }],
   },
+  'content/particles/warning.json': { rate: 0, burst: 5, essential: true, on: [{ event: 'test:warn', at: 'target' }] },
   'content/tilesets/tiles.tileset.json': {
     image: 'tiles.png',
     columns: 2,
@@ -38,9 +39,13 @@ async function game() {
   );
 }
 
-function clientOf(world: TestWorld, received: readonly Parameters<ReturnType<typeof headlessClient>['receive']>[0][]) {
+function clientOf(
+  world: TestWorld,
+  received: readonly Parameters<ReturnType<typeof headlessClient>['receive']>[0][],
+  reducedMotion = false,
+) {
   const content = clientContent(world.server.project, 0, world.server.modules.contentTypes);
-  const client = headlessClient({ content, modules: [[particlesClient, {}]] });
+  const client = headlessClient({ content, modules: [[particlesClient, {}]], reducedMotion });
   for (const m of received) client.receive(m);
   return client;
 }
@@ -119,6 +124,20 @@ describe('particles module', () => {
     await world.advance({ ticks: 2 });
     const burst = ada.events().find((e) => e.name === 'particles:burst');
     expect(burst?.data).toEqual({ id: 'test:sparks', at: { x: 2, y: 2, floor: 0 } });
+    world.close();
+  });
+
+  it('draws only essential ones with less motion', async () => {
+    const world = await game();
+    const ada = await world.bot('ada');
+    await world.advance({ seconds: 2 });
+    const client = clientOf(world, ada.received, true);
+    client.setClock(2000);
+    expect(client.effects(frame(0)).world).toHaveLength(0);
+    client.receive({ t: 'event', name: 'test:hit', data: { target: ada.self().id } });
+    expect(client.effects(frame(10)).world).toHaveLength(0);
+    client.receive({ t: 'event', name: 'test:warn', data: { target: ada.self().id } });
+    expect(client.effects(frame(20)).world).toHaveLength(5);
     world.close();
   });
 

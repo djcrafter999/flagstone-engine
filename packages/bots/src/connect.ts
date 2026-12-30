@@ -1,6 +1,6 @@
 import { AuthResponseSchema } from '@flagstone-engine/protocol';
 import { Bot } from './bot.ts';
-import { realtimeClock, webSocketTransport } from './transport.ts';
+import { delayTransport, realtimeClock, webSocketTransport } from './transport.ts';
 
 /** How a bot joins a running server by its address. */
 export interface ConnectBotOptions {
@@ -11,6 +11,11 @@ export interface ConnectBotOptions {
   /** Defaults to the game the server reports at /health. */
   readonly gameId?: string;
   readonly timeoutTicks?: number;
+  /**
+   * Network delay in milliseconds, each way: what the bot sends and what it
+   * gets arrive that much later. 75 is a round trip of 150. Default 0.
+   */
+  readonly delayMs?: number;
 }
 
 /** Thrown when the auth endpoints refuse; `code` is the server's error code. */
@@ -52,6 +57,9 @@ export async function authenticate(url: string, username: string, password: stri
 
 /** Connects a bot to a running server over a real WebSocket, in real time. `url` is the server's http(s) URL. */
 export async function connectBot(url: string, options: ConnectBotOptions): Promise<Bot> {
+  const delayMs = options.delayMs ?? 0;
+  if (!Number.isFinite(delayMs) || delayMs < 0)
+    throw new RangeError(`delayMs is ${delayMs}; give a number of milliseconds, 0 or more.`);
   const base = new URL(url);
   const health: unknown = await (await fetch(new URL('/health', base))).json();
   const content: unknown = await (await fetch(new URL('/game/content.json', base))).json();
@@ -68,7 +76,8 @@ export async function connectBot(url: string, options: ConnectBotOptions): Promi
   const token = await authenticate(url, options.name, options.password ?? `bot-${options.name}-password`);
   const ws = new URL('/ws', base);
   ws.protocol = base.protocol === 'https:' ? 'wss:' : 'ws:';
-  const transport = await webSocketTransport(ws.toString());
+  const socket = await webSocketTransport(ws.toString());
+  const transport = delayMs === 0 ? socket : delayTransport(socket, (deliver) => setTimeout(deliver, delayMs));
   let bot: Bot | undefined;
   const keepAlive = setInterval(() => bot?.ping(), 15_000);
   transport.onClose(() => clearInterval(keepAlive));

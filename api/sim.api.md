@@ -46,6 +46,12 @@ export type ComponentValue<C extends ComponentDef> = z.output<C['schema']>;
 ```
 
 ```ts
+export interface ContentCheckContext {
+    moduleConfig(id: string): unknown;
+}
+```
+
+```ts
 export declare const DIRECTION_OFFSETS: {
     readonly north: {
         readonly x: 0;
@@ -430,6 +436,7 @@ export interface ModuleSpec {
     readonly instancePolicies?: Readonly<Record<string, string>>;
     readonly mapProperties?: Readonly<Record<string, z.ZodType>>;
     readonly tileProperties?: Readonly<Record<string, z.ZodType>>;
+    readonly contentChecks?: Readonly<Record<string, (value: unknown, game: ContentCheckContext) => readonly ContentFinding[]>>;
 }
 ```
 
@@ -570,6 +577,7 @@ export interface ResolveModulesResult<P> {
     readonly instancePolicies: Readonly<Record<string, string>>;
     readonly mapProperties: Readonly<Record<string, z.ZodType>>;
     readonly tileProperties: Readonly<Record<string, z.ZodType>>;
+    readonly contentChecks: readonly ContentCheck[];
 }
 ```
 
@@ -815,6 +823,7 @@ export interface TransferTarget {
     readonly x: number;
     readonly y: number;
     readonly floor: number;
+    readonly instance?: MapInstance;
 }
 ```
 
@@ -946,7 +955,7 @@ export declare function lineBetween(from: Point, to: Point): Point[];
 ```
 
 ```ts
-export declare function moduleValidateOptions(modules: Pick<ResolveModulesResult<unknown>, 'entityTypes' | 'contentTypes' | 'instancePolicies' | 'mapProperties' | 'tileProperties'>): ValidateOptions;
+export declare function moduleValidateOptions(modules: Pick<ResolveModulesResult<unknown>, 'entityTypes' | 'contentTypes' | 'instancePolicies' | 'mapProperties' | 'tileProperties'> & Partial<Pick<ResolveModulesResult<unknown>, 'contentChecks'>>): ValidateOptions;
 ```
 
 ```ts

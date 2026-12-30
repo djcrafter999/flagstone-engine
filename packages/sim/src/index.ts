@@ -54,6 +54,7 @@ export {
 } from './intents.ts';
 export { hasLineOfSight, lineBetween } from './los.ts';
 export {
+  type ContentCheckContext,
   defineModule,
   isModuleDef,
   MODULE_ID,

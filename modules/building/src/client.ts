@@ -1,4 +1,4 @@
-import { defineClient } from '@flagstone-engine/client';
+import { defineClient, textSize } from '@flagstone-engine/client';
 import type {} from '@flagstone-engine/inventory/client';
 import {
   AbandonIntent,
@@ -95,7 +95,7 @@ export const building = defineClient(buildingModule, (ctx): BuildingClientApi =>
     position: 'top-right',
     mount(el) {
       el.dataset.panel = 'building';
-      el.style.cssText = 'display:flex;flex-direction:column;gap:4px;min-width:200px;font-size:12px';
+      el.style.cssText = `display:flex;flex-direction:column;gap:4px;min-width:200px;font-size:${textSize(12)}`;
       const plotLine = document.createElement('div');
       plotLine.dataset.plot = '';
       const plotButtons = document.createElement('div');

@@ -1,7 +1,9 @@
 import { PassThrough } from 'node:stream';
+import type { EntityId } from '@flagstone-engine/schema';
+import { defineModule } from '@flagstone-engine/sim';
 import { asciiGame, startGame, type TestWorld } from '@flagstone-engine/testkit';
 import { describe, expect, it } from 'vitest';
-import { AdminCommands, attachConsole, PERMANENT_BAN, parseDuration } from '../src/index.ts';
+import { AdminCommands, attachConsole, defineServer, PERMANENT_BAN, parseDuration } from '../src/index.ts';
 
 const ROOM = ['########', '#......#', '#......#', '#......#', '########'];
 
@@ -98,6 +100,48 @@ describe('admin commands', () => {
       ok: false,
       output: 'Usage: teleport <player> <x> <y> [floor] [map]',
     });
+    world.close();
+  });
+
+  it('fails a teleport to a map that turns the character away or has no free tile', async () => {
+    const asked: string[] = [];
+    const doors = defineServer(
+      defineModule({ id: 'doors', version: '1.0.0', instancePolicies: { closed: 'Nobody.', solo: 'One each.' } }),
+      (ctx) => {
+        ctx.instancePolicy('closed', () => null);
+        ctx.instancePolicy('solo', (request) => {
+          asked.push(request.reason);
+          return `copy-${asked.length}`;
+        });
+        return {};
+      },
+    );
+    const world = await startGame(
+      asciiGame(ROOM, {
+        config: { modules: [[doors, {}]] },
+        maps: {
+          forest: { rows: ROOM, instancePolicy: 'closed' },
+          cave: { rows: ROOM, instancePolicy: 'solo' },
+          wall: { rows: ['###', '###', '###'] },
+        },
+      }),
+    );
+    const alice = await world.bot('alice');
+    expect(world.command('teleport alice 2 1 0 test:forest')).toEqual({
+      ok: false,
+      output: "test:forest has no room for alice right now: its instance policy 'closed' turned the character away.",
+    });
+    expect(world.command('teleport alice 1 1 0 test:wall')).toEqual({
+      ok: false,
+      output: 'test:wall has no free tile on floor 0.',
+    });
+    await world.advance({ ticks: 5 });
+    expect(alice.mapId()).toBe('test:map');
+    // The policy is asked once, and the character goes to the copy it named.
+    expect(world.command('teleport alice 2 1 0 test:cave')).toMatchObject({ ok: true });
+    await alice.waitFor(() => alice.mapId() === 'test:cave');
+    expect(asked).toEqual(['portal']);
+    expect(world.server.world.instanceOf(alice.self().id as EntityId)?.instanceKey).toBe('copy-1');
     world.close();
   });
 

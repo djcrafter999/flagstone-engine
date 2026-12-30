@@ -68,6 +68,7 @@ export declare class TestWorld {
     private readonly editorBots;
     private readonly botTimeoutTicks;
     private pendingTick;
+    private delayed;
     constructor(project: Project, options?: StartGameOptions);
     get server(): GameServer;
     restart(): void;
@@ -79,11 +80,8 @@ export declare class TestWorld {
     get tick(): number;
     advance(duration: Duration): Promise<void>;
     nextTick(): Promise<void>;
-    bot(name: string, options?: {
-        token?: string;
-        history?: number;
-        codec?: CodecName;
-    }): Promise<Bot>;
+    private deliverDue;
+    bot(name: string, options?: WorldBotOptions): Promise<Bot>;
     bots(...names: string[]): Promise<Bot[]>;
     hash(): string;
     ascii(floor?: number, map?: string): string;
@@ -91,6 +89,15 @@ export declare class TestWorld {
     command(line: string): CommandResult;
     describe(lastMessages?: number): string;
     close(): void;
+}
+```
+
+```ts
+export interface WorldBotOptions {
+    readonly token?: string;
+    readonly history?: number;
+    readonly codec?: CodecName;
+    readonly delayTicks?: number;
 }
 ```
 

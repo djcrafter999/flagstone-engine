@@ -14,6 +14,8 @@ export declare class PixiRenderer implements Renderer {
     private readonly sprites;
     private readonly chunks;
     private readonly floating;
+    private mapText;
+    private reducedMotion;
     private readonly marks;
     private readonly markers;
     private tiles;
@@ -23,6 +25,8 @@ export declare class PixiRenderer implements Renderer {
     private camera;
     private effects;
     private readonly screenEffects;
+    private readonly aboveDark;
+    private chunkSize;
     private readonly lightScene;
     private readonly lightAmbient;
     private readonly lightPool;
@@ -37,7 +41,11 @@ export declare class PixiRenderer implements Renderer {
     private floor;
     setChunk(chunk: RendererChunk): void;
     removeChunk(floor: number, cx: number, cy: number): void;
+    private covered;
+    private lift;
     setVisibleFloors(highest: number): void;
+    setReducedMotion(on: boolean): void;
+    setMapText(text: MapText): void;
     setSprite(id: number, state: SpriteState): void;
     floatText(t: FloatingText, nowMs: number): void;
     markTiles(key: string, floor: number, tiles: readonly {

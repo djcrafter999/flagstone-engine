@@ -10,6 +10,8 @@ import {
 } from '@flagstone-engine/sim';
 import type { z } from 'zod';
 import type { EffectLayerDef } from './effects.ts';
+import type { MapText } from './renderer.ts';
+import type { WalkHoldOptions } from './walk-keys.ts';
 import type { ClientMapInfo, TileWithProperty } from './world-view.ts';
 
 /**
@@ -31,7 +33,17 @@ export interface EntityView {
 /** World-attached drawing for one entity (drawn in the canvas). */
 export interface Decoration {
   readonly bars?: readonly { readonly value: number; readonly color: string }[];
+  /** Name tag colour (CSS colour). */
   readonly labelColor?: string;
+  /** Shown in place of the entity's name; an empty string hides the tag. The name itself does not change. */
+  readonly label?: string;
+  /** Moves the name tag up (positive) or down, in screen pixels at every zoom. */
+  readonly labelOffset?: number;
+  /**
+   * What the name tag stands on: the drawn figure and its bars (`figure`, the default), or the top edge of its
+   * tile (`tile`), which is the same height for every sprite.
+   */
+  readonly labelFrom?: 'figure' | 'tile';
   readonly highlight?: string;
 }
 
@@ -44,11 +56,25 @@ export interface PanelDef {
   readonly title: string;
   /** HUD elements have no frame and are always shown. */
   readonly hud?: boolean;
-  /** Key (`KeyboardEvent.code`, e.g. `KeyI`) that opens and closes the panel. */
+  /**
+   * Key (`KeyboardEvent.code`, e.g. `KeyI`) that opens and closes the panel. A window with a key also gets a
+   * button on touch screens (`windowButtons` in the game config), named by its title without the key.
+   */
   readonly key?: string;
   readonly position?: PanelPosition;
   /** Open when the game starts (windows only). */
   readonly open?: boolean;
+  /**
+   * For a window that opens by somebody else's doing (an invitation): it takes the keyboard focus only when
+   * the player is in no other window.
+   */
+  readonly quiet?: boolean;
+  /**
+   * Gets each key press (`KeyboardEvent.code`) while the window is open, before key bindings do (windows only;
+   * not while typing, nor for held keys, walking keys, Escape or a key with Ctrl, Alt or Meta). Return true
+   * to keep the key from everything else.
+   */
+  onKey?(code: string): boolean;
   mount(el: HTMLElement): undefined | (() => void);
 }
 
@@ -83,6 +109,11 @@ export interface ClientContext<M extends ModuleDef> {
   on<S extends z.ZodType>(def: EventDef<S>, listener: (data: z.output<S>) => void): void;
   panel(def: PanelDef): PanelHandle;
   /**
+   * Opens a window by its panel ID, also another module's (`quests:log`), for a game's own buttons. False if no
+   * window has that ID. A window that the server fills (a shop, a trade, a dialogue) has nothing in it this way.
+   */
+  openPanel(id: string): boolean;
+  /**
    * A key (`KeyboardEvent.code`) binding; ignored while typing in a text field. `release` runs when the key comes up.
    * `Escape` closes the newest open window first: its bindings run only when no window is open.
    * `Enter` and `Space` press the button or link that has the keyboard focus, and no binding runs then.
@@ -92,8 +123,10 @@ export interface ClientContext<M extends ModuleDef> {
   pointerTile(): { x: number; y: number; floor: number } | null;
   /** Shades tiles on the player's floor (aim previews); the same `key` replaces, an empty list clears. */
   markTiles(key: string, tiles: readonly { readonly x: number; readonly y: number }[], color?: string): void;
-  /** Adds bars, a label colour or a highlight to entities each frame. */
+  /** Adds bars, a highlight, or another name tag (text, colour, place) to entities each frame. */
   decorate(decorator: (entity: EntityView) => Decoration | undefined): void;
+  /** The game's `mapText`: names and floating text on the map (sizes in screen pixels). */
+  readonly mapText: MapText;
   floatText(at: number | { x: number; y: number; floor: number }, text: string, color: string, ms?: number): void;
   /**
    * A click on an entity's tile. Return true to handle it (no walking
@@ -109,6 +142,30 @@ export interface ClientContext<M extends ModuleDef> {
   onTileClick(
     handler: (tile: { x: number; y: number; floor: number }, button: 'primary' | 'secondary') => boolean,
   ): void;
+  /**
+   * Adds a rule for the player's own steps, asked before a step from a key or
+   * a click is sent and drawn. If any rule returns false, nothing is sent and
+   * the player stands still. Use it for steps that the server refuses (a
+   * rope, a stun), which would otherwise be drawn and taken back; keep the
+   * server's guard, because a browser can be changed. A held key asks again
+   * all the time and walks on once the rules allow it. For a click only the
+   * first step is asked, and none when the way is not known here (to another
+   * floor). Rules run often, so keep them quick.
+   */
+  canStep(
+    rule: (
+      from: { readonly x: number; readonly y: number; readonly floor: number },
+      to: { readonly x: number; readonly y: number; readonly floor: number },
+    ) => boolean,
+  ): void;
+  /**
+   * Keeps walking keys and ground clicks from walking until the returned
+   * function is called. A step in progress ends on its tile. A path that is
+   * being walked goes on: send `StopIntent` to end it too. With several
+   * holds the player walks again when the last one ends. `resume` says what
+   * a key that is still down does then.
+   */
+  holdWalking(options?: WalkHoldOptions): () => void;
   /** Runs every drawn frame. */
   onFrame(handler: (nowMs: number) => void): void;
   /**
@@ -130,6 +187,11 @@ export interface ClientContext<M extends ModuleDef> {
   /** Loaded tiles whose tileset gives them `properties[key]` (a torch tile's `light`). */
   tilesWith(key: string): readonly TileWithProperty[];
   log(line: string): void;
+  /**
+   * Whether the player's system asks for less motion (`prefers-reduced-motion`). Ask each time: it can change while
+   * the page is open. The engine's own effects follow it; a game's effects should too.
+   */
+  reducedMotion(): boolean;
   /** A small canvas with a sprite's first frame of `animation` (default `idle`), `size` px square (default 32). */
   icon(spriteId: string, animation?: string, size?: number): HTMLCanvasElement;
 }
@@ -164,22 +226,24 @@ export function entityView(id: number, raw: Readonly<Record<string, unknown>>): 
   return { id, get, position: pos === undefined ? undefined : { x: pos.x, y: pos.y, floor: pos.floor } };
 }
 
-/** Merges decorations: bars add up; the last label colour and highlight win. */
+/** Merges decorations: bars add up; of every other field the last one set wins. */
 export function mergeDecorations(list: readonly (Decoration | undefined)[]): Decoration {
   let bars: { value: number; color: string }[] = [];
-  let labelColor: string | undefined;
-  let highlight: string | undefined;
+  let out: Decoration = {};
   for (const d of list) {
     if (d === undefined) continue;
     if (d.bars !== undefined) bars = [...bars, ...d.bars];
-    if (d.labelColor !== undefined) labelColor = d.labelColor;
-    if (d.highlight !== undefined) highlight = d.highlight;
+    const { labelColor, label, labelOffset, labelFrom, highlight } = d;
+    out = {
+      ...out,
+      ...(labelColor === undefined ? {} : { labelColor }),
+      ...(label === undefined ? {} : { label }),
+      ...(labelOffset === undefined ? {} : { labelOffset }),
+      ...(labelFrom === undefined ? {} : { labelFrom }),
+      ...(highlight === undefined ? {} : { highlight }),
+    };
   }
-  return {
-    ...(bars.length > 0 ? { bars } : {}),
-    ...(labelColor === undefined ? {} : { labelColor }),
-    ...(highlight === undefined ? {} : { highlight }),
-  };
+  return bars.length > 0 ? { ...out, bars } : out;
 }
 
 /** True while the user types in a field, so game keys stay out of the way. */

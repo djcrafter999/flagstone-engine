@@ -22,9 +22,13 @@ async function game(properties: Record<string, unknown>) {
   );
 }
 
-function clientOf(world: TestWorld, received: readonly Parameters<ReturnType<typeof headlessClient>['receive']>[0][]) {
+function clientOf(
+  world: TestWorld,
+  received: readonly Parameters<ReturnType<typeof headlessClient>['receive']>[0][],
+  reducedMotion = false,
+) {
   const content = clientContent(world.server.project, 0, world.server.modules.contentTypes);
-  const client = headlessClient({ content, modules: [[weatherClient, { fadeMs: 1000 }]] });
+  const client = headlessClient({ content, modules: [[weatherClient, { fadeMs: 1000 }]], reducedMotion });
   for (const m of received) client.receive(m);
   return client;
 }
@@ -72,6 +76,15 @@ describe('weather module', () => {
     const fx = client.effects(frame(0));
     expect(fx.screen.length).toBe(8);
     expect(fx.light?.ambient).toBe(0xa0a0a0);
+    // The rain falls, but hangs still with less motion.
+    const calm = clientOf(world, ada.received, true);
+    const at = (c: typeof client, ms: number) => {
+      c.setClock(100_000 + ms);
+      return c.effects(frame(0)).screen;
+    };
+    expect(at(client, 500)).not.toEqual(at(client, 0));
+    expect(at(calm, 0)).toHaveLength(8);
+    expect(at(calm, 500)).toEqual(at(calm, 0));
     expect(client.effects(frame(0, true)).screen).toHaveLength(0);
     world.close();
   });

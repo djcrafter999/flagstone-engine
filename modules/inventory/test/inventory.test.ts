@@ -1,9 +1,11 @@
+import { headlessClient } from '@flagstone-engine/client';
 import type { EntityId } from '@flagstone-engine/schema';
-import { defineServer } from '@flagstone-engine/server';
+import { clientContent, defineServer } from '@flagstone-engine/server';
 import { defineModule, defineScript, Name, Position } from '@flagstone-engine/sim';
 import { stats } from '@flagstone-engine/stats';
 import { asciiGame, startGame } from '@flagstone-engine/testkit';
 import { describe, expect, it } from 'vitest';
+import { inventory as inventoryClient } from '../src/client.ts';
 import { inventory } from '../src/server.ts';
 import {
   Bag,
@@ -395,5 +397,50 @@ describe('replacing an item', () => {
     expect(api.replace(me, 0, 'test:potion', 0)).toBe(false);
     expect(api.slots(me).slice(0, 4)).toEqual(now);
     world.close();
+  });
+});
+
+describe('names of items on the ground', () => {
+  async function tags(items: { id: number; x: number }[]) {
+    const { world } = await game([[inventory, {}]], { mapText: { names: 12 } });
+    const page = headlessClient({
+      content: clientContent(world.server.project, 0, world.server.modules.contentTypes),
+      modules: [[inventoryClient, {}]],
+    });
+    world.close();
+    for (const { id, x } of items)
+      page.mirror.entities.set(id, {
+        [Position.id]: { x, y: 1, floor: 0, facing: 'south' },
+        [GroundItem.id]: { item: 'test:hat', count: 1, owners: [], ownedMs: 0, leftMs: 1000 },
+      });
+    // Piles are known from the frame before.
+    const decorate = () => items.map(({ id }) => page.decorate(id)[0]);
+    decorate();
+    page.frame(0);
+    return decorate();
+  }
+
+  it('leaves an item that lies alone as it was', async () => {
+    expect(
+      await tags([
+        { id: 1, x: 1 },
+        { id: 2, x: 2 },
+      ]),
+    ).toEqual([undefined, undefined]);
+  });
+
+  it('stacks up to four names from the tile, first picked up at the bottom', async () => {
+    const at = (labelOffset: number) => ({ labelFrom: 'tile', labelOffset });
+    expect(await tags([7, 3, 5, 4].map((id) => ({ id, x: 1 })))).toEqual([at(48), at(0), at(32), at(16)]);
+  });
+
+  it('counts the rest above them', async () => {
+    const made = await tags([1, 2, 3, 4, 5, 6, 7].map((id) => ({ id, x: 1 })));
+    expect(made.slice(3)).toEqual([
+      { labelFrom: 'tile', labelOffset: 48 },
+      { labelFrom: 'tile', labelOffset: 64, label: '+3 more' },
+      { label: '' },
+      { label: '' },
+    ]);
   });
 });

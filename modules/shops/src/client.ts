@@ -1,4 +1,4 @@
-import { defineClient } from '@flagstone-engine/client';
+import { defineClient, textSize } from '@flagstone-engine/client';
 import type {} from '@flagstone-engine/inventory/client';
 import { Bag } from '@flagstone-engine/inventory/shared';
 import {
@@ -31,7 +31,7 @@ const MOST = 9999;
 /** How many the second Buy button buys, at most. */
 const BUY_MANY = 10;
 const BUTTON_CSS =
-  'background:#1a1d27;color:#dde;border:1px solid #445;border-radius:4px;padding:1px 6px;cursor:pointer';
+  'background:#1a1d27;color:#dde;border:1px solid #445;border-radius:4px;padding:1px 6px;cursor:pointer;white-space:nowrap';
 
 /** The shops module's browser part: list it in `modules` in flagstone.config.ts. */
 export const shops = defineClient(shopsModule, (ctx): ShopsClientApi => {
@@ -111,7 +111,7 @@ export const shops = defineClient(shopsModule, (ctx): ShopsClientApi => {
         const title = document.createElement('div');
         title.textContent = open.name;
         title.dataset.shopName = '';
-        title.style.cssText = 'font-weight:bold;font-size:14px';
+        title.style.cssText = `font-weight:bold;font-size:${textSize(14)}`;
         const parts: HTMLElement[] = [title];
         if (open.stock.length > 0) parts.push(heading('For sale'));
         open.stock.forEach((s, i) => {

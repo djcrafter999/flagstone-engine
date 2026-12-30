@@ -1,4 +1,4 @@
-import { Bot, EditorBot } from '@flagstone-engine/bots';
+import { Bot, delayTransport, EditorBot } from '@flagstone-engine/bots';
 import type { CodecName } from '@flagstone-engine/protocol';
 import { formatProblem, type MapId, type Project } from '@flagstone-engine/schema';
 import {
@@ -18,6 +18,21 @@ import { pipe } from './pipe.ts';
 export interface StartGameOptions extends Omit<GameServerOptions, 'project' | 'accounts'> {
   /** Ticks a bot waits for an answer before failing. Default 200. */
   readonly botTimeoutTicks?: number;
+}
+
+/** How a bot connects to a test world. */
+export interface WorldBotOptions {
+  /** A session token; default: one for the account called as the bot, created if needed. */
+  readonly token?: string;
+  /** How many received messages `received` keeps. Default 1,000. */
+  readonly history?: number;
+  readonly codec?: CodecName;
+  /**
+   * Network delay in ticks, each way: what the bot sends and what it gets
+   * arrive that many ticks later. At 20 ticks a second, 2 is a round trip of
+   * 200 ms. Default 0.
+   */
+  readonly delayTicks?: number;
 }
 
 /** How long to advance: exactly one of ticks, ms or seconds. */
@@ -40,6 +55,8 @@ export class TestWorld {
   private readonly editorBots: EditorBot[] = [];
   private readonly botTimeoutTicks: number | undefined;
   private pendingTick: Promise<void> | null = null;
+  /** What is on its way to or from bots with a delay, oldest first. */
+  private delayed: { readonly due: number; readonly deliver: () => void }[] = [];
 
   constructor(project: Project, options: StartGameOptions = {}) {
     this.project = project;
@@ -63,6 +80,8 @@ export class TestWorld {
     for (const bot of this.connected.splice(0)) bot.close();
     for (const bot of this.editorBots.splice(0)) bot.close();
     this.current.close('restart');
+    // What was on its way is lost, and ticks start again at 0.
+    this.delayed = [];
     this.current = new GameServer({ ...this.options, project: this.project, storage: this.storage });
   }
 
@@ -114,6 +133,7 @@ export class TestWorld {
   nextTick(): Promise<void> {
     this.pendingTick ??= yieldToBots().then(() => {
       this.server.tick();
+      this.deliverDue();
       if (this.tick % (this.server.world.tickRate * 10) === 0) {
         for (const bot of this.connected) bot.ping();
         for (const bot of this.editorBots) bot.ping();
@@ -124,12 +144,27 @@ export class TestWorld {
     return this.pendingTick;
   }
 
+  /** Hands over what has been on its way long enough, in the order it was sent. */
+  private deliverDue(): void {
+    const due = this.delayed.filter((d) => d.due <= this.tick);
+    if (due.length === 0) return;
+    this.delayed = this.delayed.filter((d) => d.due > this.tick);
+    for (const d of due) d.deliver();
+  }
+
   /**
    * Connects a bot playing the character `name`, on the account `name`
    * (created if needed) unless a token is given.
    */
-  async bot(name: string, options: { token?: string; history?: number; codec?: CodecName } = {}): Promise<Bot> {
-    const transport = pipe(this.server, options.codec);
+  async bot(name: string, options: WorldBotOptions = {}): Promise<Bot> {
+    const delay = options.delayTicks ?? 0;
+    if (!Number.isInteger(delay) || delay < 0)
+      throw new RangeError(`delayTicks is ${delay}; give a whole number of ticks, 0 or more.`);
+    const direct = pipe(this.server, options.codec);
+    const transport =
+      delay === 0
+        ? direct
+        : delayTransport(direct, (deliver) => this.delayed.push({ due: this.tick + delay, deliver }));
     const bot = await Bot.join(transport, {
       name,
       gameId: this.project.config.id,

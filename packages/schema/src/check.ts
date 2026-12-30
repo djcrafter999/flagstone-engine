@@ -33,6 +33,24 @@ export interface ValidateOptions {
   readonly mapProperties?: Readonly<Record<string, z.ZodType>>;
   /** Schemas for tileset tile `properties` keys that enabled modules own. */
   readonly tileProperties?: Readonly<Record<string, z.ZodType>>;
+  /** Checks of the enabled modules on their content, beyond its schemas. What they find is a warning (TW1080). */
+  readonly contentChecks?: readonly ContentCheck[];
+}
+
+/** Something in a content object that its schema accepts but the game does not use. */
+export interface ContentFinding {
+  /** JSON pointer inside the object: `/bonus/attack`. */
+  readonly path: string;
+  readonly message: string;
+  readonly fix: string;
+}
+
+/** A module's check of the content objects of one type. */
+export interface ContentCheck {
+  /** The content type (`npcs`). */
+  readonly type: string;
+  /** What is wrong with one object; `value` is parsed by the type's schema. */
+  readonly check: (value: unknown, id: string) => readonly ContentFinding[];
 }
 
 /**
@@ -205,6 +223,11 @@ export function validateProject(project: Project, options: ValidateOptions = {})
       );
     }
   }
+
+  for (const { type, check } of options.contentChecks ?? [])
+    for (const entry of project.content.get(type)?.values() ?? [])
+      for (const { path, message, fix } of check(entry.value, entry.id))
+        add('TW1080', entry.file, `${entry.path === '/' ? '' : entry.path}${path}`, message, fix, 'warning');
 
   // Nothing past viewRadius is sent. The defaults are left alone, also with a small radius.
   const seen = 2 * config.viewRadius + 1;

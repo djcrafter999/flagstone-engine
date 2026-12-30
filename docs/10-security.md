@@ -37,6 +37,23 @@ reach only their owner, other players' paths are hidden
 (`observerView`), and content a module marks `serverOnlyContent` (loot
 tables, dialogue trees, shop stock) never reaches the browser.
 
+## What players can read
+
+A game's browser files are public, whatever the page shows. `flagstone build`
+puts them in `dist/client`, source maps included.
+
+| Public | Stays on the server |
+|--------|---------------------|
+| `flagstone.config.ts`, all of it: every module's settings | A module's `server.ts` and its store |
+| A module's `shared.ts` and `client.ts` | `scripts/` |
+| Content of every type, also items and quests nobody has found yet | Content types in a module's `serverOnlyContent`: loot tables, dialogues and shops |
+| A map's `properties`, for every player who enters it | |
+
+So never put a password, a key, the answer to a riddle or a secret rule in
+the left column. Keep it in a script or in `server.ts`, and read keys there
+from the environment. A guard in `server.ts` can refuse something without the
+page knowing why.
+
 ## Limits
 
 | Limit | Default | Setting |

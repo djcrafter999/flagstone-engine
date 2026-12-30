@@ -15,6 +15,7 @@ export interface StatsClientApi {
             max: number;
         }>;
     } | null;
+    readonly showLevel: boolean;
 }
 ```
 
@@ -42,6 +43,7 @@ export declare const stats: import("@flagstone-engine/client").ClientModule<impo
             from: import("zod").ZodDefault<import("zod").ZodRecord<import("zod").ZodString, import("zod").ZodNumber>>;
         }, import("zod/v4/core").$strict>>>;
         maxLevel: import("zod").ZodDefault<import("zod").ZodNumber>;
+        showLevel: import("zod").ZodDefault<import("zod").ZodBoolean>;
         xpCurve: import("zod").ZodDefault<import("zod").ZodCustom<import("./shared.ts").XpCurve, import("./shared.ts").XpCurve>>;
     }, import("zod/v4/core").$strict>;
     readonly components: {
@@ -121,6 +123,7 @@ export declare const stats: import("@flagstone-engine/server").ServerModule<impo
             from: import("zod").ZodDefault<import("zod").ZodRecord<import("zod").ZodString, import("zod").ZodNumber>>;
         }, import("zod/v4/core").$strict>>>;
         maxLevel: import("zod").ZodDefault<import("zod").ZodNumber>;
+        showLevel: import("zod").ZodDefault<import("zod").ZodBoolean>;
         xpCurve: import("zod").ZodDefault<import("zod").ZodCustom<import("./shared.ts").XpCurve, import("./shared.ts").XpCurve>>;
     }, import("zod/v4/core").$strict>;
     readonly components: {
@@ -319,6 +322,7 @@ export declare const StatsConfigSchema: z.ZodObject<{
         from: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodNumber>>;
     }, z.core.$strict>>>;
     maxLevel: z.ZodDefault<z.ZodNumber>;
+    showLevel: z.ZodDefault<z.ZodBoolean>;
     xpCurve: z.ZodDefault<z.ZodCustom<XpCurve, XpCurve>>;
 }, z.core.$strict>;
 ```
@@ -383,6 +387,7 @@ export declare const statsModule: import("@flagstone-engine/sim").ModuleDef<{
             from: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodNumber>>;
         }, z.core.$strict>>>;
         maxLevel: z.ZodDefault<z.ZodNumber>;
+        showLevel: z.ZodDefault<z.ZodBoolean>;
         xpCurve: z.ZodDefault<z.ZodCustom<XpCurve, XpCurve>>;
     }, z.core.$strict>;
     readonly components: {

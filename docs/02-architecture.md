@@ -167,7 +167,8 @@ progress}`, `Sprite {spriteId, animation}`, `Blocker {movement, sight}`,
   The browser client predicts the local player's steps: a
   key or a click starts the step on screen at once; the server's step with
   the same tiles is drawn from the predicted start, and anything else the
-  server says (another step, a reject, no answer) wins.
+  server says (another step, a reject, no answer) wins. A module's browser
+  part can rule steps out before they are sent (`canStep`, `holdWalking`).
 - Diagonal movement is a project setting (default off).
 
 ## Server

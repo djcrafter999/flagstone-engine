@@ -2,6 +2,7 @@ import type {
   ComputedEffects,
   EffectItem,
   FloatingText,
+  MapText,
   Marker,
   Renderer,
   RendererChunk,
@@ -51,11 +52,19 @@ interface DrawnSprite {
   /** Where the sprite stands in world pixels, unrounded; render() snaps it to device pixels. */
   worldX: number;
   worldY: number;
+  /** The tag while it is drawn above the darkness: holds the label, the bars and the front of the ring. */
+  above: { readonly root: Container; readonly marks: Graphics } | null;
 }
 
 /** One floor's passes: ground tiles, y-sorted tiles and sprites, overhead tiles. */
 interface Floating {
   readonly text: Text;
+  readonly floor: number;
+  /** The tile it started from. */
+  readonly tileX: number;
+  readonly tileY: number;
+  /** Which line above its tile it takes while it stands still. */
+  readonly line: number;
   readonly start: number;
   readonly ms: number;
   readonly x: number;
@@ -142,6 +151,9 @@ class EffectPass {
 
 /** What a chunk added to the stage, so it can be taken away again. */
 interface DrawnChunk {
+  readonly size: number;
+  /** The cells that have a tile, by index in the chunk. */
+  readonly filled: ReadonlySet<number>;
   readonly ground: Container;
   readonly overhead: Container;
   readonly sorted: Sprite[];
@@ -151,6 +163,8 @@ interface DrawnChunk {
 /** Sprites in the sorted pass order by bottom edge; tiles of a row go behind sprites on that row. */
 const ROW = 10_000_000;
 const SPRITE_OFFSET = 1_000;
+/** Straight pieces in the front half of a target ring. */
+const RING_STEPS = 16;
 
 /** Cuts frame `index` (row-major) out of a sheet, caching the texture. */
 function frameTexture(sheet: Sheet, index: number): Texture {
@@ -186,6 +200,8 @@ export class PixiRenderer implements Renderer {
   private readonly sprites = new Map<number, DrawnSprite>();
   private readonly chunks = new Map<string, DrawnChunk>();
   private readonly floating: Floating[] = [];
+  private mapText: MapText = { names: 10, floating: 11, aboveDark: 'none' };
+  private reducedMotion = false;
   private readonly marks = new Map<string, Graphics>();
   private readonly markers = new Map<string, Container>();
   private tiles: readonly (RendererTileDef | undefined)[] = [];
@@ -195,6 +211,9 @@ export class PixiRenderer implements Renderer {
   private camera = { x: 0, y: 0 };
   private effects: ComputedEffects = NO_EFFECTS;
   private readonly screenEffects = new EffectPass();
+  /** Tags and floating text above the darkness and the screen effects; placed like the world. */
+  private readonly aboveDark = new Container({ sortableChildren: true });
+  private chunkSize = 0;
   /** The darkness overlay: lights drawn into a texture at half size, multiplied over the world. */
   private readonly lightScene = new Container();
   private readonly lightAmbient = new Graphics();
@@ -220,7 +239,7 @@ export class PixiRenderer implements Renderer {
     this.lightSprite.blendMode = 'multiply';
     this.lightSprite.visible = false;
     this.lightScene.addChild(this.lightAmbient);
-    this.app.stage.addChild(this.world, this.lightSprite, this.screenEffects.root);
+    this.app.stage.addChild(this.world, this.lightSprite, this.screenEffects.root, this.aboveDark);
     container.prepend(this.app.canvas);
     container.dataset.renderer = this.describe();
   }
@@ -311,12 +330,22 @@ export class PixiRenderer implements Renderer {
     this.removeChunk(chunk.floor, chunk.cx, chunk.cy);
     const view = this.floor(chunk.floor);
     const ts = this.tileSize;
-    const drawn: DrawnChunk = { ground: new Container(), overhead: new Container(), sorted: [], animated: [] };
+    const filled = new Set<number>();
+    const drawn: DrawnChunk = {
+      size: chunk.size,
+      filled,
+      ground: new Container(),
+      overhead: new Container(),
+      sorted: [],
+      animated: [],
+    };
+    this.chunkSize = chunk.size;
     chunk.layers.forEach((layer, layerIndex) => {
       for (let i = 0; i < layer.tiles.length; i++) {
         const def = this.tiles[layer.tiles[i] ?? 0];
         const sheet = def === undefined ? undefined : this.sheets.get(def.tileset);
         if (def === undefined || sheet === undefined) continue;
+        filled.add(i);
         const x = chunk.cx * chunk.size + (i % chunk.size);
         const y = chunk.cy * chunk.size + Math.floor(i / chunk.size);
         const sprite = new Sprite(frameTexture(sheet, def.index));
@@ -345,9 +374,50 @@ export class PixiRenderer implements Renderer {
     this.chunks.delete(key);
   }
 
+  /** Whether a floor that is drawn above this tile's has a tile there, such as the roof of a house. */
+  private covered(x: number, y: number, floor: number): boolean {
+    const size = this.chunkSize;
+    if (size === 0) return false;
+    const tx = Math.round(x);
+    const ty = Math.round(y);
+    const cx = Math.floor(tx / size);
+    const cy = Math.floor(ty / size);
+    for (const f of this.floors.keys()) {
+      if (f <= floor || f > this.highestFloor) continue;
+      if (this.chunks.get(chunkKey(f, cx, cy))?.filled.has((ty - cy * size) * size + (tx - cx * size)) === true)
+        return true;
+    }
+    return false;
+  }
+
+  /** Moves a sprite's tag above the darkness, or back into the world. */
+  private lift(drawn: DrawnSprite, up: boolean): void {
+    if (up === (drawn.above !== null)) return;
+    if (drawn.above === null) {
+      const root = new Container();
+      const marks = new Graphics();
+      root.addChild(marks, drawn.label);
+      this.aboveDark.addChild(root);
+      drawn.above = { root, marks };
+    } else {
+      drawn.root.addChild(drawn.label);
+      drawn.above.root.destroy({ children: true });
+      drawn.above = null;
+    }
+  }
+
   setVisibleFloors(highest: number): void {
     this.highestFloor = highest;
     for (const [floor, view] of this.floors) view.root.visible = floor <= highest;
+  }
+
+  setReducedMotion(on: boolean): void {
+    this.reducedMotion = on;
+  }
+
+  setMapText(text: MapText): void {
+    this.mapText = text;
+    for (const drawn of this.sprites.values()) drawn.label.style.fontSize = text.names;
   }
 
   setSprite(id: number, state: SpriteState): void {
@@ -359,7 +429,12 @@ export class PixiRenderer implements Renderer {
       const body = new Sprite(frameTexture(sheet, state.frame));
       const label = new Text({
         text: '',
-        style: { fontFamily: 'monospace', fontSize: 10, fill: '#ffffff', stroke: { color: '#000000', width: 3 } },
+        style: {
+          fontFamily: 'monospace',
+          fontSize: this.mapText.names,
+          fill: '#ffffff',
+          stroke: { color: '#000000', width: 3 },
+        },
         resolution: 4,
       });
       label.anchor.set(0.5, 1);
@@ -377,6 +452,7 @@ export class PixiRenderer implements Renderer {
         floor: state.floor,
         worldX: 0,
         worldY: 0,
+        above: null,
       };
       this.sprites.set(id, drawn);
     }
@@ -397,10 +473,18 @@ export class PixiRenderer implements Renderer {
     const ts = this.tileSize;
     drawn.worldX = (state.x + 0.5) * ts;
     drawn.worldY = (state.y + 1) * ts;
+    const tags = this.mapText.aboveDark;
+    this.lift(
+      drawn,
+      (tags === 'all' || (tags === 'own' && (state.isSelf === true || state.highlight !== undefined))) &&
+        !this.covered(state.x, state.y, state.floor),
+    );
     this.placeSprite(drawn);
     drawn.root.zIndex = (state.y + 1) * ROW + SPRITE_OFFSET + id;
+    if (drawn.above !== null) drawn.above.root.zIndex = drawn.root.zIndex;
     const text = state.label ?? '';
     if (drawn.label.text !== text) drawn.label.text = text;
+    drawn.label.visible = text !== '';
     drawn.label.style.fill = state.labelColor ?? (state.isSelf === true ? '#ffe680' : '#ffffff');
     const bars = state.bars ?? [];
     // Tags and bars sit just above the drawn figure and keep their size on
@@ -408,22 +492,36 @@ export class PixiRenderer implements Renderer {
     const zoom = Math.max(1, this.zoom);
     const top = -(sheet.frameHeight * sheet.anchor.y - sheet.drawnTop) - 2 / zoom;
     const step = 6 / zoom;
-    drawn.label.position.set(0, top - bars.length * step);
+    const base = state.labelFrom === 'tile' ? -ts - 2 / zoom : top - bars.length * step;
+    drawn.label.position.set(0, base - (state.labelOffset ?? 0) / zoom);
     drawn.label.scale.set(1 / zoom);
-    const marksKey = `${zoom}|${state.highlight ?? ''}|${bars.map((b) => `${b.color}:${b.value.toFixed(3)}`).join(',')}`;
+    const marksKey = `${drawn.above === null ? '' : 'above|'}${zoom}|${state.highlight ?? ''}|${bars.map((b) => `${b.color}:${b.value.toFixed(3)}`).join(',')}`;
     if (marksKey !== drawn.marksKey) {
       drawn.marksKey = marksKey;
       const g = drawn.marks;
       g.clear();
       if (state.highlight !== undefined)
         g.ellipse(0, -2 / zoom, ts * 0.45, ts * 0.18).stroke({ color: state.highlight, width: 3 / zoom });
+      const tag = drawn.above?.marks ?? g;
+      if (drawn.above !== null) {
+        tag.clear();
+        // The front half only: the back of the ring stays behind the figure.
+        if (state.highlight !== undefined) {
+          tag.moveTo(ts * 0.45, -2 / zoom);
+          for (let i = 1; i <= RING_STEPS; i++) {
+            const a = (i / RING_STEPS) * Math.PI;
+            tag.lineTo(Math.cos(a) * ts * 0.45, -2 / zoom + Math.sin(a) * ts * 0.18);
+          }
+          tag.stroke({ color: state.highlight, width: 3 / zoom });
+        }
+      }
       // About a tile wide, at least 20 px on screen.
       const w = Math.max(20 / zoom, ts * 0.8);
       const h = 4 / zoom;
       bars.forEach((bar, i) => {
         const y = top - (bars.length - i) * step;
-        g.rect(-w / 2, y, w, h).fill({ color: '#000000', alpha: 0.6 });
-        g.rect(-w / 2, y, w * Math.min(1, Math.max(0, bar.value)), h).fill(bar.color);
+        tag.rect(-w / 2, y, w, h).fill({ color: '#000000', alpha: 0.6 });
+        tag.rect(-w / 2, y, w * Math.min(1, Math.max(0, bar.value)), h).fill(bar.color);
       });
     }
   }
@@ -433,7 +531,7 @@ export class PixiRenderer implements Renderer {
       text: t.text,
       style: {
         fontFamily: 'monospace',
-        fontSize: 11,
+        fontSize: this.mapText.floating,
         fill: t.color,
         align: 'center',
         stroke: { color: '#000000', width: 3 },
@@ -446,8 +544,13 @@ export class PixiRenderer implements Renderer {
     const x = (t.x + 0.5) * ts;
     const y = t.y * ts;
     text.position.set(x, y);
-    this.floor(t.floor).sorted.addChild(text);
-    this.floating.push({ text, start: nowMs, ms: t.ms, x, y });
+    // Texts that don't rise away would cover each other: each takes the lowest free line over its tile.
+    const taken = new Set(
+      this.floating.filter((f) => f.x === x && f.y === y && f.floor === t.floor).map((f) => f.line),
+    );
+    let line = 0;
+    while (taken.has(line)) line++;
+    this.floating.push({ line, text, floor: t.floor, tileX: t.x, tileY: t.y, start: nowMs, ms: t.ms, x, y });
   }
 
   markTiles(
@@ -503,6 +606,7 @@ export class PixiRenderer implements Renderer {
   removeSprite(id: number): void {
     const drawn = this.sprites.get(id);
     if (drawn === undefined) return;
+    drawn.above?.root.destroy({ children: true });
     drawn.root.destroy({ children: true });
     this.sprites.delete(id);
   }
@@ -682,12 +786,15 @@ export class PixiRenderer implements Renderer {
   private placeSprite(drawn: DrawnSprite): void {
     const scale = this.deviceScale();
     drawn.root.position.set(snapToDevice(drawn.worldX, scale), snapToDevice(drawn.worldY, scale));
+    drawn.above?.root.position.copyFrom(drawn.root.position);
   }
 
   render(nowMs: number): void {
     this.world.scale.set(this.zoom);
     const p = this.worldPosition();
     this.world.position.set(p.x, p.y);
+    this.aboveDark.scale.set(this.zoom);
+    this.aboveDark.position.set(p.x, p.y);
     const byFloor = new Map<number, EffectItem[]>();
     for (const item of this.effects.world) {
       const f = item.floor ?? this.effects.floor;
@@ -707,6 +814,7 @@ export class PixiRenderer implements Renderer {
     for (const drawn of this.sprites.values()) {
       drawn.label.scale.set(1 / this.zoom);
       this.placeSprite(drawn);
+      if (drawn.above !== null) drawn.above.root.visible = drawn.floor <= this.highestFloor;
     }
     for (let i = this.floating.length - 1; i >= 0; i--) {
       const f = this.floating[i];
@@ -717,7 +825,16 @@ export class PixiRenderer implements Renderer {
         this.floating.splice(i, 1);
         continue;
       }
-      f.text.position.set(f.x, f.y - t * this.tileSize);
+      const up = this.mapText.aboveDark !== 'none' && !this.covered(f.tileX, f.tileY, f.floor);
+      const layer = up ? this.aboveDark : this.floor(f.floor).sorted;
+      if (f.text.parent !== layer) layer.addChild(f.text);
+      f.text.visible = f.floor <= this.highestFloor;
+      // Standing still, it starts above the name of who stands there.
+      const { names, floating } = this.mapText;
+      const rise = this.reducedMotion
+        ? Math.max(this.tileSize / 2, (names + 6) / this.zoom) + (f.line * (floating + 4)) / this.zoom
+        : t * this.tileSize;
+      f.text.position.set(f.x, f.y - rise);
       f.text.alpha = 1 - t * t;
       f.text.scale.set(1 / this.zoom);
     }
@@ -725,7 +842,7 @@ export class PixiRenderer implements Renderer {
       for (const { sprite, def } of chunk.animated) {
         const sheet = this.sheets.get(def.tileset);
         if (sheet !== undefined && def.animation !== undefined)
-          sprite.texture = frameTexture(sheet, tileFrameAt(def.animation, nowMs));
+          sprite.texture = frameTexture(sheet, tileFrameAt(def.animation, this.reducedMotion ? 0 : nowMs));
       }
     this.app.render();
   }

@@ -116,6 +116,7 @@ export interface ConnectBotOptions {
     readonly password?: string;
     readonly gameId?: string;
     readonly timeoutTicks?: number;
+    readonly delayMs?: number;
 }
 ```
 
@@ -204,6 +205,10 @@ export declare function authenticate(url: string, username: string, password: st
 
 ```ts
 export declare function connectBot(url: string, options: ConnectBotOptions): Promise<Bot>;
+```
+
+```ts
+export declare function delayTransport(transport: BotTransport, later: (deliver: () => void) => void): BotTransport;
 ```
 
 ```ts

@@ -2,11 +2,11 @@ import { combat } from '@flagstone-engine/combat';
 import { inventory } from '@flagstone-engine/inventory';
 import { GroundItem } from '@flagstone-engine/inventory/shared';
 import type { EntityId } from '@flagstone-engine/schema';
-import { worldSync } from '@flagstone-engine/server';
+import { loadGame, worldSync } from '@flagstone-engine/server';
 import { defineScript, MovedEvent, Position } from '@flagstone-engine/sim';
 import { stats } from '@flagstone-engine/stats';
 import { LeveledUp } from '@flagstone-engine/stats/shared';
-import { asciiGame, startGame } from '@flagstone-engine/testkit';
+import { asciiGame, specSource, startGame } from '@flagstone-engine/testkit';
 import { describe, expect, it } from 'vitest';
 import { npc } from '../src/server.ts';
 import { NpcKilled, NpcTag } from '../src/shared.ts';
@@ -70,6 +70,29 @@ const ALL = (cfg: Record<string, unknown> = {}) => [
 ];
 
 describe('npc module', () => {
+  it('warns about a bonus or attribute that stats does not know, and still loads the game', () => {
+    const check = (modules: unknown[], rat: Record<string, unknown>) => {
+      const { project, problems } = loadGame(specSource(asciiGame(ROOM, { config: { modules }, files: files(rat) })));
+      expect(project).not.toBeNull();
+      return problems.filter((p) => p.code === 'TW1080');
+    };
+    const rat = { bonus: { health: 40, attack: 3 }, attributes: { strength: 9, attack: 2 } };
+    const found = check(ALL(), rat);
+    expect(found).toMatchObject([
+      { severity: 'warning', file: 'content/npcs/rat.json', path: '/bonus/attack' },
+      { severity: 'warning', file: 'content/npcs/rat.json', path: '/attributes/attack' },
+    ]);
+    expect(found[0]?.line).toBeGreaterThan(1);
+    expect(found[0]?.fix).toContain('health');
+    // Names come from the game's own stats config, and without stats nothing reads them.
+    const own = [
+      stats,
+      { attributes: ['strength', 'attack'], resources: { health: { base: 10 }, attack: { base: 1 } } },
+    ];
+    expect(check([own, [npc, {}]], rat)).toEqual([]);
+    expect(check([[npc, {}]], rat)).toEqual([]);
+  });
+
   it('starts when a spawner NPC placed at boot has an onSpawn script that uses the npc API (flagstone-engine#19)', async () => {
     seen.length = 0;
     const { instance, api } = await game([[npc, { thinkMs: 100 }]], files({ onSpawn: 'test:pair' }, { count: 2 }));

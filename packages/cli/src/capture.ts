@@ -323,6 +323,25 @@ export async function captureCommand(args: readonly string[], io: Io): Promise<n
         const el = page.locator(`[data-panel="${id}"]`);
         return (await el.count()) > 0 && (await el.isVisible()) ? await el.innerText() : null;
       },
+      button: async (id, text, options = {}) => {
+        // Hidden buttons do not count: getByRole leaves them out.
+        const all = page.locator(`[data-panel="${id}"]`).getByRole('button');
+        const wanted = all.filter({ hasText: new RegExp(text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')) }).first();
+        try {
+          await wanted.click({ timeout: options.timeoutMs ?? 5_000 });
+        } catch {
+          const open = await page.locator(`[data-panel="${id}"]`).isVisible();
+          const labels = [...new Set((await all.allInnerTexts()).map((t) => `'${t.trim()}'`))];
+          const why = !open
+            ? 'the panel is not open'
+            : (await wanted.count()) > 0
+              ? 'the button could not be clicked: it is disabled or something covers it'
+              : labels.length === 0
+                ? 'the panel has no buttons'
+                : `its buttons are ${labels.join(', ')}`;
+          throw new CaptureCheckError(`No click on a button '${text}' in panel '${id}': ${why}.`);
+        }
+      },
     };
     const c: CaptureContext = {
       player,

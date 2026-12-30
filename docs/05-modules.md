@@ -43,7 +43,11 @@ export const inventoryModule = defineModule({
   `@flagstone-engine/client`.
 - Bundling takes `shared` + `client` for browsers and `shared` + `server`
   for Node: the package exports the same name from both, chosen by the
-  `browser` export condition, so the config imports a module once.
+  `browser` export condition, so the config imports a module once. What is in
+  `shared.ts`, `client.ts` and the module's settings in the config is
+  therefore public. Secrets belong in `server.ts` or the module's store, and
+  a content type that players must not read in `serverOnlyContent`
+  ([10-security.md](10-security.md#what-players-can-read)).
 - The package also exports `./shared`, `./server` and `./client`. Other
   modules and scripts import definitions and API types from
   `@flagstone-engine/<module>/shared` (`import type { StatsApi } from
@@ -78,12 +82,16 @@ export const inventoryModule = defineModule({
   `onInstanceReleased` follow private instances (a module with per-map
   state fills each new instance, as npc spawners do).
 - The client context has `onTileClick((tile, button) => handled)` for
-  modes that click on tiles (building), besides `onEntityClick`.
+  modes that click on tiles (building), besides `onEntityClick`, and
+  `canStep` and `holdWalking` to keep the player in place (see "Keeping a
+  player in place").
 - Effects: `defineModule({ mapProperties: { key:
   schema }, tileProperties: { key: schema } })` claims keys of map.json
   `properties` and of tileset tiles' `properties`; validation checks them
   and the editor's map form shows them. `fileRef()` marks a content field
-  as a file next to the JSON (sounds). The server context adds
+  as a file next to the JSON (sounds). `contentChecks: { type: (value, game) =>
+  findings }` warns (TW1080) about values that depend on another module's
+  config, `game.moduleConfig(id)`. The server context adds
   `onPlayerArrive(fn)` (each `enter` a player gets: send them per-map
   state) and `followPlaced(ctx, type, spawn)` (server: one live entity per
   placed entity, in every instance). The client context adds
@@ -111,9 +119,50 @@ export const inventoryModule = defineModule({
    back, never dropped. Register component types on
    `world.components` before players join.
 
-## Windows and Escape
+## Windows
 
-A client part opens windows with `ctx.panel`. Escape closes the window that
+A window with a `key` also gets a button on touch screens, named by its
+title without the key (`Bag (I)` becomes `Bag`); `windowButtons` in the game
+config changes when. The buttons take the top of the page, and what docks
+there starts below them. For a button of your own, `ctx.openPanel(id)` opens
+any window by its panel ID, also another module's: `quests:log`,
+`audio:settings`. It returns false when there is no such window. What the
+server fills (`shops:window`, `trade:window`, `dialogue:window`,
+`inventory:container`) has nothing in it when it is opened this way.
+
+A window that opens takes the keyboard focus, the window itself and not its
+first button: walking keys go on working and Enter still opens the chat. Tab
+then goes to its x and its buttons. Closing it gives the focus back to the
+window or button it came from, or to the game. While the player is typing, a
+window takes nothing. Set `quiet: true` on one that opens by somebody else's
+doing, such as an invitation: it then leaves the focus alone while the player
+is in another window.
+
+Redraw a window as you like, `replaceChildren` included. The button that had
+the focus gets it again when the new content has one with the same text (numbers
+aside) and the same `data-*` attributes, on it and around it. When there is
+none, or not as many as before, the window has the focus. So give the buttons of
+a list a `data-` attribute that says which row they belong to.
+
+`onKey(code)` on a panel gets key presses while the window is open, before what
+is bound to them; return true to keep the key. `dialogue` answers with 1 to 9
+this way, and the hotbar does not see them.
+
+A window ends above the HUD elements under it, such as the chat and the
+hotbar, and what does not fit scrolls in it. So buttons at the end of a long
+window can be out of view on a small page. To keep them in sight, give their
+row `position: sticky; bottom: -6px` and a background, and set no height limit
+or scrolling of your own around them. HUD elements and windows can have any
+class of their own; the engine does not go by the class to know them.
+
+Text grows with the game's `uiTextScale`. A window inherits the normal size
+(12 px at 1), and so do its buttons and fields (13.33 px). For another size use
+`textSize(px)` from `@flagstone-engine/client`, in place of a length in pixels:
+``el.style.fontSize = textSize(10)``. It also suits what must grow with the text, such
+as the height of a bar with a number in it. In a style sheet that is
+`calc(10px * var(--tw-text-scale, 1))`.
+
+Escape closes the window that
 opened last, one per press, unless the player is typing. That counts as
 closing it with its x, so a window that the server opened (a shop, a trade)
 must notice `isOpen` going false and tell the server, as `shops` does. HUD
@@ -123,6 +172,37 @@ Enter and Space press the button or link that has the keyboard focus, and what
 is bound to them does not run then. A button that has the focus only because
 the player clicked it does not count: after a click on the hotbar, Enter still
 opens the chat.
+
+## Name tags
+
+`ctx.decorate(fn)` in a client part changes how an entity's name is drawn,
+each frame. `Decoration` has `label` (another text; an empty string hides the
+tag), `labelColor`, `labelOffset` (screen pixels up, or down when negative) and
+`labelFrom: 'tile'` (count from the top edge of the tile, not from the figure).
+Of each field the last decoration that sets it wins. Only the drawing changes:
+chat, trade and saves keep the real name. Names of players who stand side by
+side don't move apart by themselves; a game with fixed places can raise every
+second one:
+
+```ts
+ctx.decorate((e) =>
+  e.get(Seat) !== undefined && (e.position?.x ?? 0) % 2 === 1
+    ? { labelOffset: ctx.mapText.names + 4 }
+    : undefined,
+);
+```
+
+## Less motion
+
+Some players ask their system for less motion (`prefers-reduced-motion`), and
+the page follows it at once, without a setting in the game. For them there are
+no particles except those with `"essential": true` in their content, weather
+stands still, lights don't flicker, looping sprites and tiles stay on their
+first frame, and floating text fades where it stands. Characters walk as
+always. Mark an effect as essential when it tells the player something nothing
+else shows, such as the area of an attack. `ctx.reducedMotion()` in a client
+part gives a game's own effects the same answer; ask it each frame, because it
+can change while the page is open.
 
 ## Changing the world from a module
 
@@ -314,6 +394,35 @@ check whether its things are there already.
   `DropIntent` and, with containers, `StoreIntent` in both `from` and `to`
   (`modules/inventory` has the code), and what `shops` and `trade` offer.
 
+### Keeping a player in place
+
+A guard decides, but the browser draws a step before the server answers. A
+step that only the guard refuses is drawn and taken back, again and again
+while a key is held. So the module's browser part says it too:
+
+```ts
+// On a rope: no step that ends more than 5 tiles from the post.
+ctx.canStep((_from, to) => Math.max(Math.abs(to.x - post.x), Math.abs(to.y - post.y)) <= 5);
+
+// Seated until the player stands up.
+const standUp = ctx.holdWalking({ resume: 'press' });
+```
+
+- `canStep` is asked before each step from a key, and for the first step of
+  a ground click. If any rule says false, nothing is sent or drawn. A held
+  key walks on as soon as the rules allow it.
+- `holdWalking` stops walking keys and ground clicks until its function is
+  called. Clicks on entities and windows still work. With `resume: 'walk'`
+  (the default) a key that is still down walks on afterwards; with `'press'`
+  it must be pressed again.
+- Neither ends a path that is being walked, so a walk that the server
+  started goes on. `ctx.send(StopIntent, {})` ends it.
+- What a module sends itself (`MoveToIntent`) is not asked about.
+- Keep the guard on the server: a browser can be changed.
+
+`skills` (statuses that prevent `move`) and `combat` (the dead) do this
+already.
+
 ### Items and plots
 
 - `inventory.containers` makes entities of your own hold items (`addKind`)
@@ -353,7 +462,8 @@ item tooltips.
 **combat** - deps: stats.
 Target selection, auto-attack on a per-attacker swing timer, melee and
 ranged basic attacks (range + line of sight), damage formula hook, threat
-table per NPC, death, respawn rules for players (at spawn point, config),
+table per NPC, death, respawn of players (at the config's place, or where a
+`respawnAt` rule says),
 combat state (in/out of combat). UI: target frame, health bars, floating
 damage numbers.
 

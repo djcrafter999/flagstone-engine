@@ -55,6 +55,7 @@ export const lighting = defineClient(lightingModule, (ctx): LightingClientApi =>
       const amb = ambient();
       if (amb === 0xffffff) return { ambient: amb };
       const lights: EffectLight[] = [];
+      const still = ctx.reducedMotion();
       const add = (
         x: number,
         y: number,
@@ -65,7 +66,8 @@ export const lighting = defineClient(lightingModule, (ctx): LightingClientApi =>
         if (l.intensity <= 0 || l.radius <= 0) return;
         const b = frame.bounds;
         if (x + l.radius < b.x0 || x - l.radius > b.x1 || y + l.radius < b.y0 || y - l.radius > b.y1) return;
-        const flicker = l.flicker > 0 ? 1 - l.flicker * wobble(seed, frame.serverMs) : 1;
+        // With less motion a flickering light burns steadily at its middle brightness.
+        const flicker = l.flicker > 0 ? 1 - l.flicker * (still ? 0.5 : wobble(seed, frame.serverMs)) : 1;
         lights.push({
           x,
           y,

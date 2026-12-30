@@ -24,7 +24,8 @@ export const UI_STYLE = `
   display: flex;
   flex-direction: column;
   gap: 10px;
-  min-width: 280px;
+  min-width: min(280px, calc(100vw - 36px));
+  max-width: calc(100vw - 36px);
   padding: 18px;
   background: var(--tw-ui-bg);
   border-radius: var(--tw-ui-radius);
@@ -33,6 +34,8 @@ export const UI_STYLE = `
 .tw-ui-panel h1 { margin: 0 0 4px; font-size: 1.3em; }
 .tw-ui-panel label { display: flex; flex-direction: column; gap: 4px; }
 .tw-ui-panel input, .tw-ui-panel button { font: inherit; padding: 6px 10px; border-radius: 4px; }
+/* Safari zooms the page in on a field with smaller text. */
+@media (pointer: coarse) { .tw-ui-panel input { font-size: max(16px, 1em); } }
 .tw-ui-panel button { border: 0; background: var(--tw-ui-accent, #4a68d8); color: #fff; cursor: pointer; }
 .tw-ui-panel button:disabled { opacity: 0.5; cursor: default; }
 .tw-ui-panel button.tw-ui-link { background: none; color: var(--tw-ui-accent, #6a8cff); padding: 0; }

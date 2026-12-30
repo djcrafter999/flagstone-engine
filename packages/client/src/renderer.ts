@@ -63,6 +63,10 @@ export interface SpriteState {
   readonly isSelf?: boolean;
   /** Name tag colour (CSS colour); overrides the self/other default. */
   readonly labelColor?: string;
+  /** Moves the name tag up (positive) or down, in screen pixels at every zoom. */
+  readonly labelOffset?: number;
+  /** What the name tag stands on: the drawn figure and its bars (default), or the top edge of the tile. */
+  readonly labelFrom?: 'figure' | 'tile';
   /** Small bars above the sprite, top to bottom (health, mana...). `value` is 0..1. */
   readonly bars?: readonly { readonly value: number; readonly color: string }[];
   /** Draws a ring under the sprite in this colour (the selected target). */
@@ -94,6 +98,19 @@ export interface Marker {
   readonly label?: string;
 }
 
+/** How a renderer draws text on the map. Sizes are in screen pixels at every zoom. */
+export interface MapText {
+  /** Names over characters and items. */
+  readonly names: number;
+  /** Text that rises and fades (`Renderer.floatText`). */
+  readonly floating: number;
+  /**
+   * What is drawn above the darkness overlay and the screen effects: nothing; `own`: floating text and the tags
+   * (name, bars, ring) of the player and of highlighted entities; `all`: every tag.
+   */
+  readonly aboveDark: 'none' | 'own' | 'all';
+}
+
 /** What the client draws with. `renderer-pixi` is the implementation; tests can give their own. */
 export interface Renderer {
   /** Creates the canvas inside `container`. */
@@ -117,6 +134,13 @@ export interface Renderer {
    * and sprites) and overhead passes. Floors above `highest` are hidden.
    */
   setVisibleFloors(highest: number): void;
+  /** Sets how names and floating text are drawn, before anything is drawn. A renderer without it keeps its own. */
+  setMapText?(text: MapText): void;
+  /**
+   * With true, tile animations stay on their first frame and floating text fades where it stands. Can change at any
+   * time. A renderer without it always draws them moving.
+   */
+  setReducedMotion?(on: boolean): void;
   /** Adds or updates a sprite. Draw order on its floor is by y (bottom edge), then id. */
   setSprite(id: number, state: SpriteState): void;
   removeSprite(id: number): void;

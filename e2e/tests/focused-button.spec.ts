@@ -53,7 +53,11 @@ test('Enter and Space press the focused button and leave the bindings alone', as
   await page.keyboard.press('KeyI');
   await expect(bag).toBeHidden();
 
+  // The bag gave the focus back to the link it was opened from.
+  await expect(link).toBeFocused();
+
   // With nothing focused the bindings run.
+  await link.evaluate((el) => el.blur());
   await page.keyboard.press('Space');
   await expect(body).toHaveAttribute('data-space', '1');
 
@@ -65,4 +69,15 @@ test('Enter and Space press the focused button and leave the bindings alone', as
   await expect(body).toHaveAttribute('data-space', '2');
   await page.keyboard.press('Enter');
   await expect(chat).toBeFocused();
+});
+
+test("a module opens another module's window", async ({ page }) => {
+  await page.goto(`${game.url()}/?name=opener`);
+  await expect(app(page)).toHaveAttribute('data-state', 'playing', { timeout: 30_000 });
+  const log = page.locator('[data-panel="quests:log"]');
+  await expect(log).toBeHidden();
+  await page.keyboard.press('F8');
+  await expect(log).toBeVisible();
+  // A HUD element is no window.
+  await expect(page.locator('body')).toHaveAttribute('data-opened', 'true,false');
 });

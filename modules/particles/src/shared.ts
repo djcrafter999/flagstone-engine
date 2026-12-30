@@ -61,6 +61,11 @@ export const ParticleDefSchema = z.strictObject({
   offset: z.strictObject({ x: z.number(), y: z.number() }).default({ x: 0, y: 0 }),
   /** Particles start anywhere in this area (tiles) around the offset. */
   area: z.strictObject({ w: z.number().min(0), h: z.number().min(0) }).default({ w: 0, h: 0 }),
+  /** Drawn also for players who ask their system for less motion; mark effects that tell something. */
+  essential: z
+    .boolean()
+    .default(false)
+    .describe('Drawn also for players who ask their system for less motion. For effects that tell something.'),
   /** Bursts on broadcast events. */
   on: z.array(CueSchema).default([]).describe('Bursts on broadcast events.'),
 });

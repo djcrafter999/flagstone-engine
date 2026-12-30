@@ -39,7 +39,7 @@ Definitions come from `@flagstone-engine/npc/shared`.
 | `speedMs` | 400 | Time to walk one tile. |
 | `faction` | `monsters` | See factions below. |
 | `attackable` | true | Whether players may attack it. |
-| `level`, `attributes`, `bonus` | 1 | Passed to `stats.init` (with stats). |
+| `level`, `attributes`, `bonus` | 1 | Passed to `stats.init` (with stats). `bonus` raises resource maxima (`health`) only; for a stronger attack set `attributes` or `level`. `flagstone validate` warns (TW1080) about names that stats does not know. |
 | `xp` | 0 | XP for every player who damaged it, on death (with stats). |
 | `attack` | `{}` | `{ range?, swingMs? }` for its basic attack (with combat). |
 | `loot` | none | Loot table, owned by the players who damaged it (with inventory). |

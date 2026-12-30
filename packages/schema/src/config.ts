@@ -31,6 +31,42 @@ export const GameConfigSchema = z.strictObject({
     .describe(
       'Fewest tiles a screen shows across and down. The browser picks the largest whole zoom that still shows both, and never less than 1, so a small window can show fewer.',
     ),
+  /** Text drawn on the map: its size, in screen pixels at every zoom, and whether darkness covers it. */
+  mapText: z
+    .strictObject({
+      names: z.number().int().min(6).max(48).default(10).describe('Size of the names over characters and items.'),
+      floating: z
+        .number()
+        .int()
+        .min(6)
+        .max(48)
+        .default(11)
+        .describe('Size of text that rises and fades: damage, speech, "Level 2!".'),
+      aboveDark: z
+        .enum(['none', 'own', 'all'])
+        .default('none')
+        .describe(
+          'What is drawn above darkness and weather: nothing; `own`: the name of the player, the name, bars and ring of the target, and floating text; `all`: every name, which gives away who stands in the dark.',
+        ),
+    })
+    .prefault({})
+    .describe(
+      'Text drawn on the map: its size, in screen pixels at every zoom, and whether darkness covers it. Larger names overlap more in crowds.',
+    ),
+  /** When the page shows a row of buttons, one for each window that has a key. */
+  windowButtons: z
+    .enum(['touch', 'always', 'never'])
+    .default('touch')
+    .describe(
+      'When the page shows a row of buttons, one for each window that has a key: on touch screens, always or never.',
+    ),
+  /** Size of the text in windows and HUD elements, 1 to 1.5 times the normal 9 to 14 px. */
+  uiTextScale: z
+    .number()
+    .min(1)
+    .max(1.5)
+    .default(1)
+    .describe('Size of the text in windows and HUD elements, 1 to 1.5 times the normal 9 to 14 px.'),
   /** Whether players may step diagonally. */
   allowDiagonal: z.boolean().default(false).describe('Whether players may step diagonally.'),
   /** Hide floors above a player standing under them. */

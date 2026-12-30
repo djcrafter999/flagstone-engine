@@ -131,12 +131,27 @@ export interface CodeInfo {
 ```
 
 ```ts
+export interface ContentCheck {
+    readonly type: string;
+    readonly check: (value: unknown, id: string) => readonly ContentFinding[];
+}
+```
+
+```ts
 export interface ContentEntry {
     readonly id: string;
     readonly value: unknown;
     readonly raw: unknown;
     readonly file: string;
     readonly path: string;
+}
+```
+
+```ts
+export interface ContentFinding {
+    readonly path: string;
+    readonly message: string;
+    readonly fix: string;
 }
 ```
 
@@ -276,6 +291,21 @@ export declare const GameConfigSchema: z.ZodObject<{
         across: z.ZodDefault<z.ZodNumber>;
         down: z.ZodDefault<z.ZodNumber>;
     }, z.core.$strict>>;
+    mapText: z.ZodPrefault<z.ZodObject<{
+        names: z.ZodDefault<z.ZodNumber>;
+        floating: z.ZodDefault<z.ZodNumber>;
+        aboveDark: z.ZodDefault<z.ZodEnum<{
+            all: "all";
+            none: "none";
+            own: "own";
+        }>>;
+    }, z.core.$strict>>;
+    windowButtons: z.ZodDefault<z.ZodEnum<{
+        always: "always";
+        never: "never";
+        touch: "touch";
+    }>>;
+    uiTextScale: z.ZodDefault<z.ZodNumber>;
     allowDiagonal: z.ZodDefault<z.ZodBoolean>;
     roofHiding: z.ZodDefault<z.ZodBoolean>;
     startMap: z.ZodPipe<z.ZodString, z.ZodTransform<import("./ids.ts").Brand<string, "MapId">, string>>;
@@ -759,6 +789,7 @@ export interface ValidateOptions {
     readonly instancePolicies?: ReadonlySet<string>;
     readonly mapProperties?: Readonly<Record<string, z.ZodType>>;
     readonly tileProperties?: Readonly<Record<string, z.ZodType>>;
+    readonly contentChecks?: readonly ContentCheck[];
 }
 ```
 

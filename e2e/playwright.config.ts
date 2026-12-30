@@ -17,6 +17,9 @@ export default defineConfig({
   // Several tests drive a page for 20-30 s on a busy 2-core CI runner (about 3x slower than a
   // workstation); 30 s left no room, on main as well.
   timeout: process.env.CI !== undefined ? 60_000 : 30_000,
+  // The waits inside a test get the same slack: at 5 s, a wait that takes screenshots of a page
+  // gets only a few tries on such a runner.
+  expect: { timeout: process.env.CI !== undefined ? 15_000 : 5_000 },
   reporter: process.env.CI !== undefined ? [['list'], ['html', { open: 'never' }]] : 'list',
   // A failed test's report carries a screenshot of the page (the HTML report is a CI artifact).
   use: { baseURL: `http://127.0.0.1:${port}`, screenshot: 'only-on-failure' },

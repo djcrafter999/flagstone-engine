@@ -47,6 +47,9 @@ export interface CapturePlayer {
     say(text: string): Promise<void>;
     attribute(name: string): Promise<string | null>;
     panel(id: string): Promise<string | null>;
+    button(panelId: string, text: string, options?: {
+        readonly timeoutMs?: number;
+    }): Promise<void>;
 }
 ```
 

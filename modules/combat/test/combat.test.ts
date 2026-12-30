@@ -1,4 +1,4 @@
-import type { EntityId } from '@flagstone-engine/schema';
+import type { EntityId, MapId } from '@flagstone-engine/schema';
 import { Blocker, type MapInstance, Name, Position } from '@flagstone-engine/sim';
 import { stats } from '@flagstone-engine/stats';
 import { asciiGame, startGame } from '@flagstone-engine/testkit';
@@ -134,6 +134,126 @@ describe('combat', () => {
     await expect(game({ respawn: { resources: { hungre: 'keep' } } })).rejects.toThrow(
       /respawn.resources names 'hungre'.*Use one of: health/,
     );
+  });
+
+  describe('respawnAt', () => {
+    const TOWN = 'test:town' as MapId;
+    const CRYPT = 'test:crypt' as MapId;
+
+    /** A start room, a town, and a crypt with one copy per run. */
+    async function maps() {
+      const log: string[] = [];
+      const world = await startGame(
+        asciiGame(ROOM, {
+          config: {
+            modules: [stats, [combat, { respawn: { delayMs: 500 } }]],
+            server: { lingerMs: 0 },
+          },
+          maps: { town: { rows: ROOM }, crypt: { rows: ROOM, instancePolicy: 'run' }, cell: { rows: ['###', '###'] } },
+        }),
+        { log: (line) => log.push(line) },
+      );
+      const w = world.server.world;
+      w.instances.registerPolicy('run', () => 'run-7');
+      const c = world.server.modules.use('combat');
+      const bot = await world.bot('ada');
+      const me = bot.self().id as EntityId;
+      const at = () => {
+        const instance = w.instanceOf(me);
+        const p = instance?.entities.get(me, Position);
+        return [instance?.key, p?.x, p?.y, p?.floor];
+      };
+      const send = async (map: MapId, x: number, y: number) => {
+        w.instanceOf(me)?.requestTransfer(me, { map, x, y, floor: 0 });
+        await world.advance({ ticks: 1 });
+      };
+      const die = async () => {
+        c.damage(null, me, 1000);
+        expect(c.isDead(me)).toBe(true);
+        await world.advance({ seconds: 1 });
+        expect(c.isDead(me)).toBe(false);
+      };
+      return { world, c, bot, me, at, send, die, warnings: () => log.filter((l) => l.includes('respawnAt')) };
+    }
+
+    it('sends a player to a place on the map they died on or on another one', async () => {
+      const { world, c, bot, me, at, send, die, warnings } = await maps();
+      let place: ReturnType<Parameters<typeof c.respawnAt>[0]> = { x: 7, y: 3 };
+      const asked: unknown[] = [];
+      c.respawnAt(() => undefined);
+      c.respawnAt((entity) => {
+        asked.push([entity, ...at()]);
+        return place;
+      });
+      c.respawnAt(() => ({ x: 2, y: 2 }));
+      await bot.moveTo(3, 1);
+      const start = at()[0];
+      await die();
+      expect(asked).toEqual([[me, start, 3, 1, 0]]);
+      expect(at()).toEqual([start, 7, 3, 0]);
+      place = { map: TOWN, x: 5, y: 1 };
+      await die();
+      expect(at()).toEqual([`${TOWN}#shared`, 5, 1, 0]);
+      // Dying away from the config's map: once more on this one, then the next rule's place.
+      place = undefined;
+      await die();
+      expect(at()).toEqual([`${TOWN}#shared`, 2, 2, 0]);
+      // The browser's side saw the same.
+      await bot.waitFor(() => bot.mapId() === TOWN && bot.self().x === 2);
+      // In a private copy the player stays in that copy.
+      await send(CRYPT, 1, 1);
+      place = { x: 7, y: 1 };
+      await die();
+      expect(at()).toEqual([`${CRYPT}#run-7`, 7, 1, 0]);
+      // Another map's policy picks the copy.
+      await send(TOWN, 1, 1);
+      place = { map: CRYPT, x: 6, y: 3 };
+      await die();
+      expect(at()).toEqual([`${CRYPT}#run-7`, 6, 3, 0]);
+      expect(warnings()).toEqual([]);
+      world.close();
+    });
+
+    it('takes the nearest free tile when the place is taken', async () => {
+      const { world, c, at, die, warnings } = await maps();
+      c.respawnAt(() => ({ map: TOWN, x: 5, y: 1 }));
+      const town = world.server.world.instance(TOWN);
+      if (town === undefined) throw new Error('no town');
+      dummy(town, 5, 1);
+      await die();
+      const [key, x, y] = at();
+      expect(key).toBe(`${TOWN}#shared`);
+      expect(Math.abs(Number(x) - 5) + Math.abs(Number(y) - 1)).toBe(1);
+      expect(warnings()).toEqual([]);
+      world.close();
+    });
+
+    it("uses the config's place, and logs why, when a place cannot be used", async () => {
+      const { world, c, at, send, die, warnings } = await maps();
+      const start = at()[0];
+      const bad = [
+        { map: 'test:nowhere', x: 1, y: 1 },
+        { x: 1, y: 1, floor: 9 },
+        { map: 'test:cell', x: 1, y: 1 },
+        { x: 1.5, y: 1 },
+      ];
+      let place = bad[0];
+      c.respawnAt(() => place);
+      for (const b of bad) {
+        place = b;
+        await send(TOWN, 5, 3);
+        expect(at()[0]).toBe(`${TOWN}#shared`);
+        await die();
+        expect(at()).toEqual([start, 1, 1, 0]);
+      }
+      expect(warnings().map((l) => /\((.*)\)/.exec(l)?.[1])).toEqual([
+        'unknown_map',
+        'no_free_tile',
+        'no_free_tile',
+        'x, y and floor must be whole numbers',
+      ]);
+      world.close();
+    });
   });
 
   it('keeps players from attacking players unless a rule allows it', async () => {

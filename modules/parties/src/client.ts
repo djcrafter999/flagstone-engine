@@ -1,5 +1,6 @@
 import type {} from '@flagstone-engine/chat/client';
-import { defineClient, type PanelHandle } from '@flagstone-engine/client';
+import { defineClient, type PanelHandle, textSize } from '@flagstone-engine/client';
+import type {} from '@flagstone-engine/stats/client';
 import {
   AnswerIntent,
   InviteIntent,
@@ -25,8 +26,7 @@ declare module '@flagstone-engine/client' {
   }
 }
 
-const BUTTON_CSS =
-  'background:#1a1d27;color:#dde;border:1px solid #445;border-radius:4px;padding:1px 6px;cursor:pointer;font-size:11px';
+const BUTTON_CSS = `background:#1a1d27;color:#dde;border:1px solid #445;border-radius:4px;padding:1px 6px;cursor:pointer;font-size:${textSize(11)}`;
 const REFUSED_COLOR = '#ff8a80';
 /** How long a refusal stays in the window. */
 const NOTE_MS = 6000;
@@ -48,6 +48,7 @@ export const parties = defineClient(partiesModule, (ctx): PartiesClientApi => {
   const chat = ctx.has('chat') ? ctx.use('chat') : undefined;
   // Without stats there is no level and no health to show.
   const hasStats = ctx.has('stats');
+  const showLevel = hasStats && ctx.use('stats').showLevel;
   // Without chat a refusal shows in the party window, or over the player while that is closed.
   let win: PanelHandle | undefined;
   let noteEl: HTMLElement | undefined;
@@ -91,6 +92,8 @@ export const parties = defineClient(partiesModule, (ctx): PartiesClientApi => {
     hud: true,
     position: 'top-left',
     mount(el) {
+      el.style.cssText = 'background:rgba(20,22,30,.75);border-radius:4px;padding:3px 6px';
+      el.hidden = true;
       let last = '';
       ctx.onFrame(() => {
         const party = current();
@@ -108,10 +111,10 @@ export const parties = defineClient(partiesModule, (ctx): PartiesClientApi => {
             .map((m) => {
               const row = document.createElement('div');
               row.dataset.member = m.name;
-              row.style.cssText = `width:150px;margin:2px 0;opacity:${m.near ? 1 : 0.55}`;
+              row.style.cssText = `width:150px;margin:2px 0;overflow-wrap:anywhere;opacity:${m.near ? 1 : 0.55}`;
               const label = document.createElement('div');
-              label.textContent = `${m.entity === party.leader ? '★ ' : ''}${m.name}${hasStats ? `  Lv ${m.level}` : ''}`;
-              label.style.cssText = 'font-size:11px';
+              label.textContent = `${m.entity === party.leader ? '★ ' : ''}${m.name}${showLevel ? `  Lv ${m.level}` : ''}`;
+              label.style.cssText = `font-size:${textSize(11)}`;
               row.append(label);
               if (!hasStats) return row;
               const bar = document.createElement('div');
@@ -135,6 +138,7 @@ export const parties = defineClient(partiesModule, (ctx): PartiesClientApi => {
     id: 'parties:invites',
     title: 'Party invitations',
     position: 'top-right',
+    quiet: true,
     mount(el) {
       let last = '';
       ctx.onFrame(() => {
@@ -145,7 +149,7 @@ export const parties = defineClient(partiesModule, (ctx): PartiesClientApi => {
           ...[...asks].map(([from, name]) => {
             const row = document.createElement('div');
             row.dataset.partyInvite = String(from);
-            row.style.cssText = 'display:flex;gap:6px;align-items:center';
+            row.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center';
             const text = document.createElement('span');
             text.textContent = `${name} invites you to a party.`;
             const answer = (accept: boolean) => {
@@ -221,9 +225,9 @@ export const parties = defineClient(partiesModule, (ctx): PartiesClientApi => {
         const leading = party.leader === ctx.self();
         const rows = party.members.map((m) => {
           const row = document.createElement('div');
-          row.style.cssText = 'display:flex;gap:4px;align-items:center;margin:2px 0';
+          row.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:2px 0';
           const label = document.createElement('span');
-          label.textContent = `${m.entity === party.leader ? '★ ' : ''}${m.name}${hasStats ? ` (Lv ${m.level})` : ''}`;
+          label.textContent = `${m.entity === party.leader ? '★ ' : ''}${m.name}${showLevel ? ` (Lv ${m.level})` : ''}`;
           label.style.flex = '1';
           row.append(label);
           if (leading && m.entity !== ctx.self())
@@ -235,7 +239,7 @@ export const parties = defineClient(partiesModule, (ctx): PartiesClientApi => {
         });
         const loot = document.createElement('div');
         loot.textContent = `Loot: ${party.loot === 'ffa' ? 'shared' : 'in turn'}.${chat === undefined ? '' : ' Chat: /p text.'}`;
-        loot.style.cssText = 'color:#99a;font-size:11px';
+        loot.style.cssText = `color:#99a;font-size:${textSize(11)}`;
         list.replaceChildren(
           ...rows,
           loot,

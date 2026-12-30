@@ -29,6 +29,7 @@ export interface ClientContext<M extends ModuleDef> {
     }>;
     on<S extends z.ZodType>(def: EventDef<S>, listener: (data: z.output<S>) => void): void;
     panel(def: PanelDef): PanelHandle;
+    openPanel(id: string): boolean;
     bind(code: string, label: string, handler: () => void, release?: () => void): void;
     pointerTile(): {
         x: number;
@@ -40,6 +41,7 @@ export interface ClientContext<M extends ModuleDef> {
         readonly y: number;
     }[], color?: string): void;
     decorate(decorator: (entity: EntityView) => Decoration | undefined): void;
+    readonly mapText: MapText;
     floatText(at: number | {
         x: number;
         y: number;
@@ -51,6 +53,16 @@ export interface ClientContext<M extends ModuleDef> {
         y: number;
         floor: number;
     }, button: 'primary' | 'secondary') => boolean): void;
+    canStep(rule: (from: {
+        readonly x: number;
+        readonly y: number;
+        readonly floor: number;
+    }, to: {
+        readonly x: number;
+        readonly y: number;
+        readonly floor: number;
+    }) => boolean): void;
+    holdWalking(options?: WalkHoldOptions): () => void;
     onFrame(handler: (nowMs: number) => void): void;
     effect(layer: EffectLayerDef): void;
     map(): ClientMapInfo | null;
@@ -64,6 +76,7 @@ export interface ClientContext<M extends ModuleDef> {
     } | undefined;
     tilesWith(key: string): readonly TileWithProperty[];
     log(line: string): void;
+    reducedMotion(): boolean;
     icon(spriteId: string, animation?: string, size?: number): HTMLCanvasElement;
 }
 ```
@@ -116,6 +129,9 @@ export interface Decoration {
         readonly color: string;
     }[];
     readonly labelColor?: string;
+    readonly label?: string;
+    readonly labelOffset?: number;
+    readonly labelFrom?: 'figure' | 'tile';
     readonly highlight?: string;
 }
 ```
@@ -274,8 +290,7 @@ export declare class GameClient {
     private readonly renderer;
     private readonly container;
     private readonly status;
-    private readonly held;
-    private tapped;
+    private readonly walkKeys;
     private readonly steps;
     private readonly drawn;
     private seq;
@@ -313,6 +328,7 @@ export declare class GameClient {
     private readonly decorators;
     private readonly clickHandlers;
     private readonly tileClickHandlers;
+    private readonly stepRules;
     private readonly frameHandlers;
     private readonly effectLayers;
     private readonly mapListeners;
@@ -330,6 +346,7 @@ export declare class GameClient {
     private readonly pending;
     private readonly pendingCommands;
     private lastFrameAt;
+    private readonly lessMotion;
     constructor(container: HTMLElement, renderer: Renderer);
     start(options: StartClientOptions): Promise<void>;
     frameStats(): FrameStats;
@@ -358,12 +375,16 @@ export declare class GameClient {
     private bindInput;
     private handleKeys;
     private selfTile;
+    private nextStepFrom;
+    private mayStep;
     private canPredictOnto;
     private predictStep;
+    private selfMovement;
+    private firstStep;
     private predictPath;
     private stepMs;
     private moveCostAt;
-    private releaseKeys;
+    private cancelQueuedStep;
     private predictionGraceMs;
     private clickTile;
     private clickEntity;
@@ -398,6 +419,7 @@ export interface HeadlessOptions {
     readonly modules: readonly unknown[];
     readonly only?: readonly string[];
     readonly log?: (line: string) => void;
+    readonly reducedMotion?: boolean;
 }
 ```
 
@@ -417,6 +439,14 @@ export interface LobbyListener {
     error?(code: string, message: string): void;
     playing?(): void;
     closed?(code: string, message: string): void;
+}
+```
+
+```ts
+export interface MapText {
+    readonly names: number;
+    readonly floating: number;
+    readonly aboveDark: 'none' | 'own' | 'all';
 }
 ```
 
@@ -445,6 +475,8 @@ export interface PanelDef {
     readonly key?: string;
     readonly position?: PanelPosition;
     readonly open?: boolean;
+    readonly quiet?: boolean;
+    onKey?(code: string): boolean;
     mount(el: HTMLElement): undefined | (() => void);
 }
 ```
@@ -464,19 +496,34 @@ export declare class PanelHost {
     readonly root: HTMLElement;
     private readonly docks;
     private readonly byKey;
+    private readonly windows;
+    private readonly buttonRow;
+    private readonly buttons;
     private readonly opened;
+    private readonly focus;
+    private readonly defs;
     private readonly cleanups;
     private readonly resized;
     private readonly status;
-    constructor(container: HTMLElement, status?: HTMLElement);
+    constructor(container: HTMLElement, status?: HTMLElement, options?: PanelHostOptions);
     private dock;
     private hudOf;
     private layout;
     private show;
     add(def: PanelDef): PanelHandle;
+    private addButton;
+    open(id: string): boolean;
+    offerKey(code: string): boolean;
     key(code: string): boolean;
     closeNewest(): boolean;
     destroy(): void;
+}
+```
+
+```ts
+export interface PanelHostOptions {
+    readonly windowButtons?: 'touch' | 'always' | 'never';
+    readonly uiTextScale?: number;
 }
 ```
 
@@ -514,6 +561,8 @@ export interface Renderer {
     setChunk(chunk: RendererChunk): void;
     removeChunk(floor: number, cx: number, cy: number): void;
     setVisibleFloors(highest: number): void;
+    setMapText?(text: MapText): void;
+    setReducedMotion?(on: boolean): void;
     setSprite(id: number, state: SpriteState): void;
     removeSprite(id: number): void;
     floatText(text: FloatingText, nowMs: number): void;
@@ -606,6 +655,8 @@ export interface SpriteState {
     readonly label?: string;
     readonly isSelf?: boolean;
     readonly labelColor?: string;
+    readonly labelOffset?: number;
+    readonly labelFrom?: 'figure' | 'tile';
     readonly bars?: readonly {
         readonly value: number;
         readonly color: string;
@@ -682,6 +733,12 @@ export interface ViewTransform {
 ```
 
 ```ts
+export interface WalkHoldOptions {
+    readonly resume?: 'walk' | 'press';
+}
+```
+
+```ts
 export declare function anchorPixels(frameSize: number, anchor: number): number;
 ```
 
@@ -714,7 +771,7 @@ export declare function fitZoom(viewWidth: number, viewHeight: number, tileSize:
 ```
 
 ```ts
-export declare function frameAt(animation: AnimationDef, elapsedMs: number): number;
+export declare function frameAt(animation: AnimationDef, elapsedMs: number, still?: boolean): number;
 ```
 
 ```ts
@@ -797,6 +854,10 @@ export declare function startClient(options: StartClientOptions): Promise<GameCl
 
 ```ts
 export declare function stepLeadMs(stepMs: number, tickMs: number, roundTripMs: number): number;
+```
+
+```ts
+export declare function textSize(px: number): string;
 ```
 
 ```ts

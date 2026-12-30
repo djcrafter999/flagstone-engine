@@ -32,7 +32,8 @@ Definitions come from `@flagstone-engine/quests/shared`.
   "requires": { "level": 1, "quests": [], "flags": [] },
   "rewards": { "xp": 40, "currency": 15, "items": [{ "item": "starter:potion", "count": 2 }], "flags": {} },
   "autoComplete": false,
-  "repeatable": false
+  "repeatable": false,
+  "tracker": true
 }
 ```
 
@@ -51,7 +52,9 @@ gives the rewards. With `autoComplete` it completes as soon as it is ready.
 | `custom` | name, `count`, `text` | `quests.progress(entity, 'custom', name)` from a script. |
 
 Every objective takes `text` to replace the generated log line ("Kill
-Rat"). `onStart` and `onComplete` name scripts run with `{ entity, quest }`.
+Rat"). `tracker` says when the tracker on the screen lists the active quest:
+`true` (default) always, `false` never, or a list of maps such as
+`["mygame:cave"]` only there. The quest log always has it. `onStart` and `onComplete` name scripts run with `{ entity, quest }`.
 
 ## States
 
@@ -92,7 +95,8 @@ interface QuestsApi {
 
 ## UI
 
-A tracker (top right) with the active quests' current objectives, and the
+A tracker (top right) with the active quests' current objectives (see
+`tracker` above), and the
 quest log (`L`) with descriptions, an Abandon button and completed quests.
 
 ## Admin commands

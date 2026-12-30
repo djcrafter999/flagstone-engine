@@ -6,6 +6,127 @@ come with upgrade notes.
 
 ## Unreleased
 
+## 1.6.0 - 2026-12-30
+
+- Fixed (`npc`): `flagstone validate` said nothing about an NPC's `bonus` or
+  `attributes` with a name the stats module does not know, such as
+  `"bonus": { "attack": 3 }`, which does nothing. It now warns (TW1080). The
+  game loads and plays as before. **Upgrading:** for a stronger attack set
+  `attributes` or `level`; remove the names it warns about.
+- Added: `contentChecks` in `defineModule` lets a module warn about content
+  values that depend on another module's config.
+- Fixed (`cli`): `map render --out` makes the folder of the picture when it
+  does not exist, instead of failing with a stack trace.
+- Fixed: the `teleport` command answered that it worked when the map's instance
+  policy turned the character away, or when the floor had no free tile. It now
+  fails and says why, and `screenshot --at` stops with TWC024 instead of
+  saving a picture of the wrong map.
+- Added: on touch screens a row of buttons at the top of the page opens and
+  closes each window that has a key: bag, equipment, skills, quests, party,
+  guild, build, sound and a game's own. `windowButtons` in
+  `flagstone.config.ts` is `'touch'` (default), `'always'` or `'never'`.
+  **Upgrading:** a game with its own buttons for touch can set `'never'`.
+- Added: `ctx.openPanel(id)` in a module's client part opens any window by its
+  panel ID, also another module's (`quests:log`).
+- Changed: on touch screens a window's x is 44 px square, and the login page's
+  fields have 16 px text, so Safari does not zoom in on them. The login panel
+  fits pages narrower than 316 px.
+- Added: a window that opens takes the keyboard focus and gives it back when it
+  closes, and a redraw keeps the focus on the same button (after a purchase, for
+  example). Walking keys work as before, and nothing happens to a player who is
+  typing. Panels can set `quiet` (an invitation leaves the focus alone while the
+  player is in another window) and `onKey` (keys while the window is open).
+  **Upgrading:** a window of your own that rebuilds a list keeps the focus if
+  the buttons of each row have a `data-` attribute of their own. A window that
+  calls `focus()` when it opens goes on working.
+- Added (`dialogue`): 1 to 9, also on the number pad, choose an answer. While a
+  conversation is open they do not fire the hotbar.
+- Changed: a button with the keyboard focus is pressed once while Enter is held,
+  not again and again.
+- Added: `uiTextScale` in `flagstone.config.ts`, 1 (default) to 1.5, makes the
+  text in every engine window and HUD element larger. `flagstone new` starts a
+  game with 1.25. A module's own panels follow it where they inherit the size;
+  `textSize(px)` and the style variable `--tw-text-scale` are for the rest.
+- Changed (`pvp`, `parties`): the zone line and the party list have a dark
+  background, so they can be read over grass and roads. **Upgrading:** a game
+  with a stand-in style for this can drop it.
+- Changed (`chat`): tabs that do not fit beside each other go on a second line.
+- Fixed: on a narrow page the chat covered an open bag. Windows are now drawn
+  above the HUD.
+- Added (`stats`): `showLevel: false` in the module's config leaves levels and
+  XP out of what players see: the character frame, the level-up text, combat's
+  target frame and the party windows. Levels still count. The default, `true`,
+  looks as before. In a client module, `ctx.use('stats').showLevel` tells which.
+- Added (`skills`): a status with `showTime: false` in its content file has no
+  seconds on its icon, for one that lasts until something takes it away.
+- Added (`client`): a module's browser part can keep the player in place
+  without a shaking picture. `ctx.canStep((from, to) => boolean)` is asked
+  before a step from a key or a click is sent and drawn, and
+  `ctx.holdWalking({ resume })` stops walking until the function it returns is
+  called; `resume` says whether a key that is still down then walks on
+  (`walk`, the default) or must be pressed again (`press`). Keep the guard on
+  the server. **Upgrading:** a game that kept walking keys from the engine
+  itself can use these instead.
+- Fixed (`skills`, `combat`): with a walking key held, a player with a status
+  that prevents moving, or a dead one, was drawn stepping off its tile and
+  back again and again.
+- Fixed (`client`): letting go of one of two keys for the same direction, such
+  as W and the up arrow, stopped the walk for a moment.
+- Added (`combat`): `respawnAt(rule)` picks where a player comes back, such as
+  a graveyard, a bed or a dungeon's entrance, on the map they died on or on
+  another one. Without a rule the config's `respawn` place is used, as before.
+- Added: `mapText: { names, floating }` in `flagstone.config.ts`, the size of
+  names and floating text on the map in screen pixels. The defaults are the
+  sizes of earlier versions, 10 and 11; new games start with 12 and 13. Module
+  client parts read it as `ctx.mapText`, and a renderer gets it through the
+  optional `setMapText`.
+- Added: a `Decoration` can replace or hide a name tag (`label`, empty hides
+  it) and move it (`labelOffset`, `labelFrom`). Chat, trade and saves keep the
+  real name.
+- Fixed (`inventory`): the names of items on one tile were printed over each
+  other. They now stack upwards, the one a click picks up first at the bottom:
+  at most four, then "+3 more". An item that lies alone looks as before.
+- Added (`testkit`, `bots`): test bots with network delay.
+  `world.bot(name, { delayTicks: 2 })` holds everything a bot sends and gets
+  for 2 ticks each way, the same in every run; `connectBot(url, { name,
+  delayMs: 100 })` does it in real time. `delayTransport` wraps a connection
+  with a delay of your own. `world.bot`'s options have a name,
+  `WorldBotOptions`.
+- Added (`cli`): `c.player.button(panelId, text)` in a capture script clicks
+  the first button in an open window whose text contains `text`, so a capture
+  can buy, answer in a dialogue or build. Without such a button the capture
+  fails and lists the buttons there are.
+- Added (`quests`): `tracker` in a quest's content file says when the tracker
+  lists it: `true` (default), `false`, or a list of maps to show it on. The
+  quest log always has it.
+- Docs: a warning that players can read all of `flagstone.config.ts`, a
+  module's `shared.ts` and `client.ts`, map `properties` and most content,
+  because they are in the browser's files. The security page lists what is
+  public and what stays on the server, and new games say it in their config
+  and `AUTHORING.md`.
+- Added: `mapText.aboveDark` draws text above darkness and weather. `own` is
+  for the player's name, the target's name, bars and ring, and floating text;
+  `all` is for every name, which shows who stands in the dark. The default is
+  `none`, as before; new games start with `own`. Names under a roof and on
+  hidden floors stay hidden.
+- Added: the game follows the system's setting for less motion
+  (`prefers-reduced-motion`), also while the page is open. For players who
+  have it on there are no particles, weather and lights stand still, looping
+  sprites and tiles stay on their first frame, and floating text fades in
+  place. Everybody else sees the game as before. A particle effect with
+  `essential: true` is always drawn, and `ctx.reducedMotion()` tells a game's
+  own effects. A renderer gets it through the optional `setReducedMotion`.
+  **Upgrading:** mark particles that tell the player something as `essential`.
+- Fixed (`client`): a HUD element with a class of its own next to `tw-hud` was
+  passed over when windows and the chat were placed, so windows covered it, and
+  on a narrow page the chat did too. A window with a class of its own next to
+  `tw-window` did not take the focus, and Escape did not close it.
+  **Upgrading from 1.4 or older:** since 1.5.0 a window ends above the HUD
+  elements under it and scrolls. Look at your own long windows on a small page:
+  buttons at their end may need `position: sticky; bottom: -6px` and a
+  background to stay in sight, and a height limit of your own inside the window
+  can go.
+
 ## 1.5.0 - 2026-12-30
 
 - Fixed: the browser tab and the login page's heading show the game's `name`

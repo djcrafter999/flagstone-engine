@@ -37,6 +37,7 @@ Definitions come from `@flagstone-engine/particles/shared`.
 | `soft` | false | A soft round glow instead of a square. |
 | `sprite` | none | `{ id, frames }`: draw sprite frames over the life (`size` scales them). |
 | `offset`, `area` | `{x:0,y:0}`, `{w:0,h:0}` | Start point from the tile centre, and an area around it (tiles). |
+| `essential` | false | Also drawn for players who ask their system for less motion; the others are left out for them. |
 | `on` | `[]` | Cues: `{ event, at = 'entity', when? }` bursts on a broadcast event. |
 
 A cue's `at` names the event field holding an entity ID or a tile

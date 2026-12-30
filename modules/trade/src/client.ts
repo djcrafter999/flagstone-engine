@@ -1,4 +1,4 @@
-import { defineClient } from '@flagstone-engine/client';
+import { defineClient, textSize } from '@flagstone-engine/client';
 import type {} from '@flagstone-engine/inventory/client';
 import { Bag } from '@flagstone-engine/inventory/shared';
 import {
@@ -81,6 +81,7 @@ export const trade = defineClient(tradeModule, (ctx): TradeClientApi => {
     id: 'trade:requests',
     title: 'Trade requests',
     position: 'top-right',
+    quiet: true,
     mount(el) {
       let last = '';
       ctx.onFrame(() => {
@@ -93,7 +94,7 @@ export const trade = defineClient(tradeModule, (ctx): TradeClientApi => {
         el.replaceChildren(
           ...[...asks].map(([from, name]) => {
             const row = document.createElement('div');
-            row.style.cssText = 'display:flex;gap:6px;align-items:center';
+            row.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center';
             row.dataset.tradeRequest = String(from);
             const text = document.createElement('span');
             text.textContent = `${name} wants to trade.`;
@@ -228,7 +229,7 @@ export const trade = defineClient(tradeModule, (ctx): TradeClientApi => {
           t.stage === 'offer'
             ? 'Drag items from your bag into your side. Both press Ready, then both Confirm.'
             : 'Both are ready. Check their offer and Confirm.';
-        hint.style.cssText = 'color:#99a;font-size:11px;margin-bottom:4px';
+        hint.style.cssText = `color:#99a;font-size:${textSize(11)};margin-bottom:4px`;
         const sides = document.createElement('div');
         sides.style.cssText = 'display:flex;gap:6px';
         sides.append(sideView('You give', t.mine, true), sideView(`${t.partnerName} gives`, t.theirs, false));

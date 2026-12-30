@@ -35,9 +35,13 @@ async function game(properties?: Record<string, unknown>) {
 }
 
 /** A headless client part fed with what a bot received. */
-function clientOf(world: TestWorld, received: readonly Parameters<ReturnType<typeof headlessClient>['receive']>[0][]) {
+function clientOf(
+  world: TestWorld,
+  received: readonly Parameters<ReturnType<typeof headlessClient>['receive']>[0][],
+  reducedMotion = false,
+) {
   const content = clientContent(world.server.project, 0, world.server.modules.contentTypes);
-  const client = headlessClient({ content, modules: [[lightingClient, CONFIG]] });
+  const client = headlessClient({ content, modules: [[lightingClient, CONFIG]], reducedMotion });
   for (const m of received) client.receive(m);
   return client;
 }
@@ -145,6 +149,25 @@ describe('lighting module', () => {
     await cave.advance({ ticks: 2 });
     expect(clientOf(cave, bob.received).effects(frame()).light?.ambient).toBe(0x101010);
     cave.close();
+  });
+
+  it('flickers, but burns steadily with less motion', async () => {
+    const world = await game({ lighting: { ambient: '#101010' } });
+    const ada = await world.bot('ada');
+    world.server.modules.use('lighting').setLight(ada.self().id, { radius: 2, flicker: 0.5 });
+    await world.advance({ ticks: 2 });
+    const seen = (reducedMotion: boolean) => {
+      const client = clientOf(world, ada.received, reducedMotion);
+      return new Set(
+        [0, 150, 300, 450].map((ms) => {
+          client.setClock(100_000 + ms);
+          return client.effects(frame()).light?.lights.find((l) => l.x === 1.5)?.intensity;
+        }),
+      );
+    };
+    expect(seen(false).size).toBe(4);
+    expect(seen(true)).toEqual(new Set([0.75]));
+    world.close();
   });
 
   it('validates the map property and tile property', async () => {

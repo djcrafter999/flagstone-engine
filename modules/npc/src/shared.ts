@@ -1,4 +1,4 @@
-import { type EntityId, ref, scriptRef } from '@flagstone-engine/schema';
+import { type ContentFinding, type EntityId, ref, scriptRef } from '@flagstone-engine/schema';
 import { defineComponent, defineEvent, defineModule, type MapInstance } from '@flagstone-engine/sim';
 import { z } from 'zod';
 
@@ -52,8 +52,11 @@ export const NpcSchema = z.strictObject({
   level: z.number().int().min(1).default(1).describe('With stats.'),
   /** Attribute values (with stats). */
   attributes: z.record(z.string(), z.number()).optional().describe('Attribute values (with stats).'),
-  /** Extra resource maxima, e.g. `{ "health": 40 }`. */
-  bonus: z.record(z.string(), z.number()).optional().describe('Extra resource maxima, e.g. `{ "health": 40 }`.'),
+  /** Extra resource maxima, e.g. `{ "health": 40 }`; other names have no effect. */
+  bonus: z
+    .record(z.string(), z.number())
+    .optional()
+    .describe('Extra resource maxima, e.g. `{ "health": 40 }`; other names have no effect.'),
   /** XP each player who damaged it gets when it dies. */
   xp: z.number().int().min(0).default(0).describe('XP each player who damaged it gets when it dies.'),
   /** With combat: basic attack reach and speed. */
@@ -153,6 +156,32 @@ export const NpcKilled = defineEvent({
   broadcast: false,
 });
 
+/** What the check below reads of the stats module's config. */
+const StatNames = z.object({ attributes: z.array(z.string()), resources: z.record(z.string(), z.unknown()) });
+
+/** `attributes` and `bonus` name things the stats module's config defines; any other name is ignored. */
+function unusedStats(value: unknown, statsConfig: unknown): ContentFinding[] {
+  const npc = NpcSchema.safeParse(value);
+  const stats = StatNames.safeParse(statsConfig);
+  if (!npc.success || !stats.success) return [];
+  const resources = Object.keys(stats.data.resources);
+  const { attributes } = stats.data;
+  const unknown = (given: Readonly<Record<string, number>> | undefined, known: readonly string[]): string[] =>
+    Object.keys(given ?? {}).filter((name) => !known.includes(name));
+  return [
+    ...unknown(npc.data.bonus, resources).map((name) => ({
+      path: `/bonus/${name}`,
+      message: `bonus '${name}' has no effect: bonus raises the maximum of resources, and '${name}' is not one.`,
+      fix: `Use a resource (${resources.join(', ')}). For a stronger NPC set level or attributes (${attributes.join(', ')}).`,
+    })),
+    ...unknown(npc.data.attributes, attributes).map((name) => ({
+      path: `/attributes/${name}`,
+      message: `attribute '${name}' has no effect: the stats module has no attribute of that name.`,
+      fix: `Use one of its attributes (${attributes.join(', ')}), or add '${name}' to them in the stats config.`,
+    })),
+  ];
+}
+
 /** The npc module's definition, shared by its server and browser parts. */
 export const npcModule = defineModule({
   id: 'npc',
@@ -161,6 +190,7 @@ export const npcModule = defineModule({
   configSchema: NpcConfigSchema,
   components: { NpcTag },
   contentTypes: { npcs: NpcSchema },
+  contentChecks: { npcs: (npc, game) => unusedStats(npc, game.moduleConfig('stats')) },
   entityTypes: { npc_spawner: SpawnerSchema },
   events: { NpcSpawned, NpcKilled },
 });

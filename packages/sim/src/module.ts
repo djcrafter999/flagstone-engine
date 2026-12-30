@@ -1,4 +1,10 @@
-import { CORE_ENTITY_TYPES, type Problem, type ValidateOptions } from '@flagstone-engine/schema';
+import {
+  CORE_ENTITY_TYPES,
+  type ContentCheck,
+  type ContentFinding,
+  type Problem,
+  type ValidateOptions,
+} from '@flagstone-engine/schema';
 import type { z } from 'zod';
 import type { ComponentDef } from './components.ts';
 import type { EventDef } from './events.ts';
@@ -50,6 +56,21 @@ export interface ModuleSpec {
   readonly mapProperties?: Readonly<Record<string, z.ZodType>>;
   /** Keys of a tileset tile's `properties` this module owns (a torch tile's `light`), each with a schema. */
   readonly tileProperties?: Readonly<Record<string, z.ZodType>>;
+  /**
+   * Checks content of this module's types, by type, for what a schema
+   * cannot know: values that depend on another module's config. What a
+   * check returns is a warning (TW1080) in `validate` and the editor.
+   * `value` is parsed by the type's schema.
+   */
+  readonly contentChecks?: Readonly<
+    Record<string, (value: unknown, game: ContentCheckContext) => readonly ContentFinding[]>
+  >;
+}
+
+/** What a module's content check can ask about the game. */
+export interface ContentCheckContext {
+  /** The parsed config of an enabled module; undefined when it is not enabled. */
+  moduleConfig(id: string): unknown;
 }
 
 /** A module definition: the spec, with dependency lists filled in. */
@@ -126,6 +147,8 @@ export interface ResolveModulesResult<P> {
   readonly mapProperties: Readonly<Record<string, z.ZodType>>;
   /** Tile property keys of the enabled modules, with their schemas. */
   readonly tileProperties: Readonly<Record<string, z.ZodType>>;
+  /** Content checks of the enabled modules, ready to run. */
+  readonly contentChecks: readonly ContentCheck[];
 }
 
 const CORE_CONTENT = ['tilesets', 'sprites', 'maps', 'prefabs', 'scripts'];
@@ -289,6 +312,13 @@ export function resolveModules<P extends ModulePartLike>(
     for (const [name, schema] of Object.entries(f.def.tileProperties ?? {}))
       add('tile property', name, schema, tileProperties, []);
   }
+  const configs = new Map(ordered.map((f) => [f.def.id, f.config]));
+  const game: ContentCheckContext = { moduleConfig: (id) => configs.get(id) };
+  const contentChecks = ordered.flatMap((f) =>
+    Object.entries(f.def.contentChecks ?? {}).map(
+      ([type, check]): ContentCheck => ({ type, check: (value) => check(value, game) }),
+    ),
+  );
   return {
     modules: ordered.map(({ def, part, config }) => ({ def, part, config })),
     problems,
@@ -298,19 +328,21 @@ export function resolveModules<P extends ModulePartLike>(
     instancePolicies,
     mapProperties,
     tileProperties,
+    contentChecks,
   };
 }
 
 /**
  * What `validateProject` needs to know about the enabled modules: their
  * placed entity types (with the core's), content types, instance
- * policies and map and tile property schemas.
+ * policies, map and tile property schemas and content checks.
  */
 export function moduleValidateOptions(
   modules: Pick<
     ResolveModulesResult<unknown>,
     'entityTypes' | 'contentTypes' | 'instancePolicies' | 'mapProperties' | 'tileProperties'
-  >,
+  > &
+    Partial<Pick<ResolveModulesResult<unknown>, 'contentChecks'>>,
 ): ValidateOptions {
   return {
     entityTypes: { ...CORE_ENTITY_TYPES, ...modules.entityTypes },
@@ -318,5 +350,6 @@ export function moduleValidateOptions(
     instancePolicies: new Set(['shared', ...Object.keys(modules.instancePolicies)]),
     mapProperties: modules.mapProperties,
     tileProperties: modules.tileProperties,
+    contentChecks: modules.contentChecks ?? [],
   };
 }

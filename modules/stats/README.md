@@ -28,6 +28,7 @@ and the client part in browsers.
 | `resources` | health, mana | `name -> { base, perLevel, from: { attr: perPoint }, regenPerSecond, regenWhenEmpty, public, color }`. `public` resources show as bars over heads. |
 | `derived` | attack, defense | `name -> { base, perLevel, from }`. |
 | `maxLevel` | 50 | |
+| `showLevel` | true | Whether players see levels and XP (below). |
 | `xpCurve` | `level => round(100 * level^1.5)` | XP needed to go from `level` to the next. |
 
 Names of attributes, resources and derived stats must all differ, and
@@ -72,4 +73,12 @@ world; NPCs need `init`.
 
 A HUD frame (top left) with level, resource bars and an XP bar; bars over
 the heads of everyone with public resources; "Level N!" floating text.
-Client API: `ctx.use('stats').own()`.
+Client API: `ctx.use('stats').own()` and `showLevel`.
+
+For a game without levels, or one that keeps them to itself, set
+`showLevel: false`. The HUD frame then has the resource bars only, a
+level-up shows no text, and combat's target frame and the party windows
+leave the level out. Characters still gain XP and levels; `maxLevel: 1`
+stops that too. The numbers still reach the browser, so this is not a way
+to keep them secret. A game's own windows can follow the same setting with
+`ctx.use('stats').showLevel`.

@@ -82,6 +82,12 @@ await alice.waitFor(() => alice.see(rat.id) === undefined);
   `see`, `find(name)`, `entities`, `self`, `events`, `command`, and with
   the chat module `say(text, channel?, to?)` and `heard()`. Intent helpers
   return `{ok: true}` or `{ok: false, code}`.
+- Network delay: `world.bot('alice', { delayTicks: 2 })` in a scenario test
+  and `connectBot(server, { name: 'alice', delayMs: 100 })` in real time hold
+  everything the bot sends and gets for that long, each way. A test stays
+  deterministic, so it can check a parry window or who hits first when one
+  player is far away. `flagstone dev --lag-ms` counts the round trip instead:
+  `delayMs: 75` is like `--lag-ms 150`.
 
 ## Scenario tests
 
@@ -160,8 +166,12 @@ export const fight = capture(async (c) => {
 ```
 
 - `c.player` drives the browser with mouse and keys (`walkTo`, `click`,
-  `press`, `hold`, `say`, `attribute`, `panel`); bots are the other
-  players; `c.admin` runs admin commands.
+  `press`, `hold`, `say`, `attribute`, `panel`, `button`); bots are the
+  other players; `c.admin` runs admin commands.
+- `c.player.button('shops:window', 'Buy')` clicks the first button in an open
+  panel whose text contains the words: to buy, answer in a dialogue or build.
+  `c.player.panel(id)` gives the panel's text. Without such a button the
+  capture fails and lists the buttons there are.
 - GIFs are encoded in the CLI (one palette per clip, only changed pixels
   per frame); `--webm <file>` also saves a video of the whole run with
   Playwright's recorder (needs its ffmpeg).

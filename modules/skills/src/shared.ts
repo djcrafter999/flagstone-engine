@@ -157,6 +157,11 @@ export const StatusSchema = z.strictObject({
     .describe('What it stops: `move` (walking), `cast` (skills).'),
   /** Kept over a server restart with its time left (players). */
   persist: z.boolean().default(true).describe('Kept over a server restart with its time left (players).'),
+  /** Whether its icon shows the seconds left; false for one that lasts until something takes it away. */
+  showTime: z
+    .boolean()
+    .default(true)
+    .describe('Whether its icon shows the seconds left; false for one that lasts until something takes it away.'),
 });
 export type Status = z.output<typeof StatusSchema>;
 

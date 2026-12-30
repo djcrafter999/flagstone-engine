@@ -166,7 +166,7 @@ export async function screenshotCommand(args: readonly string[], io: Io): Promis
         return reportFailure(io, json, {
           code: 'TWC024',
           message: `Could not move ${name} to ${atText ?? ''}: ${reply.output}`,
-          fix: "Use a walkable tile on the map (`flagstone map ascii <map>`), and the game's dev server rather than --url.",
+          fix: "Use a walkable tile (`flagstone map ascii <map>`) of a map that lets the character in (its `instancePolicy`), and the game's dev server rather than --url.",
         });
       await app
         .and(page.locator(`[data-self="${x},${y}"]`))

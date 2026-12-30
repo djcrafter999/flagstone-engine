@@ -1,4 +1,4 @@
-import { defineClient } from '@flagstone-engine/client';
+import { defineClient, textSize } from '@flagstone-engine/client';
 import { Name } from '@flagstone-engine/sim';
 import {
   AnswerIntent,
@@ -24,8 +24,7 @@ declare module '@flagstone-engine/client' {
   }
 }
 
-const BUTTON_CSS =
-  'background:#1a1d27;color:#dde;border:1px solid #445;border-radius:4px;padding:1px 6px;cursor:pointer;font-size:11px';
+const BUTTON_CSS = `background:#1a1d27;color:#dde;border:1px solid #445;border-radius:4px;padding:1px 6px;cursor:pointer;font-size:${textSize(11)}`;
 const LABELS = { off: ['Safe zone', '#7dd87d'], duel: ['Duels only', '#e0c060'], on: ['PvP zone', '#ff6b6b'] } as const;
 
 /** The pvp module's browser part: list it in `modules` in flagstone.config.ts. */
@@ -70,12 +69,14 @@ export const pvp = defineClient(pvpModule, (ctx): PvpClientApi => {
     hud: true,
     position: 'top-right',
     mount(el) {
+      el.style.cssText = 'background:rgba(20,22,30,.75);border-radius:4px;padding:3px 6px';
       let last = '';
       ctx.onFrame(() => {
         const s = status();
         const key = JSON.stringify(s);
         if (key === last) return;
         last = key;
+        el.hidden = s === null;
         if (s === null) {
           el.replaceChildren();
           return;
@@ -84,9 +85,13 @@ export const pvp = defineClient(pvpModule, (ctx): PvpClientApi => {
         const label = document.createElement('span');
         label.dataset.pvpMode = s.mode;
         label.textContent = s.duel === null ? text : `Duel: ${ctx.entity(s.duel)?.get(Name)?.name ?? '?'}`;
-        label.style.cssText = `color:${s.duel === null ? color : '#ff9a4d'};font-size:11px;margin-right:4px`;
+        label.style.cssText = `color:${s.duel === null ? color : '#ff9a4d'};font-size:${textSize(11)}`;
         el.replaceChildren(label);
-        if (s.duel !== null) el.append(button('Yield', () => void ctx.send(YieldIntent, {})));
+        if (s.duel !== null)
+          el.append(
+            ' ',
+            button('Yield', () => void ctx.send(YieldIntent, {})),
+          );
       });
       return undefined;
     },
@@ -97,6 +102,7 @@ export const pvp = defineClient(pvpModule, (ctx): PvpClientApi => {
     id: 'pvp:challenges',
     title: 'Duel challenges',
     position: 'top-right',
+    quiet: true,
     mount(el) {
       let last = '';
       ctx.onFrame(() => {
@@ -107,7 +113,7 @@ export const pvp = defineClient(pvpModule, (ctx): PvpClientApi => {
           ...[...asks].map(([from, name]) => {
             const row = document.createElement('div');
             row.dataset.duelChallenge = String(from);
-            row.style.cssText = 'display:flex;gap:6px;align-items:center';
+            row.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center';
             const text = document.createElement('span');
             text.textContent = `${name} challenges you to a duel.`;
             const answer = (accept: boolean) => {

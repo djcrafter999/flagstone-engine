@@ -460,7 +460,22 @@ export class GameServer {
           !map.meta.floors.includes(floor)
         )
           return `(${to.x}, ${to.y}) floor ${floor} is outside ${mapId}.`;
-        session.instance.requestTransfer(session.entity, { map: mapId, x: to.x, y: to.y, floor });
+        // Asked here, not at the end of the tick, so that the answer says whether the character moves.
+        const target =
+          mapId === session.instance.mapId
+            ? session.instance
+            : this.world.instances.resolve({
+                map: mapId,
+                entity: session.entity,
+                character: session.instance.entities.get(session.entity, PlayerControlled)?.characterId ?? null,
+                from: session.instance.instanceKey,
+                reason: 'portal',
+              });
+        if (target === undefined)
+          return `${mapId} has no room for ${name} right now: its instance policy '${map.meta.instancePolicy}' turned the character away.`;
+        if (target.findFreeTile({ x: to.x, y: to.y, floor }) === null)
+          return `${mapId} has no free tile on floor ${floor}.`;
+        session.instance.requestTransfer(session.entity, { map: mapId, x: to.x, y: to.y, floor, instance: target });
         return true;
       },
       save: () => this.save(true),

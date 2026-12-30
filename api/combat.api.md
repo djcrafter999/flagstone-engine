@@ -166,6 +166,7 @@ export interface CombatApi {
     addRule(rule: AttackRule): void;
     pvpRule(rule: (attacker: EntityId, target: EntityId) => boolean): void;
     damage(attacker: EntityId | null, target: EntityId, amount: number): number;
+    respawnAt(rule: RespawnRule): void;
     isDead(entity: EntityId): boolean;
     inCombat(entity: EntityId): boolean;
     threat(entity: EntityId): readonly {
@@ -239,6 +240,19 @@ export declare const Hit: import("@flagstone-engine/sim").EventDef<z.ZodObject<{
     damage: z.ZodNumber;
     ranged: z.ZodBoolean;
 }, z.core.$strict>>;
+```
+
+```ts
+export interface RespawnPlace {
+    readonly map?: string;
+    readonly x: number;
+    readonly y: number;
+    readonly floor?: number;
+}
+```
+
+```ts
+export type RespawnRule = (entity: EntityId) => RespawnPlace | undefined;
 ```
 
 ```ts

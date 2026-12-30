@@ -59,6 +59,18 @@ export const ClientContentSchema = z.strictObject({
   minTiles: z
     .strictObject({ across: z.number().int().positive(), down: z.number().int().positive() })
     .default({ across: 12, down: 12 }),
+  /** Names and floating text on the map: their size in screen pixels, and which are drawn above darkness and weather. */
+  mapText: z
+    .strictObject({
+      names: z.number().int().positive(),
+      floating: z.number().int().positive(),
+      aboveDark: z.enum(['none', 'own', 'all']).default('none'),
+    })
+    .default({ names: 10, floating: 11, aboveDark: 'none' }),
+  /** When to show a button for each window that has a key. */
+  windowButtons: z.enum(['touch', 'always', 'never']).default('touch'),
+  /** How much larger the text of windows and HUD elements is than its normal 9 to 14 px. */
+  uiTextScale: z.number().min(1).max(1.5).default(1),
   tilesets: z.array(ClientTilesetSchema),
   sprites: z.array(ClientSpriteSchema),
   /** Module content by type, then ID. Each module's client part parses its own. */

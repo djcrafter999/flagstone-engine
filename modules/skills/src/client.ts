@@ -1,4 +1,4 @@
-import { defineClient } from '@flagstone-engine/client';
+import { defineClient, textSize } from '@flagstone-engine/client';
 import type {} from '@flagstone-engine/combat/client';
 import {
   CastInterrupted,
@@ -44,6 +44,14 @@ export const skills = defineClient(skillsModule, (ctx): SkillsClientApi => {
     return id === null ? undefined : ctx.entity(id);
   };
   const name = (id: string): string => content.get(id)?.name ?? id;
+
+  // The server refuses steps while a status prevents moving, so none is drawn.
+  ctx.canStep(
+    () =>
+      me()
+        ?.get(Statuses)
+        ?.list.some((s) => statusDefs.get(s.id)?.prevents.includes('move') === true) !== true,
+  );
 
   // Cooldowns as this page saw the skills go off.
   const cooling = new Map<string, { at: number; ms: number }>();
@@ -170,7 +178,7 @@ export const skills = defineClient(skillsModule, (ctx): SkillsClientApi => {
     if (s?.icon !== undefined) return ctx.icon(s.icon.sprite, s.icon.animation, size);
     const el = document.createElement('span');
     el.textContent = name(id).slice(0, 3);
-    el.style.fontSize = '11px';
+    el.style.fontSize = textSize(11);
     return el;
   };
 
@@ -212,7 +220,7 @@ export const skills = defineClient(skillsModule, (ctx): SkillsClientApi => {
             const id = bar[i] ?? null;
             const label = document.createElement('span');
             label.textContent = String((i + 1) % 10);
-            label.style.cssText = 'position:absolute;left:2px;top:0;font-size:9px;color:#99a';
+            label.style.cssText = `position:absolute;left:2px;top:0;font-size:${textSize(9)};color:#99a`;
             const shade = document.createElement('div');
             shade.dataset.cooldown = '';
             shade.style.cssText = 'position:absolute;left:0;right:0;bottom:0;background:#000a;height:0';
@@ -298,12 +306,11 @@ export const skills = defineClient(skillsModule, (ctx): SkillsClientApi => {
     hud: true,
     position: 'bottom-right',
     mount(el) {
-      el.style.cssText =
-        'width:200px;height:14px;background:#0009;border:1px solid #556;border-radius:3px;position:relative;display:none';
+      el.style.cssText = `width:200px;height:${textSize(14)};background:#0009;border:1px solid #556;border-radius:3px;position:relative;display:none`;
       const fill = document.createElement('div');
       fill.style.cssText = 'position:absolute;left:0;top:0;bottom:0;background:#c9a2ff;width:0';
       const label = document.createElement('span');
-      label.style.cssText = 'position:absolute;left:4px;top:-1px;font-size:10px';
+      label.style.cssText = `position:absolute;left:4px;top:-1px;font-size:${textSize(10)}`;
       el.append(fill, label);
       let current = '';
       let started = 0;
@@ -330,11 +337,10 @@ export const skills = defineClient(skillsModule, (ctx): SkillsClientApi => {
       const def = statusDefs.get(s.id);
       const chip = document.createElement('span');
       chip.dataset.status = s.id;
-      chip.style.cssText =
-        'display:inline-flex;align-items:center;gap:2px;background:#2a2340;border:1px solid #6a5a9a;border-radius:3px;padding:0 3px;margin-right:2px;font-size:10px';
+      chip.style.cssText = `display:inline-flex;align-items:center;gap:2px;background:#2a2340;border:1px solid #6a5a9a;border-radius:3px;padding:0 3px;margin-right:2px;font-size:${textSize(10)}`;
       if (def?.icon !== undefined) chip.append(ctx.icon(def.icon.sprite, def.icon.animation, 16));
       const t = document.createElement('span');
-      t.textContent = `${def?.name ?? s.id}${s.stacks > 1 ? ` x${s.stacks}` : ''} ${Math.ceil(s.leftMs / 1000)}s`;
+      t.textContent = `${def?.name ?? s.id}${s.stacks > 1 ? ` x${s.stacks}` : ''}${def?.showTime === false ? '' : ` ${Math.ceil(s.leftMs / 1000)}s`}`;
       chip.append(t);
       return chip;
     });
@@ -365,7 +371,7 @@ export const skills = defineClient(skillsModule, (ctx): SkillsClientApi => {
         if (row.length > 0) {
           const label = document.createElement('span');
           label.textContent = 'Target: ';
-          label.style.fontSize = '10px';
+          label.style.fontSize = textSize(10);
           theirs.replaceChildren(label, ...row);
         } else theirs.replaceChildren();
       });

@@ -64,6 +64,9 @@ export declare const npc: import("@flagstone-engine/client").ClientModule<import
             onThink: import("zod").ZodOptional<import("zod").ZodString>;
         }, import("zod/v4/core").$strict>;
     };
+    readonly contentChecks: {
+        readonly npcs: (npc: unknown, game: import("@flagstone-engine/sim").ContentCheckContext) => import("@flagstone-engine/schema").ContentFinding[];
+    };
     readonly entityTypes: {
         npc_spawner: import("zod").ZodObject<{
             npc: import("zod").ZodString;
@@ -141,6 +144,9 @@ export declare const npc: import("@flagstone-engine/server").ServerModule<import
             onDeath: import("zod").ZodOptional<import("zod").ZodString>;
             onThink: import("zod").ZodOptional<import("zod").ZodString>;
         }, import("zod/v4/core").$strict>;
+    };
+    readonly contentChecks: {
+        readonly npcs: (npc: unknown, game: import("@flagstone-engine/sim").ContentCheckContext) => import("@flagstone-engine/schema").ContentFinding[];
     };
     readonly entityTypes: {
         npc_spawner: import("zod").ZodObject<{
@@ -373,6 +379,9 @@ export declare const npcModule: import("@flagstone-engine/sim").ModuleDef<{
             onDeath: z.ZodOptional<z.ZodString>;
             onThink: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>;
+    };
+    readonly contentChecks: {
+        readonly npcs: (npc: unknown, game: import("@flagstone-engine/sim").ContentCheckContext) => ContentFinding[];
     };
     readonly entityTypes: {
         npc_spawner: z.ZodObject<{

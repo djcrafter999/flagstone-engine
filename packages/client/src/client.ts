@@ -13,6 +13,7 @@ import {
   WorldMirror,
 } from '@flagstone-engine/protocol';
 import {
+  type ComponentValue,
   DIRECTION_OFFSETS,
   type Direction,
   findPath,
@@ -51,6 +52,7 @@ import {
 } from './presentation.ts';
 import type { Renderer } from './renderer.ts';
 import { ServerClock } from './server-clock.ts';
+import { WalkKeys } from './walk-keys.ts';
 import { type ClientMapInfo, mapInfo, TilePropertyIndex } from './world-view.ts';
 
 /** What the browser client starts with. */
@@ -116,6 +118,10 @@ export interface LobbyListener {
   closed?(code: string, message: string): void;
 }
 
+interface StepTile extends TilePoint {
+  readonly floor: number;
+}
+
 interface StepSeen {
   readonly key: string;
   readonly at: number;
@@ -153,9 +159,7 @@ export class GameClient {
   private readonly renderer: Renderer;
   private readonly container: HTMLElement;
   private readonly status: HTMLElement;
-  private readonly held: Direction[] = [];
-  /** A key pressed since the last step was sent; kept so a tap shorter than a frame still steps once. */
-  private tapped: Direction | null = null;
+  private readonly walkKeys = new WalkKeys();
   private readonly steps = new Map<number, StepSeen>();
   private readonly drawn = new Set<number>();
   private seq = 0;
@@ -210,6 +214,8 @@ export class GameClient {
     tile: { x: number; y: number; floor: number },
     button: 'primary' | 'secondary',
   ) => boolean)[] = [];
+  /** `ctx.canStep` rules: each must allow a step before it is sent and drawn. */
+  private readonly stepRules: ((from: StepTile, to: StepTile) => boolean)[] = [];
   private readonly frameHandlers: ((now: number) => void)[] = [];
   private readonly effectLayers: EffectLayerDef[] = [];
   private readonly mapListeners: ((map: ClientMapInfo) => void)[] = [];
@@ -229,6 +235,8 @@ export class GameClient {
   private readonly pending = new Map<number, (result: IntentResult) => void>();
   private readonly pendingCommands = new Map<number, (result: { ok: boolean; output: string }) => void>();
   private lastFrameAt = 0;
+  /** The system's wish for less motion; `matches` follows it while the page is open. */
+  private readonly lessMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor(container: HTMLElement, renderer: Renderer) {
     this.container = container;
@@ -255,6 +263,7 @@ export class GameClient {
     await this.renderer.init(this.container);
     this.rendererReady = true;
     await this.renderer.loadAssets(content.tileSize, content.tilesets, content.sprites);
+    this.renderer.setMapText?.(content.mapText);
     this.setupModules(options.modules ?? []);
     this.bindInput();
 
@@ -417,7 +426,10 @@ export class GameClient {
     );
     for (const p of problems) console.error(`${p.code} ${p.path}: ${p.message} Fix: ${p.fix}`);
     if (modules.length === 0) return;
-    const panels = new PanelHost(this.container, this.status);
+    const panels = new PanelHost(this.container, this.status, {
+      windowButtons: content.windowButtons,
+      uiTextScale: content.uiTextScale,
+    });
     this.panels = panels;
     for (const m of modules) {
       const def = m.def;
@@ -467,6 +479,7 @@ export class GameClient {
           this.eventListeners.set(event.name, list);
         },
         panel: (p) => panels.add(p),
+        openPanel: (id) => panels.open(id),
         bind: (code, _label, handler, release) => {
           const list = this.bindings.get(code) ?? [];
           list.push(handler);
@@ -484,6 +497,7 @@ export class GameClient {
           this.renderer.markTiles(`${def.id}:${key}`, floor, tiles, color);
         },
         decorate: (d) => this.decorators.push(d),
+        mapText: content.mapText,
         floatText: (at, text, color, ms = 1000) => {
           const where = typeof at === 'number' ? entityView(at, this.mirror.entities.get(at) ?? {}).position : at;
           if (where !== undefined)
@@ -494,6 +508,12 @@ export class GameClient {
           this.clickHandlers.splice(at === -1 ? this.clickHandlers.length : at, 0, { handler, priority });
         },
         onTileClick: (h) => this.tileClickHandlers.push(h),
+        canStep: (rule) => this.stepRules.push(rule),
+        holdWalking: (hold) => {
+          const end = this.walkKeys.hold(hold);
+          this.cancelQueuedStep();
+          return end;
+        },
         onFrame: (h) => this.frameHandlers.push(h),
         effect: (layer) => this.effectLayers.push(layer),
         map: () => mapInfo(this.mirror, this.instanceKey),
@@ -503,6 +523,7 @@ export class GameClient {
         tilesWith: (key) => this.tileProps.tilesWith(key),
         where: (id) => this.drawnAt.get(id) ?? entityView(id, this.mirror.entities.get(id) ?? {}).position,
         log: (line) => console.info(`[${def.id}] ${line}`),
+        reducedMotion: () => this.lessMotion.matches,
         icon: (spriteId, animation = 'idle', size = 32) => spriteIcon(content, spriteId, animation, size),
       };
       this.moduleApis.set(def.id, m.part === undefined ? undefined : m.part.setup(ctx));
@@ -731,6 +752,8 @@ export class GameClient {
           event.preventDefault();
           if (!event.repeat) target.click();
         }
+        // Browsers press a button again and again while Enter is held: one press is one answer.
+        if (event.repeat) event.preventDefault();
         return;
       }
       const dir = directionForKey(event.code);
@@ -741,6 +764,11 @@ export class GameClient {
           event.preventDefault();
           return;
         }
+        const plain = !event.ctrlKey && !event.altKey && !event.metaKey;
+        if (plain && this.panels?.offerKey(event.code) === true) {
+          event.preventDefault();
+          return;
+        }
         const handlers = this.bindings.get(event.code) ?? [];
         const panel = this.panels?.key(event.code) ?? false;
         for (const h of handlers) h();
@@ -748,21 +776,15 @@ export class GameClient {
         return;
       }
       event.preventDefault();
-      if (!event.repeat) this.tapped = dir;
-      if (!this.held.includes(dir)) this.held.push(dir);
+      this.walkKeys.press(event.code, dir, event.repeat);
       this.pumpKeys();
     });
     window.addEventListener('keyup', (event) => {
       for (const h of this.releases.get(event.code) ?? []) h();
-      const dir = directionForKey(event.code);
-      const i = dir === undefined ? -1 : this.held.indexOf(dir);
-      if (i >= 0) this.held.splice(i, 1);
-      this.releaseKeys();
+      this.walkKeys.release(event.code);
+      if (!this.walkKeys.anyDown) this.cancelQueuedStep();
     });
-    window.addEventListener('blur', () => {
-      this.held.length = 0;
-      this.tapped = null;
-    });
+    window.addEventListener('blur', () => this.walkKeys.clear());
     this.renderer.canvas.addEventListener('pointermove', (event) => {
       const rect = this.renderer.canvas.getBoundingClientRect();
       this.pointer = { x: event.clientX - rect.left, y: event.clientY - rect.top };
@@ -785,9 +807,12 @@ export class GameClient {
       const tile = this.renderer.screenToTile(event.clientX - rect.left, event.clientY - rect.top);
       if (this.clickTile(tile.x, tile.y, 'primary')) return;
       if (this.clickEntity(tile.x, tile.y)) return;
+      if (this.walkKeys.held) return;
       const floor = this.floorAt(tile.x, tile.y);
+      const first = this.firstStep(tile, floor);
+      if (first !== null && !this.mayStep(first.from, first.to)) return;
       this.intent('core:moveTo', { x: tile.x, y: tile.y, floor });
-      this.predictPath(tile, floor);
+      if (first !== null) this.predictPath(first.from, first.to);
     });
   }
 
@@ -796,12 +821,12 @@ export class GameClient {
    * progress the next one is sent near its end, early enough to cover the
    * measured intent round trip (`stepLeadMs`), so a slow frame or network
    * does not leave the server idle between steps;
-   * releasing the key cancels a step queued that way (`releaseKeys`), so a
+   * releasing the key cancels a step queued that way (`cancelQueuedStep`), so a
    * short tap still moves one tile.
    */
   private handleKeys(now: number, tickMs: number): void {
-    const dir = this.held.at(-1) ?? this.tapped;
-    if (dir === null || dir === undefined || this.mirror.self === null) return;
+    const dir = this.walkKeys.wanted();
+    if (dir === null || this.mirror.self === null) return;
     const self = this.mirror.entities.get(this.mirror.self);
     const mov = Movement.schema.safeParse(self?.[Movement.id]);
     if (!mov.success) return;
@@ -817,7 +842,13 @@ export class GameClient {
       })
     )
       return;
-    this.tapped = null;
+    this.walkKeys.dropTap();
+    const from = this.nextStepFrom(step);
+    const offset = DIRECTION_OFFSETS[dir];
+    if (from !== null && !this.mayStep(from, { x: from.x + offset.x, y: from.y + offset.y, floor: from.floor })) {
+      this.container.dataset.prediction = 'refused';
+      return;
+    }
     this.intent('core:step', { dir });
     this.queuedByKey = step !== null;
     // Why a key step was or was not predicted, for tests and agents.
@@ -829,6 +860,19 @@ export class GameClient {
     const self = this.mirror.self === null ? undefined : this.mirror.entities.get(this.mirror.self);
     const pos = Position.schema.safeParse(self?.[Position.id]);
     return pos.success ? pos.data : null;
+  }
+
+  /** The tile the player's next step starts from: where the predicted steps, else the step in progress, end. */
+  private nextStepFrom(step: { to: TilePoint } | null): StepTile | null {
+    const pos = this.selfTile();
+    if (pos === null) return null;
+    const from = this.predictor.tail()?.to ?? step?.to ?? pos;
+    return { x: from.x, y: from.y, floor: pos.floor };
+  }
+
+  /** Whether every module's `canStep` rule allows a step. */
+  private mayStep(from: StepTile, to: StepTile): boolean {
+    return this.stepRules.every((rule) => rule(from, to));
   }
 
   /** Whether the client expects the player to be able to step onto a tile: walkable, and no walker on it or entering it. */
@@ -854,14 +898,13 @@ export class GameClient {
     step: { from: TilePoint; to: TilePoint; ticks: number } | null,
     stepSeenAt: number,
   ): 'predicted' | 'not_ready' | 'blocked' | 'occupied' | 'diagonal' {
-    const pos = this.selfTile();
-    if (pos === null || this.awaiting === null) return 'not_ready';
+    const from = this.nextStepFrom(step);
+    if (from === null || this.awaiting === null) return 'not_ready';
     const tail = this.predictor.tail();
-    const from = tail?.to ?? step?.to ?? pos;
     const offset = DIRECTION_OFFSETS[dir];
     const to = { x: from.x + offset.x, y: from.y + offset.y };
-    if (!this.walkable(to.x, to.y, pos.floor)) return 'blocked';
-    if (!this.canPredictOnto(to.x, to.y, pos.floor)) return 'occupied';
+    if (!this.walkable(to.x, to.y, from.floor)) return 'blocked';
+    if (!this.canPredictOnto(to.x, to.y, from.floor)) return 'occupied';
     if (offset.x !== 0 && offset.y !== 0 && this.content?.allowDiagonal !== true) return 'diagonal';
     const ends =
       tail === undefined ? (step === null ? now : stepSeenAt + step.ticks * tickMs) : tail.startAt + tail.durationMs;
@@ -870,21 +913,27 @@ export class GameClient {
       from,
       to,
       startAt: Math.max(now, ends),
-      durationMs: this.stepMs(speedMs, to.x, to.y, pos.floor, tickMs),
+      durationMs: this.stepMs(speedMs, to.x, to.y, from.floor, tickMs),
     });
     return 'predicted';
   }
 
-  /** Predicts the first step of a click-to-move path when the player stands still. */
-  private predictPath(target: TilePoint, floor: number): void {
-    const pos = this.selfTile();
-    const map = this.mirror.map;
+  /** The local player's movement, if it can move. */
+  private selfMovement(): ComponentValue<typeof Movement> | null {
     const self = this.mirror.self === null ? undefined : this.mirror.entities.get(this.mirror.self);
     const mov = Movement.schema.safeParse(self?.[Movement.id]);
-    if (pos === null || map === null || this.content === null || this.awaiting === null || !mov.success) return;
-    if (mov.data.step !== null || this.predictor.pending.length > 0 || floor !== pos.floor) return;
+    return mov.success ? mov.data : null;
+  }
+
+  /** The first step of the path a click asks for, as far as the client can tell: null for another floor or no way. */
+  private firstStep(target: TilePoint, floor: number): { from: StepTile; to: StepTile } | null {
+    const map = this.mirror.map;
+    const mov = this.selfMovement();
+    if (map === null || this.content === null || mov === null) return null;
+    const from = this.nextStepFrom(mov.step);
+    if (from === null || floor !== from.floor) return null;
     const path = findPath(
-      pos,
+      from,
       { x: target.x, y: target.y, floor },
       {
         width: map.width,
@@ -896,16 +945,24 @@ export class GameClient {
         maxNodes: 4000,
       },
     );
-    const first = path?.[0];
-    if (first === undefined || first.floor !== pos.floor || !this.canPredictOnto(first.x, first.y, pos.floor)) return;
+    const to = path?.[0];
+    return to === undefined || to.floor !== from.floor ? null : { from, to };
+  }
+
+  /** Predicts the first step of a click-to-move path when the player stands still. */
+  private predictPath(from: StepTile, to: StepTile): void {
+    const mov = this.selfMovement();
+    if (this.content === null || this.awaiting === null || mov === null) return;
+    if (mov.step !== null || this.predictor.pending.length > 0) return;
+    if (!this.canPredictOnto(to.x, to.y, to.floor)) return;
     const tickMs = 1000 / this.content.tickRate;
     const now = performance.now();
     this.predictor.add({
       seq: this.awaiting,
-      from: pos,
-      to: { x: first.x, y: first.y },
+      from: { x: from.x, y: from.y },
+      to: { x: to.x, y: to.y },
       startAt: now,
-      durationMs: this.stepMs(mov.data.speedMs, first.x, first.y, pos.floor, tickMs),
+      durationMs: this.stepMs(mov.speedMs, to.x, to.y, to.floor, tickMs),
     });
   }
 
@@ -926,9 +983,9 @@ export class GameClient {
     return cost ?? 1;
   }
 
-  /** When the last key is let go, drops a step a held key queued behind the current one. */
-  private releaseKeys(): void {
-    if (this.held.length > 0 || !this.queuedByKey || this.state !== 'playing') return;
+  /** When the last key is let go or a hold starts, drops a step a held key queued behind the current one. */
+  private cancelQueuedStep(): void {
+    if (!this.queuedByKey || this.state !== 'playing') return;
     this.queuedByKey = false;
     this.predictor.cancelUnstarted(performance.now());
     this.send({ t: 'intent', seq: ++this.seq, name: 'core:stop', data: {} });
@@ -1042,6 +1099,8 @@ export class GameClient {
       this.tileVersion = this.mirror.tileVersion;
     }
     const stepMs = 1000 / content.tickRate;
+    const still = this.lessMotion.matches;
+    this.renderer.setReducedMotion?.(still);
     const seen = new Set<number>();
     let camera: { x: number; y: number } | null = null;
     let floor = 0;
@@ -1079,13 +1138,14 @@ export class GameClient {
       const view = this.decorators.length === 0 ? undefined : entityView(id, c);
       const decoration = view === undefined ? {} : mergeDecorations(this.decorators.map((d) => d(view)));
       this.renderer.setSprite(id, {
+        ...(name.success ? { label: name.data.name } : {}),
         ...decoration,
         x: at.x,
         y: at.y,
         floor: pos.data.floor,
         spriteId: sprite.data.spriteId,
-        frame: animation === undefined ? 0 : frameAt(animation, now),
-        ...(name.success ? { label: name.data.name } : {}),
+        // Walking keeps its steps: they show who moves.
+        frame: animation === undefined ? 0 : frameAt(animation, now, still && !walking),
         isSelf,
       });
       seen.add(id);

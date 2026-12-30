@@ -34,6 +34,28 @@ share, or `'keep'` to leave it as it is. Health cannot be kept.
 [combat, { respawn: { restore: 0.5, resources: { hunger: 'keep', rage: 0 } } }]
 ```
 
+## Where players respawn
+
+Without a rule every player comes back at the config's place. A module or
+script picks another one (a graveyard, a bed, a team's base):
+
+```ts
+ctx.use('combat').respawnAt((entity) => {
+  const bed = beds.get(entity);
+  return bed === undefined ? undefined : { map: 'town', x: bed.x, y: bed.y };
+});
+```
+
+- Rules are asked in the order they were added, when the timer ends and
+  while the player is still where they died, so `ctx.world.instanceOf(entity)`
+  is the map they died on. The first place wins; `undefined` has no opinion.
+- Without `map` the player stays on that map, in the same copy of it. Another
+  map's instance policy picks the copy, as for a portal. `floor` is 0 by default.
+- A taken tile gives the nearest free one.
+- A place that cannot be used (an unknown map or floor, no free tile) is
+  written to the server log, and the player goes to the config's place.
+- `combat:died` tells where a player died, if a rule needs the exact tile.
+
 ## Rules
 
 Players cannot attack players (a pvp module will add rules). `addRule((a,
@@ -48,7 +70,7 @@ and entities without stats cannot be attacked.
 ## Server API: `ctx.use('combat')`
 
 `arm(entity, { range?, swingMs? })` (players are armed on entering),
-`setTarget`, `target`, `canAttack`, `addRule`, `damage(attacker | null,
+`setTarget`, `target`, `canAttack`, `addRule`, `respawnAt`, `damage(attacker | null,
 target, amount)`, `isDead`, `inCombat`, `threat(entity)` (damage per
 attacker, most first), `clearThreat`.
 

@@ -1,5 +1,5 @@
 import type {} from '@flagstone-engine/chat/client';
-import { defineClient, type PanelHandle } from '@flagstone-engine/client';
+import { defineClient, type PanelHandle, textSize } from '@flagstone-engine/client';
 import {
   AnswerIntent,
   CreateIntent,
@@ -30,8 +30,7 @@ declare module '@flagstone-engine/client' {
   }
 }
 
-const BUTTON_CSS =
-  'background:#1a1d27;color:#dde;border:1px solid #445;border-radius:4px;padding:1px 6px;cursor:pointer;font-size:11px';
+const BUTTON_CSS = `background:#1a1d27;color:#dde;border:1px solid #445;border-radius:4px;padding:1px 6px;cursor:pointer;font-size:${textSize(11)}`;
 const INPUT_CSS = 'flex:1 1 130px;width:130px;min-width:0;background:#11131a;color:#dde;border:1px solid #445';
 const REFUSED_COLOR = '#ff8a80';
 /** How long a refusal stays in the window. */
@@ -116,6 +115,7 @@ export const guilds = defineClient(guildsModule, (ctx): GuildsClientApi => {
     id: 'guilds:invites',
     title: 'Guild invitations',
     position: 'top-right',
+    quiet: true,
     mount(el) {
       let last = '';
       ctx.onFrame(() => {
@@ -126,7 +126,7 @@ export const guilds = defineClient(guildsModule, (ctx): GuildsClientApi => {
           ...[...asks].map(([guild, text]) => {
             const row = document.createElement('div');
             row.dataset.guildInvite = guild;
-            row.style.cssText = 'display:flex;gap:6px;align-items:center';
+            row.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center';
             const span = document.createElement('span');
             span.textContent = text;
             const answer = (accept: boolean) => {
@@ -200,7 +200,7 @@ export const guilds = defineClient(guildsModule, (ctx): GuildsClientApi => {
         for (const m of r.members) {
           const row = document.createElement('div');
           row.dataset.member = m.name;
-          row.style.cssText = `display:flex;gap:4px;align-items:center;margin:1px 0;opacity:${m.online ? 1 : 0.55}`;
+          row.style.cssText = `display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:1px 0;opacity:${m.online ? 1 : 0.55}`;
           const label = document.createElement('span');
           label.style.flex = '1';
           label.textContent = `${m.online ? '●' : '○'} ${m.name} - ${rankName(m.rank)}`;

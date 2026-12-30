@@ -36,8 +36,9 @@ export function pickAnimation(
   );
 }
 
-/** The frame to show `elapsedMs` into an animation. */
-export function frameAt(animation: AnimationDef, elapsedMs: number): number {
+/** The frame to show `elapsedMs` into an animation. With `still`, a loop stays on its first frame. */
+export function frameAt(animation: AnimationDef, elapsedMs: number, still = false): number {
+  if (still && animation.loop) return animation.frames[0] ?? 0;
   const count = animation.frames.length;
   const index = Math.floor(Math.max(0, elapsedMs) / animation.ms);
   const i = animation.loop ? index % count : Math.min(index, count - 1);

@@ -56,6 +56,11 @@ modules/<id>/            game-local modules, if you add any (`module new`)
 data/                    database and generated files; not part of the game
 ```
 
+**Players can read** all of `flagstone.config.ts`, a module's `shared.ts` and
+`client.ts`, map `properties`, and all content except loot tables, dialogues
+and shops: they are in the browser's files. Never put passwords, answers or
+secret rules there. `scripts/` and a module's `server.ts` stay on the server.
+
 **IDs.** Every object has the ID `mygame:<name>`. The name is the file
 name (`content/npcs/rat.json` is `mygame:rat`, `content/sprites/rat.sprite.json`
 is `mygame:rat`), or the `"id"` field inside an array file
@@ -394,7 +399,9 @@ scenario('a player can reach the forest', async (t) => {
   `combat:target`, `inventory:pickUp`), `self()`, `entities()`,
   `find(name)`, `see(id)`, `mapId()`, `heard()` (chat lines), `say(text)`,
   `events()`, `waitFor(predicate)`, `command(line)` (an admin command as
-  this bot's account, which needs the admin role).
+  this bot's account, which needs the admin role). A player with a slow
+  connection: `world.bot('alice', { delayTicks: 2 })` holds everything
+  `alice` sends and gets for 2 ticks each way (200 ms there and back).
 - **Editor**: `world.editor('ann')` joins like the live editor:
   `edit(ops)` (the same operations as `map` commands), `undo()`,
   `others()`, `query('players')`. Use it to test that a change made while

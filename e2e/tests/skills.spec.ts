@@ -1,11 +1,12 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
 
 /**
  * A skill's `requires` script refuses it, and the player sees the
  * skill's own line for the code, at the start and at the end of a cast.
+ * A status with `showTime: false` has no seconds on its icon.
  * Runs on its own copy of the starter, because it adds skills and a script
  * and the editor tests' server tells every editor about changed files.
  */
@@ -67,6 +68,13 @@ test.beforeAll(async () => {
   writeFileSync(join(game, 'scripts/only_while_starting.ts'), SCRIPT);
   writeFileSync(join(game, 'content/skills/ritual.json'), skill('Ritual', 0, 'Only near water'));
   writeFileSync(join(game, 'content/skills/chant.json'), skill('Chant', 500, 'The water is gone'));
+  const day = { durationMs: 86_400_000 };
+  mkdirSync(join(game, 'content/statuses'), { recursive: true });
+  writeFileSync(join(game, 'content/statuses/blessed.json'), JSON.stringify({ name: 'Blessed', ...day }));
+  writeFileSync(
+    join(game, 'content/statuses/laden.json'),
+    JSON.stringify({ name: 'Laden', ...day, showTime: false, stacking: 'stack', maxStacks: 3 }),
+  );
 });
 test.afterAll(() => {
   server.kill('SIGTERM');
@@ -114,4 +122,18 @@ test('a refused skill shows its own line, at once and when a cast ends', async (
   await pressUntilDrawn('Digit3', 'Only near water');
   await pressUntilDrawn('Digit4', 'The water is gone');
   expect(errors).toEqual([]);
+});
+
+test('a status with showTime: false shows no seconds', async ({ page }) => {
+  const url = `http://127.0.0.1:${PORT}/?name=porter`;
+  await page.goto(url);
+  await expect(app(page)).toHaveAttribute('data-state', 'playing', { timeout: 30_000 });
+  // The dev server has read the new files once it can apply the statuses.
+  for (const id of ['starter:blessed', 'starter:laden', 'starter:laden'])
+    await expect.poll(() => admin('skills:status', 'porter', id).ok, { timeout: 20_000 }).toBe(true);
+  await page.goto(url);
+  await expect(app(page)).toHaveAttribute('data-state', 'playing', { timeout: 30_000 });
+  const chip = (id: string) => page.locator(`[data-panel="skills:statuses"] [data-status="${id}"]`);
+  await expect(chip('starter:blessed')).toHaveText(/^Blessed \d+s$/);
+  await expect(chip('starter:laden')).toHaveText('Laden x2');
 });

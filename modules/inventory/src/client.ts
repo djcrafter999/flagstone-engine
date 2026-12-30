@@ -1,4 +1,4 @@
-import { defineClient } from '@flagstone-engine/client';
+import { type Decoration, defineClient, textSize } from '@flagstone-engine/client';
 import { MoveToIntent } from '@flagstone-engine/sim';
 import {
   Bag,
@@ -75,7 +75,7 @@ export const inventory = defineClient(inventoryModule, (ctx): InventoryClientApi
       if (stack.count > 1) {
         const n = document.createElement('span');
         n.textContent = String(stack.count);
-        n.style.cssText = 'position:absolute;right:2px;bottom:0;font-size:10px;text-shadow:0 0 2px #000';
+        n.style.cssText = `position:absolute;right:2px;bottom:0;font-size:${textSize(10)};text-shadow:0 0 2px #000`;
         el.append(n);
       }
       el.draggable = true;
@@ -84,7 +84,9 @@ export const inventory = defineClient(inventoryModule, (ctx): InventoryClientApi
     } else if (label !== '') {
       el.textContent = label;
       el.style.color = '#667';
-      el.style.fontSize = '9px';
+      el.style.fontSize = textSize(9);
+      el.style.lineHeight = '1.1';
+      el.style.textAlign = 'center';
     }
     el.addEventListener('dragover', (e) => e.preventDefault());
     el.addEventListener('drop', (e) => {
@@ -272,6 +274,24 @@ export const inventory = defineClient(inventoryModule, (ctx): InventoryClientApi
     pending = target;
     void ctx.send(MoveToIntent, { x: it.x, y: it.y, floor: it.floor });
   };
+  // Names of items on one tile stack upwards, in the order that clicks pick them up. Items lie still, so their
+  // places come from the frame before.
+  let piles = new Map<string, number[]>();
+  let seen = new Map<string, number[]>();
+  ctx.decorate((e) => {
+    if (e.position === undefined || e.get(GroundItem) === undefined) return undefined;
+    const key = `${e.position.x},${e.position.y},${e.position.floor}`;
+    const now = seen.get(key);
+    if (now === undefined) seen.set(key, [e.id]);
+    else now.push(e.id);
+    const pile = piles.get(key);
+    return pile === undefined ? undefined : pileTag(pile, e.id, ctx.mapText.names);
+  });
+  ctx.onFrame(() => {
+    for (const pile of seen.values()) pile.sort((a, b) => a - b);
+    piles = seen;
+    seen = new Map();
+  });
   ctx.onEntityClick((id) => {
     if (ctx.entity(id)?.get(GroundItem) === undefined) return false;
     pickUp(id);
@@ -308,6 +328,22 @@ export const inventory = defineClient(inventoryModule, (ctx): InventoryClientApi
 
   return { item: (id) => items.get(id), currency, currencyName: config.currency.name, pickUp, openContainer };
 });
+
+/** Names shown over a pile of items; the line above them counts the rest. */
+const PILE_NAMES = 4;
+
+/** Where the name of one item of a pile goes. An item that lies alone keeps its usual tag. */
+function pileTag(pile: readonly number[], id: number, textSize: number): Decoration | undefined {
+  const at = pile.indexOf(id);
+  if (at === -1 || pile.length === 1) return undefined;
+  if (at > PILE_NAMES) return { label: '' };
+  return {
+    // Sprites differ in height, so the lines count from the tile.
+    labelFrom: 'tile',
+    labelOffset: at * (textSize + 4),
+    ...(at === PILE_NAMES ? { label: `+${pile.length - PILE_NAMES} more` } : {}),
+  };
+}
 
 function parseRef(text: string | undefined): AnyRef | null {
   if (text === undefined || text === '') return null;

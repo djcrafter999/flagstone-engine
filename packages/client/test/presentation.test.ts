@@ -36,6 +36,9 @@ describe('presentation', () => {
   it('cycles or holds frames', () => {
     expect([0, 99, 100, 250].map((t) => frameAt(anims.walk_south, t))).toEqual([1, 1, 2, 1]);
     expect(frameAt(anims.once, 1000)).toBe(5);
+    // With less motion a loop stays on its first frame; an animation that ends still plays.
+    expect(frameAt(anims.walk_south, 100, true)).toBe(1);
+    expect(frameAt(anims.once, 1000, true)).toBe(5);
   });
 
   it('chooses an integer zoom', () => {

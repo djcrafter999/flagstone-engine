@@ -190,6 +190,9 @@ describe('flagstone map', () => {
     let differing = 0;
     for (let i = 0; i < actual.data.length; i++) if (actual.data[i] !== expected.data[i]) differing++;
     expect(differing, 'pixels differ from the golden image').toBe(0);
+    const newFolder = join(dir, 'data/new/field.png');
+    expect((await run('map', 'render', 'field', '--out', newFolder, '--scale', '2', ...d)).code).toBe(0);
+    expect(readFileSync(newFolder).equals(readFileSync(out))).toBe(true);
     const noRoof = join(dir, 'field-noroof.png');
     await run('map', 'render', 'field', '--out', noRoof, '--no-roofs', ...d);
     expect(readFileSync(noRoof).equals(readFileSync(out))).toBe(false);

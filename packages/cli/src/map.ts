@@ -1,5 +1,5 @@
-import { writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   analyzeMap,
@@ -371,6 +371,7 @@ async function render(ctx: Ctx): Promise<number> {
     }
   }
   const png = PNG.sync.write(image, { colorType: 6 });
+  mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, png);
   return reportOk(
     ctx.io,

@@ -4,7 +4,13 @@
  * system access; loaders pass file contents in.
  */
 
-export { type EntityTypeRegistry, type ValidateOptions, validateProject } from './check.ts';
+export {
+  type ContentCheck,
+  type ContentFinding,
+  type EntityTypeRegistry,
+  type ValidateOptions,
+  validateProject,
+} from './check.ts';
 export { type CodeInfo, codeInfo, PROBLEM_AREAS, PROBLEM_CODES, type ProblemArea } from './codes.ts';
 export { defineGame, type GameConfig, type GameConfigInput, GameConfigSchema } from './config.ts';
 export {

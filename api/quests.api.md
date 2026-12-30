@@ -86,6 +86,7 @@ export declare const quests: import("@flagstone-engine/client").ClientModule<imp
             }, import("zod/v4/core").$strict>>;
             autoComplete: import("zod").ZodDefault<import("zod").ZodBoolean>;
             repeatable: import("zod").ZodDefault<import("zod").ZodBoolean>;
+            tracker: import("zod").ZodDefault<import("zod").ZodUnion<readonly [import("zod").ZodBoolean, import("zod").ZodArray<import("zod").ZodString>]>>;
             onStart: import("zod").ZodOptional<import("zod").ZodString>;
             onComplete: import("zod").ZodOptional<import("zod").ZodString>;
         }, import("zod/v4/core").$strict>;
@@ -202,6 +203,7 @@ export declare const quests: import("@flagstone-engine/server").ServerModule<imp
             }, import("zod/v4/core").$strict>>;
             autoComplete: import("zod").ZodDefault<import("zod").ZodBoolean>;
             repeatable: import("zod").ZodDefault<import("zod").ZodBoolean>;
+            tracker: import("zod").ZodDefault<import("zod").ZodUnion<readonly [import("zod").ZodBoolean, import("zod").ZodArray<import("zod").ZodString>]>>;
             onStart: import("zod").ZodOptional<import("zod").ZodString>;
             onComplete: import("zod").ZodOptional<import("zod").ZodString>;
         }, import("zod/v4/core").$strict>;
@@ -415,6 +417,7 @@ export declare const QuestSchema: z.ZodObject<{
     }, z.core.$strict>>;
     autoComplete: z.ZodDefault<z.ZodBoolean>;
     repeatable: z.ZodDefault<z.ZodBoolean>;
+    tracker: z.ZodDefault<z.ZodUnion<readonly [z.ZodBoolean, z.ZodArray<z.ZodString>]>>;
     onStart: z.ZodOptional<z.ZodString>;
     onComplete: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>;
@@ -598,6 +601,7 @@ export declare const questsModule: import("@flagstone-engine/sim").ModuleDef<{
             }, z.core.$strict>>;
             autoComplete: z.ZodDefault<z.ZodBoolean>;
             repeatable: z.ZodDefault<z.ZodBoolean>;
+            tracker: z.ZodDefault<z.ZodUnion<readonly [z.ZodBoolean, z.ZodArray<z.ZodString>]>>;
             onStart: z.ZodOptional<z.ZodString>;
             onComplete: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>;

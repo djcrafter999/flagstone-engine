@@ -229,6 +229,12 @@ export const PROBLEM_CODES: Readonly<Record<string, CodeInfo>> = {
     '`minTiles` asks for more tiles across or down than `viewRadius` covers (2 x `viewRadius` + 1). Nothing further away is sent, so characters appear and vanish inside the screen and the edges can stay dark.',
     'Raise `viewRadius` to at least half of `minTiles`, or lower `minTiles`.',
   ),
+  TW1080: c(
+    'content',
+    'Content value without effect',
+    "A content object sets something the enabled modules do not use, such as an NPC's `bonus` for a name that is not a resource of the stats module. The game runs and ignores it.",
+    'Use a name the message lists, or remove the value.',
+  ),
   TW1027: c(
     'config',
     'Start tile blocks movement',

@@ -26,6 +26,9 @@ export function clientContent(
     roofHiding: config.roofHiding,
     allowDiagonal: config.allowDiagonal,
     minTiles: config.minTiles,
+    mapText: config.mapText,
+    windowButtons: config.windowButtons,
+    uiTextScale: config.uiTextScale,
     tilesets: [...project.tilesets.values()].sort(byId).map((t) => ({
       id: t.id,
       image: url(t.imagePath, version),

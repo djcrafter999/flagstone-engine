@@ -28,6 +28,11 @@ export interface CapturePlayer {
   attribute(name: string): Promise<string | null>;
   /** The text of a module panel (`[data-panel=id]`), or null while it is closed. */
   panel(id: string): Promise<string | null>;
+  /**
+   * Clicks the first button in an open module panel whose text contains `text` (upper and lower case count):
+   * buys, answers in a dialogue, builds. Waits for the button (default 5 s); the capture fails when there is none.
+   */
+  button(panelId: string, text: string, options?: { readonly timeoutMs?: number }): Promise<void>;
 }
 
 /** What a capture script gets: the browser player, bots, the server and the camera. */

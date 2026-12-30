@@ -112,6 +112,13 @@ export const QuestSchema = z.strictObject({
     .describe('Completes (and rewards) as soon as it is ready, without a turn-in.'),
   /** Can be started again after completion. */
   repeatable: z.boolean().default(false).describe('Can be started again after completion.'),
+  /** Whether the tracker lists it while active: always, never, or only on these maps. The quest log always does. */
+  tracker: z
+    .union([z.boolean(), z.array(ref('maps')).min(1)])
+    .default(true)
+    .describe(
+      'Whether the tracker lists it while active: always, never, or only on these maps. The quest log always does.',
+    ),
   /** Script run with `{ entity, quest }` when started. */
   onStart: scriptRef('Script run with `{ entity, quest }` when started.').optional(),
   /** Script run with `{ entity, quest }` when completed, after the rewards. */

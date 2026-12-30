@@ -227,6 +227,21 @@ export declare const ClientContentSchema: z.ZodObject<{
         across: z.ZodNumber;
         down: z.ZodNumber;
     }, z.core.$strict>>;
+    mapText: z.ZodDefault<z.ZodObject<{
+        names: z.ZodNumber;
+        floating: z.ZodNumber;
+        aboveDark: z.ZodDefault<z.ZodEnum<{
+            all: "all";
+            none: "none";
+            own: "own";
+        }>>;
+    }, z.core.$strict>>;
+    windowButtons: z.ZodDefault<z.ZodEnum<{
+        always: "always";
+        never: "never";
+        touch: "touch";
+    }>>;
+    uiTextScale: z.ZodDefault<z.ZodNumber>;
     tilesets: z.ZodArray<z.ZodObject<{
         id: z.ZodString;
         image: z.ZodString;

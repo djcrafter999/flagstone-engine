@@ -53,7 +53,7 @@ export {
   type PanelHandle,
   type PanelPosition,
 } from './modules.ts';
-export { PanelHost } from './panels.ts';
+export { PanelHost, type PanelHostOptions, textSize } from './panels.ts';
 export {
   type AnimationDef,
   anchorPixels,
@@ -74,6 +74,7 @@ export {
 } from './presentation.ts';
 export type {
   FloatingText,
+  MapText,
   Marker,
   Renderer,
   RendererChunk,
@@ -83,6 +84,7 @@ export type {
   RenderPass,
   SpriteState,
 } from './renderer.ts';
+export type { WalkHoldOptions } from './walk-keys.ts';
 export { type ClientMapInfo, mapInfo, TilePropertyIndex, type TileWithProperty } from './world-view.ts';
 
 /** The npm name of this package. */

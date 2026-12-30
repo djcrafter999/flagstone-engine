@@ -105,6 +105,16 @@ export const StatsConfigSchema = z
       .describe('Derived stats such as attack and defense: name -> { base, perLevel, from }.'),
     /** Highest level. */
     maxLevel: z.number().int().min(1).default(50).describe('Highest level.'),
+    /**
+     * Whether players see levels and XP. With false the engine's frames and
+     * windows leave them out and a level-up shows nothing; levels still count.
+     */
+    showLevel: z
+      .boolean()
+      .default(true)
+      .describe(
+        "Whether players see levels and XP. With false the engine's frames and windows leave them out and a level-up shows nothing; levels still count.",
+      ),
     /** XP needed to go from `level` to the next (a function; default round(100 * level^1.5)). */
     xpCurve: fn<XpCurve>('level => xp to next level')
       .default(() => defaultXpCurve)

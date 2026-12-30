@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { ComponentRegistry, Movement, PlayerControlled, Position } from './components.ts';
 import { defineEvent, type EventDef } from './events.ts';
 import { canonicalJson, hashString } from './hash.ts';
-import { type InstanceTickResult, instanceKeyOf, MapInstance } from './instance.ts';
+import { type InstanceTickResult, instanceKeyOf, MapInstance, type TransferTarget } from './instance.ts';
 import { IntentRegistry } from './intents.ts';
 import type { ModuleAccess, ModuleApis } from './module.ts';
 import { registerMovement } from './movement.ts';
@@ -305,23 +305,21 @@ export class World {
     }
   }
 
-  private transfer(
-    from: MapInstance,
-    entity: EntityId,
-    to: { map: MapId; x: number; y: number; floor: number },
-  ): Transfer | null {
+  private transfer(from: MapInstance, entity: EntityId, to: TransferTarget): Transfer | null {
     if (!from.entities.exists(entity)) return null;
     // Within one map the entity stays in its instance; to another map the map's policy decides.
     const target =
       to.map === from.mapId
         ? from
-        : this.instances.resolve({
-            map: to.map,
-            entity,
-            character: from.entities.get(entity, PlayerControlled)?.characterId ?? null,
-            from: from.instanceKey,
-            reason: 'portal',
-          });
+        : to.instance !== undefined && this.instances.get(to.map, to.instance.instanceKey) === to.instance
+          ? to.instance
+          : this.instances.resolve({
+              map: to.map,
+              entity,
+              character: from.entities.get(entity, PlayerControlled)?.characterId ?? null,
+              from: from.instanceKey,
+              reason: 'portal',
+            });
     const tile = target?.findFreeTile({ x: to.x, y: to.y, floor: to.floor }) ?? null;
     if (target === undefined || tile === null) {
       from.events.emit(TransferFailedEvent, {

@@ -20,6 +20,8 @@ export interface HeadlessOptions {
   /** Set up only these modules (and what they depend on); default all. */
   readonly only?: readonly string[];
   readonly log?: (line: string) => void;
+  /** What `ctx.reducedMotion()` answers (default false). */
+  readonly reducedMotion?: boolean;
 }
 
 /**
@@ -147,13 +149,17 @@ export function headlessClient(options: HeadlessOptions): HeadlessClient {
         listeners.set(event.name, list);
       },
       panel: () => inertPanel,
+      openPanel: () => false,
       bind: () => {},
       pointerTile: () => null,
       markTiles: () => {},
       decorate: (d) => decorators.push(d),
+      mapText: content.mapText,
       floatText: () => {},
       onEntityClick: () => {},
       onTileClick: () => {},
+      canStep: () => {},
+      holdWalking: () => () => {},
       onFrame: (h) => frameHandlers.push(h),
       effect: (layer) => layers.push(layer),
       map: () => mapInfo(mirror, instance),
@@ -163,6 +169,7 @@ export function headlessClient(options: HeadlessOptions): HeadlessClient {
       tilesWith: (key) => tileProps.tilesWith(key),
       where: (id) => entityView(id, mirror.entities.get(id) ?? {}).position,
       log: (line) => log(`[${def.id}] ${line}`),
+      reducedMotion: () => options.reducedMotion ?? false,
       icon: noDom,
     };
     apis.set(def.id, m.part === undefined ? undefined : m.part.setup(ctx));

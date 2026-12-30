@@ -165,6 +165,19 @@ export const combatModule = defineModule({
 /** Decides whether `attacker` may attack `target`: false forbids, undefined has no opinion. */
 export type AttackRule = (attacker: EntityId, target: EntityId) => boolean | undefined;
 
+/** Where a player comes back to life. */
+export interface RespawnPlace {
+  /** Default: the map the player died on, in the same copy of it. */
+  readonly map?: string;
+  readonly x: number;
+  readonly y: number;
+  /** Default 0. */
+  readonly floor?: number;
+}
+
+/** Picks the place where a dead player comes back; undefined has no opinion. */
+export type RespawnRule = (entity: EntityId) => RespawnPlace | undefined;
+
 /** The combat module's public server API: `ctx.use('combat')`. */
 export interface CombatApi {
   readonly config: CombatConfig;
@@ -180,6 +193,13 @@ export interface CombatApi {
   pvpRule(rule: (attacker: EntityId, target: EntityId) => boolean): void;
   /** Deals damage as if `attacker` hit (scripts, skills later). Returns the damage done. */
   damage(attacker: EntityId | null, target: EntityId, amount: number): number;
+  /**
+   * Adds a rule that picks where a player comes back (a graveyard, a bed, a team's base). Rules are asked in the
+   * order they were added, when the respawn timer ends and while the player still is where they died. The first place
+   * wins; without one it is `respawn` in the config. A taken tile gives the nearest free one. A place that cannot be
+   * used is logged, and the player goes to the config's place.
+   */
+  respawnAt(rule: RespawnRule): void;
   isDead(entity: EntityId): boolean;
   inCombat(entity: EntityId): boolean;
   /** Damage each attacker dealt to `entity`, most first (the threat table). */

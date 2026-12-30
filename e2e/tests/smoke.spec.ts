@@ -155,17 +155,26 @@ test('two tabs see each other; keys and clicks move the player', async ({ browse
   await expect(app(a)).not.toHaveAttribute('data-self', start ?? '');
   await a.keyboard.up(key);
 
-  // Click two tiles beside tab B's player: the camera centres on it, and the
+  // Click two tiles from tab B's player: the camera centres on it, and the
   // starter's 32 px tiles draw at zoom 1 in the default 1280x720 viewport.
   // Pick a side with nobody on the tile: a click on an NPC talks to it instead of walking.
   const before = (await app(b).getAttribute('data-self'))?.split(',').map(Number) ?? [];
   const [bx0 = 0, by0 = 0] = before;
-  const dx = [-2, 2].find((d) => emptyTile(bx0 + d, by0)) ?? -2;
+  // The trader and the mayor can stand on both sides of the start, so above and below count too.
+  const sides: readonly (readonly [number, number])[] = [
+    [-2, 0],
+    [2, 0],
+    [0, -2],
+    [0, 2],
+  ];
+  const side = sides.find(([x, y]) => emptyTile(bx0 + x, by0 + y));
+  if (side === undefined) throw new Error(`Every tile two steps from ${bx0},${by0} is taken.`);
+  const [dx, dy] = side;
   const box = await b.locator('#app > canvas').boundingBox();
   if (box === null) throw new Error('no canvas');
   await b.bringToFront();
-  await b.mouse.click(box.x + box.width / 2 + dx * 32, box.y + box.height / 2);
-  await expect(app(b)).toHaveAttribute('data-self', `${bx0 + dx},${by0}`);
+  await b.mouse.click(box.x + box.width / 2 + dx * 32, box.y + box.height / 2 + dy * 32);
+  await expect(app(b)).toHaveAttribute('data-self', `${bx0 + dx},${by0 + dy}`);
   await expectPlayers(b, 2);
   expect(errors).toEqual([]);
   await context.close();

@@ -62,6 +62,40 @@ test('a long window ends above the hotbar and scrolls', async ({ page }) => {
   await expect(page.locator(BUILD)).toBeHidden();
 });
 
+/** What a module does to style its own panel: it adds a class, or puts its own in place of the engine's. */
+const ownClass = (page: Page, selector: string, className: string): Promise<void> =>
+  page.locator(selector).evaluate((el, name) => {
+    el.setAttribute('class', name);
+  }, className);
+
+for (const className of ['tw-hud my-bar', 'my-bar'])
+  test(`windows and the chat keep off a HUD panel with the class "${className}"`, async ({ page }) => {
+    await play(page, className === 'my-bar' ? 'ownclass' : 'addclass');
+    await ownClass(page, HOTBAR, className);
+    // A new page size places everything again.
+    await page.setViewportSize({ width: 1280, height: 640 });
+    await page.keyboard.press('KeyU');
+    const row = page.locator(`${BUILD} [data-buildable]`).first();
+    await expect(row).toBeVisible();
+    await row.evaluate((el) => {
+      for (let i = 0; i < 60; i++) el.parentElement?.append(el.cloneNode(true));
+    });
+    const gap = async (upper: string) => (await box(page, HOTBAR)).top - (await box(page, upper)).bottom;
+    await expect.poll(() => gap(BUILD)).toBeGreaterThanOrEqual(0);
+    await page.keyboard.press('KeyU');
+    await page.setViewportSize({ width: 390, height: 664 });
+    await expect.poll(() => gap('[data-panel="chat"]')).toBeGreaterThanOrEqual(0);
+  });
+
+test('a window with a class of its own takes the focus and closes with Escape', async ({ page }) => {
+  await play(page, 'ownwindow');
+  await ownClass(page, BUILD, 'tw-window my-window');
+  await page.keyboard.press('KeyU');
+  await expect(page.locator(BUILD)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator(BUILD)).toBeHidden();
+});
+
 for (const [width, height] of [
   [1280, 720],
   [640, 480],

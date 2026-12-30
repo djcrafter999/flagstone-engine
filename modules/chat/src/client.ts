@@ -1,4 +1,4 @@
-import { defineClient } from '@flagstone-engine/client';
+import { defineClient, textSize } from '@flagstone-engine/client';
 import { ChatLine, chatModule, SayIntent } from './shared.ts';
 import { speechMs, wrapSpeech } from './speech.ts';
 
@@ -23,8 +23,8 @@ declare module '@flagstone-engine/client' {
 }
 
 const STYLE = `
-.tw-chat { width: 340px; display: flex; flex-direction: column; gap: 2px; font: 12px/1.35 system-ui, sans-serif; }
-.tw-chat-tabs { display: flex; gap: 2px; }
+.tw-chat { width: 340px; display: flex; flex-direction: column; gap: 2px; font: ${textSize(12)}/1.35 system-ui, sans-serif; }
+.tw-chat-tabs { display: flex; flex-wrap: wrap; gap: 2px; }
 .tw-chat-tabs button { background: rgba(20,22,30,.75); color: #aab; border: 1px solid #445; border-radius: 4px 4px 0 0; padding: 1px 8px; font: inherit; cursor: pointer; }
 .tw-chat-tabs button.active { color: #fff; background: rgba(44,48,64,.95); }
 .tw-chat-log { height: 140px; overflow-y: auto; background: rgba(20,22,30,.6); padding: 4px 6px; border-radius: 0 4px 4px 4px; }

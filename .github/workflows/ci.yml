@@ -58,13 +58,18 @@ jobs:
           retention-days: 14
 
   e2e:
-    name: Browser tests
+    # In three parts, by test file: one runner needs over 20 minutes for all of them.
+    name: Browser tests (${{ matrix.part }} of 3)
     if: >-
       (github.event.action != 'labeled' || github.event.label.name == 'release') &&
       (github.repository == 'djcrafter999/flagstone-engine' || github.event_name == 'workflow_dispatch' ||
       contains(github.event.pull_request.labels.*.name, 'release'))
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -75,11 +80,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @flagstone-engine/e2e exec playwright install --with-deps chromium
       - run: pnpm build
-      - run: pnpm test:e2e
+      - run: pnpm test:e2e --shard=${{ matrix.part }}/3
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.part }}
           path: e2e/playwright-report
           retention-days: 7
 

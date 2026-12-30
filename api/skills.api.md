@@ -151,6 +151,7 @@ export declare const skills: import("@flagstone-engine/client").ClientModule<imp
                 move: "move";
             }>>>;
             persist: import("zod").ZodDefault<import("zod").ZodBoolean>;
+            showTime: import("zod").ZodDefault<import("zod").ZodBoolean>;
         }, import("zod/v4/core").$strict>;
     };
     readonly intents: {
@@ -351,6 +352,7 @@ export declare const skills: import("@flagstone-engine/server").ServerModule<imp
                 move: "move";
             }>>>;
             persist: import("zod").ZodDefault<import("zod").ZodBoolean>;
+            showTime: import("zod").ZodDefault<import("zod").ZodBoolean>;
         }, import("zod/v4/core").$strict>;
     };
     readonly intents: {
@@ -752,6 +754,7 @@ export declare const StatusSchema: z.ZodObject<{
         move: "move";
     }>>>;
     persist: z.ZodDefault<z.ZodBoolean>;
+    showTime: z.ZodDefault<z.ZodBoolean>;
 }, z.core.$strict>;
 ```
 
@@ -944,6 +947,7 @@ export declare const skillsModule: import("@flagstone-engine/sim").ModuleDef<{
                 move: "move";
             }>>>;
             persist: z.ZodDefault<z.ZodBoolean>;
+            showTime: z.ZodDefault<z.ZodBoolean>;
         }, z.core.$strict>;
     };
     readonly intents: {
