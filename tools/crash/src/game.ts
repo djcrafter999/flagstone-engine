@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { building } from '@flagstone-engine/building';
 import { combat } from '@flagstone-engine/combat';
 import { inventory } from '@flagstone-engine/inventory';
@@ -244,6 +245,12 @@ export function normalized(state: WorldState): WorldState {
     bank: nonZero(state.bank),
   };
 }
+
+/**
+ * Whether two states hold the same, whatever order their records are in: a
+ * database lists a bank's keys sorted, a journaled save in the order they came.
+ */
+export const sameState = (a: WorldState, b: WorldState): boolean => isDeepStrictEqual(normalized(a), normalized(b));
 
 /** A state with the records of a later save written over it. */
 export function applySave(state: WorldState, save: WorldState): WorldState {

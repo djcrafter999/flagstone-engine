@@ -13,6 +13,7 @@ import {
   SAVE_TICKS,
   START_COINS,
   START_GEMS,
+  sameState,
   storedState,
   totals,
   type WorldState,
@@ -111,7 +112,7 @@ function survived(name: string, lines: readonly JournalLine[], before: WorldStat
     }
   }
   const withPending = pending === null || pending.dies ? null : applySave(committed, pending.state);
-  const holds = (s: WorldState): boolean => JSON.stringify(normalized(s)) === JSON.stringify(normalized(after));
+  const holds = (s: WorldState): boolean => sameState(s, after);
   if (withPending !== null && holds(withPending)) committed = withPending;
   else pending = null;
   expect(normalized(after), `${name}: what the database holds`).toEqual(normalized(committed));
@@ -134,6 +135,13 @@ function survived(name: string, lines: readonly JournalLine[], before: WorldStat
     SAVE_TICKS,
   );
 }
+
+it('compares what is held, not the order it was written in', () => {
+  const empty: WorldState = { characters: {}, ground: {}, chests: {}, walls: {}, bank: {} };
+  const saved = applySave({ ...empty, bank: { 'char:2': 1 } }, { ...empty, bank: { 'char:1': 1 } });
+  expect(sameState(saved, { ...empty, bank: { 'char:1': 1, 'char:2': 1 } })).toBe(true);
+  expect(sameState(saved, { ...empty, bank: { 'char:1': 1 } })).toBe(false);
+});
 
 describe(`crash test (CRASH_SEED=${SEED})`, () => {
   let state: WorldState | null = null;

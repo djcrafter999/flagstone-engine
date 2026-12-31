@@ -6,8 +6,10 @@ come with upgrade notes.
 
 ## Unreleased
 
-## 1.6.0 - 2026-12-30
+## 1.6.0 - 2026-12-31
 
+- Security (`server`): updated `ws` to 8.23.4, which fixes two published
+  security advisories in that package.
 - Fixed (`client`): letting go of a walking key just as the next step began
   could draw the player one tile further and then back.
 - Fixed (`npc`): `flagstone validate` said nothing about an NPC's `bonus` or
