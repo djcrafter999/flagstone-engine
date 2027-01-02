@@ -136,7 +136,7 @@ export const building = defineClient(buildingModule, (ctx): BuildingClientApi =>
           const input = document.createElement('input');
           input.placeholder = 'player name';
           input.dataset.field = 'allow-name';
-          input.style.width = '90px';
+          input.style.width = '96px';
           const allow = (yes: boolean) => () => {
             if (input.value.trim() === '') return;
             void ctx.send(AllowIntent, { name: input.value.trim(), allow: yes }).then(said);

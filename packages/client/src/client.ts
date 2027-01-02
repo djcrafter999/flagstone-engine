@@ -133,6 +133,8 @@ interface StepSeen {
  */
 /** The keys that press a focused button or link. */
 const PRESS_KEYS: ReadonlySet<string> = new Set(['Enter', 'NumpadEnter', 'Space']);
+/** The keys that move the keyboard focus; with Shift, Tab goes back. */
+const TAB_KEYS: ReadonlySet<string> = new Set(['Tab', 'ShiftLeft', 'ShiftRight']);
 
 /** The button or link that an event is on, if any. */
 function pressable(target: EventTarget | null): Element | null {
@@ -164,8 +166,12 @@ export class GameClient {
   private readonly drawn = new Set<number>();
   private seq = 0;
   private awaiting: number | null = null;
-  /** When the awaited intent was sent, to measure the round trip to its ack. */
-  private awaitingSince = 0;
+  /** When each intent without an answer yet was sent, by seq, to measure the round trip to its ack. */
+  private readonly sentAt = new Map<number, number>();
+  /** When the last answer came. */
+  private answeredAt = 0;
+  /** The last intent, if a held or tapped key sent it as a step. */
+  private keyStep: number | null = null;
   /** The last few intent round trips (ms); held keys send early enough to cover the slowest. */
   private readonly roundTrips: number[] = [];
   private frameHandle = 0;
@@ -229,6 +235,8 @@ export class GameClient {
   private readonly drawnAt = new Map<number, { x: number; y: number; floor: number }>();
   private readonly eventListeners = new Map<string, ((data: unknown) => void)[]>();
   private readonly bindings = new Map<string, (() => void)[]>();
+  /** The keys that open and close a panel. */
+  private readonly panelKeys = new Set<string>();
   private readonly releases = new Map<string, (() => void)[]>();
   /** The mouse over the canvas, in CSS pixels relative to it (null: elsewhere). */
   private pointer: { x: number; y: number } | null = null;
@@ -478,7 +486,10 @@ export class GameClient {
           });
           this.eventListeners.set(event.name, list);
         },
-        panel: (p) => panels.add(p),
+        panel: (p) => {
+          if (p.key !== undefined) this.panelKeys.add(p.key);
+          return panels.add(p);
+        },
         openPanel: (id) => panels.open(id),
         bind: (code, _label, handler, release) => {
           const list = this.bindings.get(code) ?? [];
@@ -543,8 +554,9 @@ export class GameClient {
 
   private intent(name: string, data: unknown): void {
     this.queuedByKey = false;
+    this.keyStep = null;
     this.awaiting = ++this.seq;
-    this.awaitingSince = performance.now();
+    this.sentAt.set(this.awaiting, performance.now());
     this.send({ t: 'intent', seq: this.awaiting, name, data });
   }
 
@@ -633,6 +645,7 @@ export class GameClient {
         this.restarting = false;
         // An answer that the old connection still owed never comes; keys would wait for it for good.
         this.awaiting = null;
+        this.sentAt.clear();
         // A new server (restart) counts ticks from its own start.
         this.serverClock.reset((message.serverTick * 1000) / (this.content?.tickRate ?? 20), performance.now());
         this.account = message.account;
@@ -657,11 +670,14 @@ export class GameClient {
         break;
       case 'ack':
       case 'reject': {
-        if (message.seq === this.awaiting) {
-          this.awaiting = null;
-          this.roundTrips.push(performance.now() - this.awaitingSince);
+        const sentAt = this.sentAt.get(message.seq);
+        if (sentAt !== undefined) {
+          this.sentAt.delete(message.seq);
+          this.answeredAt = performance.now();
+          this.roundTrips.push(this.answeredAt - sentAt);
           if (this.roundTrips.length > ROUND_TRIP_SAMPLES) this.roundTrips.shift();
         }
+        if (message.seq === this.awaiting) this.awaiting = null;
         if (message.t === 'reject') this.predictor.reject(message.seq);
         const resolve = this.pending.get(message.seq);
         this.pending.delete(message.seq);
@@ -729,6 +745,11 @@ export class GameClient {
     return name.success ? name.data.name : undefined;
   }
 
+  /** Whether a key opens a window or runs a module's binding. */
+  private bindsKey(code: string): boolean {
+    return (this.bindings.get(code)?.length ?? 0) > 0 || this.panelKeys.has(code);
+  }
+
   private bindInput(): void {
     // A button keeps the focus after a mouse click; the player then goes on with the game, so keys stay the game's.
     let clicked: Element | null = null;
@@ -742,6 +763,13 @@ export class GameClient {
     window.addEventListener('focusin', (event) => {
       if (event.target !== clicked) clicked = null;
     });
+    // Browsers draw a focus ring on a clicked button from the next key press on, so it lets go of the focus then.
+    const letGo = () => {
+      if (!(clicked instanceof HTMLElement) || document.activeElement !== clicked) return;
+      const inWindow = clicked.closest<HTMLElement>('.tw-window');
+      clicked.blur();
+      inWindow?.focus({ preventScroll: true });
+    };
     window.addEventListener('keydown', (event) => {
       if (isTyping(event.target)) return;
       // Enter and Space press the button or link that the player went to with the keyboard.
@@ -757,6 +785,9 @@ export class GameClient {
         return;
       }
       const dir = directionForKey(event.code);
+      // Unless the game has a use for them, Tab goes on from the clicked button, and Enter and Space press it.
+      const buttonKey = TAB_KEYS.has(event.code) || PRESS_KEYS.has(event.code);
+      if (!buttonKey || dir !== undefined || (this.state === 'playing' && this.bindsKey(event.code))) letGo();
       if (dir === undefined) {
         if (event.repeat || this.state !== 'playing') return;
         // Escape closes one window at a time; bindings get it once none is open.
@@ -766,6 +797,7 @@ export class GameClient {
         }
         const plain = !event.ctrlKey && !event.altKey && !event.metaKey;
         if (plain && this.panels?.offerKey(event.code) === true) {
+          letGo();
           event.preventDefault();
           return;
         }
@@ -820,7 +852,8 @@ export class GameClient {
    * Sends the next step for a held (or just tapped) key. While a step is in
    * progress the next one is sent near its end, early enough to cover the
    * measured intent round trip (`stepLeadMs`), so a slow frame or network
-   * does not leave the server idle between steps;
+   * does not leave the server idle between steps. When the round trip is as
+   * long as a step, steps go out at the pace they are drawn (`sendAhead`);
    * releasing the key cancels a step queued that way (`cancelQueuedStep`), so a
    * short tap still moves one tile.
    */
@@ -831,14 +864,23 @@ export class GameClient {
     const mov = Movement.schema.safeParse(self?.[Movement.id]);
     if (!mov.success) return;
     const step = mov.data.step;
+    const roundTripMs = Math.max(0, ...this.roundTrips);
+    // The last step was drawn before its answer, and a key sent it: the next one follows from it.
+    const chained = this.keyStep !== null && this.predictor.tail()?.seq === this.keyStep;
+    // Every step has its answer and the server stands still: it lost one, and what is drawn past it is wrong.
+    if (chained && this.awaiting === null && step === null && mov.data.path.length === 0)
+      if (now - this.answeredAt > 2 * tickMs) this.predictor.clear();
+    const ahead = chained ? this.predictor.sendAhead(now, roundTripMs, tickMs) : 'answers';
+    if (ahead === 'wait') return;
     const seen = this.steps.get(this.mirror.self);
     const remainingMs = step === null ? null : step.ticks * tickMs - (now - (seen?.at ?? now));
     if (
+      ahead === 'answers' &&
       !shouldSendStep({
         awaiting: this.awaiting !== null,
         pathLength: mov.data.path.length,
         remainingMs,
-        leadMs: step === null ? tickMs : stepLeadMs(step.ticks * tickMs, tickMs, Math.max(0, ...this.roundTrips)),
+        leadMs: step === null ? tickMs : stepLeadMs(step.ticks * tickMs, tickMs, roundTripMs),
       })
     )
       return;
@@ -850,7 +892,8 @@ export class GameClient {
       return;
     }
     this.intent('core:step', { dir });
-    this.queuedByKey = step !== null;
+    this.keyStep = this.awaiting;
+    this.queuedByKey = step !== null || ahead === 'send';
     // Why a key step was or was not predicted, for tests and agents.
     this.container.dataset.prediction = this.predictStep(dir, now, tickMs, mov.data.speedMs, step, seen?.at ?? now);
   }

@@ -184,7 +184,7 @@ export const parties = defineClient(partiesModule, (ctx): PartiesClientApi => {
     position: 'top-left',
     mount(el) {
       const form = document.createElement('form');
-      form.style.cssText = 'display:flex;gap:4px;margin-bottom:4px';
+      form.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px';
       const name = document.createElement('input');
       name.placeholder = 'Character name';
       name.style.cssText = 'flex:1 1 120px;width:120px;min-width:0;background:#11131a;color:#dde;border:1px solid #445';

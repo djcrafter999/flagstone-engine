@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { devices, expect, type Page, test } from '@playwright/test';
 import { ownGame } from '../scripts/own-game.ts';
 
 /** Text in windows and the HUD grows with `uiTextScale`, and none of it is cut off. */
@@ -100,3 +100,53 @@ for (const [width, height] of [
       await expect(shop.getByRole('button', { name: 'Sell all' })).toHaveCSS('font-size', /^1[39]\.33|^20px/);
       expect(await cutOff(page), 'shop').toEqual([]);
     });
+
+/** The font sizes of the fields that are on the page, by window. Moving a slider makes no browser zoom. */
+const fieldSizes = async (page: Page): Promise<Record<string, number>> => {
+  const sizes: Record<string, number> = {};
+  for (const key of ['KeyP', 'KeyG']) {
+    await page.keyboard.press(key);
+    await expect(page.locator('.tw-window:visible input')).toBeVisible();
+    Object.assign(
+      sizes,
+      await page
+        .locator('.tw-panels input:visible')
+        .evaluateAll((all) =>
+          Object.fromEntries(
+            all.map((el) => [
+              el.closest<HTMLElement>('[data-panel]')?.dataset.panel ?? '',
+              Number.parseFloat(getComputedStyle(el).fontSize),
+            ]),
+          ),
+        ),
+    );
+    await page.keyboard.press(key);
+  }
+  return sizes;
+};
+
+test.describe('on a touch screen', () => {
+  const { isMobile, hasTouch, userAgent } = devices['iPhone 13'];
+  test.use({ viewport: { width: 390, height: 664 }, deviceScaleFactor: 1, isMobile, hasTouch, userAgent });
+
+  for (const [scale, chat, field] of [
+    [1, 16, 16],
+    [1.5, 18, 20],
+  ] as const)
+    test(`at ${scale} times the size no field has text under 16 px, so Safari does not zoom in`, async ({ page }) => {
+      await play(page, 'toucher', scale);
+      const sizes = await fieldSizes(page);
+      expect(Object.keys(sizes).sort()).toEqual(['chat', 'guilds:window', 'parties:window']);
+      expect(sizes.chat).toBeCloseTo(chat, 1);
+      expect(sizes['guilds:window']).toBeCloseTo(field, 1);
+      expect(sizes['parties:window']).toBeCloseTo(field, 1);
+      expect(await cutOff(page)).toEqual([]);
+    });
+});
+
+test('with a mouse the fields keep their size', async ({ page }) => {
+  await play(page, 'mouser', 1);
+  const sizes = await fieldSizes(page);
+  expect(sizes.chat).toBe(12);
+  expect(sizes['parties:window']).toBeCloseTo(13.33, 1);
+});

@@ -156,7 +156,9 @@ or scrolling of your own around them. HUD elements and windows can have any
 class of their own; the engine does not go by the class to know them.
 
 Text grows with the game's `uiTextScale`. A window inherits the normal size
-(12 px at 1), and so do its buttons and fields (13.33 px). For another size use
+(12 px at 1), and so do its buttons and fields (13.33 px). On a touch screen a
+field has at least 16 px, or Safari zooms the page in when a player taps it; keep
+to that when you set the size of a field yourself. For another size use
 `textSize(px)` from `@flagstone-engine/client`, in place of a length in pixels:
 ``el.style.fontSize = textSize(10)``. It also suits what must grow with the text, such
 as the height of a bar with a number in it. In a style sheet that is
@@ -171,7 +173,8 @@ elements stay. `ctx.bind('Escape', ...)` runs only when no window is open.
 Enter and Space press the button or link that has the keyboard focus, and what
 is bound to them does not run then. A button that has the focus only because
 the player clicked it does not count: after a click on the hotbar, Enter still
-opens the chat.
+opens the chat. At the next key that is the game's, such as a step, it lets
+go of the focus, to its window if it is in one, so no focus ring appears on it.
 
 ## Name tags
 

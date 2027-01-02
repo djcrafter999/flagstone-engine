@@ -30,6 +30,8 @@ const STYLE = `
 .tw-chat-log { height: 140px; overflow-y: auto; background: rgba(20,22,30,.6); padding: 4px 6px; border-radius: 0 4px 4px 4px; }
 .tw-chat-log div { word-wrap: break-word; text-shadow: 0 1px 1px #000; }
 .tw-chat-input { background: rgba(20,22,30,.85); border: 1px solid #556; border-radius: 4px; color: #fff; font: inherit; padding: 3px 6px; }
+/* Safari zooms the page in on a field with smaller text. */
+@media (pointer: coarse) { .tw-chat-input { font-size: max(16px, 1em); } }
 `;
 
 const COLORS: Record<string, string> = {

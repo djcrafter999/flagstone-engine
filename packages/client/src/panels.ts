@@ -11,6 +11,8 @@ const GAP = 6;
 const LEAST = 120;
 /** How much of the page a dock may take across (`max-width` in the style). */
 const WIDEST = 0.45;
+/** Free pixels above and below the windows in the centre (`max-height` in the style). */
+const CENTER = 32;
 
 /**
  * A CSS length for text in windows and HUD elements: `px` times the game's `uiTextScale`. Also for what
@@ -24,16 +26,20 @@ const CSS = `
 .tw-panels { position: absolute; inset: 0; pointer-events: none; font: ${textSize(12)}/1.4 system-ui, sans-serif; color: #eee; }
 /* Browsers give these a size of their own (13.33 px). No weight, so any rule of a game's wins. */
 :where(.tw-panels) :where(button, input, select, textarea) { font-size: ${textSize(13.3333)}; }
+/* Safari zooms the page in on a field with smaller text. */
+@media (pointer: coarse) { :where(.tw-panels) :where(input, select, textarea) { font-size: max(16px, ${textSize(13.3333)}); } }
 .tw-dock { position: absolute; display: flex; flex-direction: column; gap: 6px; max-width: ${WIDEST * 100}%; }
 .tw-dock > * { flex: none; }
 .tw-dock-top-left { top: 8px; left: 8px; }
 .tw-dock-top-right { top: 8px; right: 8px; align-items: flex-end; }
 .tw-dock-bottom-left { bottom: 28px; left: 8px; }
 .tw-dock-bottom-right { bottom: 28px; right: 8px; align-items: flex-end; }
-.tw-dock-center { top: 50%; left: 50%; transform: translate(-50%, -50%); align-items: center; z-index: 2; max-height: calc(100% - 64px); }
+.tw-dock-center { top: 50%; left: 50%; transform: translate(-50%, -50%); align-items: center; z-index: 3; max-height: calc(100% - ${2 * CENTER}px); }
 .tw-hud, .tw-window { pointer-events: auto; }
 /* Above the HUD elements of the other docks, which meet it on a narrow page (the chat, the bag). */
 .tw-window { position: relative; z-index: 1; background: rgba(20, 22, 30, 0.92); border: 1px solid #556; border-radius: 6px; min-width: 160px; }
+/* The window opened last, over those of the docks it meets. No weight, so a game's own order wins. */
+.tw-window:where([data-front]) { z-index: 2; }
 .tw-window:focus { outline: none; }
 .tw-window:focus-visible { border-color: #99b; }
 .tw-dock > .tw-window { flex: 0 1 auto; min-height: 60px; display: flex; flex-direction: column; }
@@ -82,6 +88,8 @@ export class PanelHost {
   private readonly buttons = new Map<HTMLElement, HTMLElement>();
   /** Open windows, oldest first. */
   private readonly opened = new Set<HTMLElement>();
+  /** The window drawn over the others. */
+  private front: HTMLElement | undefined;
   private readonly focus = new Map<HTMLElement, WindowFocus>();
   /** The windows. Asked instead of the class, which a game or module may change for its own style. */
   private readonly defs = new Map<HTMLElement, PanelDef>();
@@ -142,7 +150,8 @@ export class PanelHost {
    * Keeps the docks clear of each other. The bottom ones sit above the status line where it reaches them.
    * In a narrow page they meet, and the left one (the chat) then sits above the HUD elements at the
    * bottom of the right one (the hotbar) instead of over them. Windows end above the HUD elements
-   * under them, inside the page, and scroll. The top ones start below the window buttons.
+   * under them, inside the page, and scroll. The top ones start below the window buttons. The centre
+   * may cover the chat, but not the hotbar: a window that would reach it moves up, then scrolls.
    */
   private layout(): void {
     const page = this.root.getBoundingClientRect();
@@ -181,6 +190,22 @@ export class PanelHost {
       dock.style.maxHeight = `${Math.max(LEAST, floor - page.top - top)}px`;
       dock.style.top = `${top}px`;
     }
+
+    const center = this.docks.get('center');
+    if (center === undefined) return;
+    const middle = center.getBoundingClientRect();
+    const under = this.hudOf(right).filter((b) => across(b, middle));
+    const end = Math.min(page.height - CENTER, ...under.map((b) => b.top - GAP - page.top));
+    center.style.maxHeight = `${Math.max(LEAST, end - CENTER)}px`;
+    center.style.top = `${Math.min(page.height / 2, end - center.getBoundingClientRect().height / 2)}px`;
+  }
+
+  /** Draws a window over the others. */
+  private bringToFront(outer: HTMLElement | undefined): void {
+    if (this.front === outer) return;
+    this.front?.removeAttribute('data-front');
+    outer?.setAttribute('data-front', '');
+    this.front = outer;
   }
 
   /** Shows or hides a window; one that is already shown keeps its place in the opening order. */
@@ -194,6 +219,10 @@ export class PanelHost {
     this.buttons.get(outer)?.setAttribute('aria-pressed', String(visible));
     if (visible) this.opened.add(outer);
     else this.opened.delete(outer);
+    if (changes) {
+      if (visible) this.bringToFront(outer);
+      else if (this.front === outer) this.bringToFront([...this.opened].at(-1));
+    }
   }
 
   add(def: PanelDef): PanelHandle {
@@ -265,7 +294,10 @@ export class PanelHost {
     panel.open();
     // It may have been open already, behind another one.
     const outer = panel.element.closest<HTMLElement>('.tw-window');
-    if (outer !== null) this.focus.get(outer)?.take();
+    if (outer !== null) {
+      this.bringToFront(outer);
+      this.focus.get(outer)?.take();
+    }
     return true;
   }
 

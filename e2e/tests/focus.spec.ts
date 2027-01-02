@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { ownGame } from '../scripts/own-game.ts';
 
 /** Where the keyboard focus goes as windows open, redraw and close, and number keys in a conversation. */
@@ -163,4 +163,61 @@ test('an invitation takes the focus from the game, not from a window the player 
   await expect(win(page, 'inventory:bag')).toBeHidden();
   await invite();
   await expect(asked).toBeFocused();
+});
+
+test('a clicked button gets no focus ring from the keys of the game, one reached with Tab does', async ({ page }) => {
+  await play(page, 'clicker');
+  const ring = (button: Locator) => button.evaluate((el) => getComputedStyle(el).outlineStyle !== 'none');
+  const tab = page.getByRole('button', { name: 'Local', exact: true });
+  const bag = win(page, 'inventory:bag');
+  const gameHasFocus = () => page.evaluate(() => document.activeElement === document.body);
+
+  // Walking, a key that nothing uses, and Escape with no window open.
+  for (const key of ['KeyS', 'KeyZ', 'Escape']) {
+    await tab.click();
+    await expect(tab).toBeFocused();
+    const before = await app(page).getAttribute('data-self');
+    await page.keyboard.press(key);
+    if (key === 'KeyS') await expect.poll(() => app(page).getAttribute('data-self')).not.toBe(before);
+    expect(await ring(tab), `ring after ${key}`).toBe(false);
+    expect(await gameHasFocus(), `focus after ${key}`).toBe(true);
+  }
+
+  // A window opened after the click gives the focus back to the game, not to the button.
+  await tab.click();
+  await page.keyboard.press('KeyI');
+  await expect(bag).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(bag).toBeHidden();
+  expect(await gameHasFocus()).toBe(true);
+
+  // In a window, the window has the focus then.
+  await page.keyboard.press('KeyU');
+  const build = win(page, 'building:build');
+  await expect(build).toBeFocused();
+  const row = build.getByRole('button').nth(1);
+  await row.evaluate((el) => {
+    const own = document.createElement('button');
+    own.textContent = 'Own';
+    el.after(own);
+  });
+  const own = build.getByRole('button', { name: 'Own', exact: true });
+  await own.click();
+  await expect(own).toBeFocused();
+  await page.keyboard.press('KeyD');
+  await expect(build).toBeFocused();
+  expect(await ring(own)).toBe(false);
+  await page.keyboard.press('Escape');
+  await expect(build).toBeHidden();
+
+  // Tab goes on from the clicked button, and Shift+Tab comes back to it: that is the keyboard, with a ring.
+  await tab.click();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Global', exact: true })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(tab).toBeFocused();
+  expect(await ring(tab)).toBe(true);
+  await page.keyboard.press('KeyW');
+  await expect(tab).toBeFocused();
+  expect(await ring(tab)).toBe(true);
 });

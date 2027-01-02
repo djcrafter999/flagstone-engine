@@ -62,6 +62,70 @@ test('a long window ends above the hotbar and scrolls', async ({ page }) => {
   await expect(page.locator(BUILD)).toBeHidden();
 });
 
+/** Adds copies of a window's last entry until it is longer than any page. */
+const lengthen = (page: Page, entry: string): Promise<void> =>
+  page
+    .locator(entry)
+    .last()
+    .evaluate((el) => {
+      for (let i = 0; i < 60; i++) el.parentElement?.append(el.cloneNode(true));
+    });
+const BOOK = '[data-panel="skills:book"]';
+const BAG = '[data-panel="inventory:bag"]';
+
+for (const [width, height] of [
+  [1280, 720],
+  [1024, 768],
+  [390, 664],
+] as const) {
+  test(`at ${width}x${height} a long window in the centre ends above the hotbar`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await play(page, `book${width}`);
+    await page.keyboard.press('KeyK');
+    await expect(page.locator(BOOK)).toBeVisible();
+    const middle = async () => {
+      const b = await box(page, BOOK);
+      return (b.top + b.bottom) / 2;
+    };
+    // A short one stays in the middle.
+    await expect.poll(middle).toBeCloseTo(height / 2, 0);
+    await lengthen(page, `${BOOK} .tw-window-body > *`);
+    // At 1280 px they are side by side.
+    const covers = async (): Promise<boolean> => {
+      const [bar, book] = [await box(page, HOTBAR), await box(page, BOOK)];
+      return book.right > bar.left && book.bottom > bar.top;
+    };
+    await expect.poll(covers).toBe(false);
+    expect((await box(page, BOOK)).top).toBeGreaterThanOrEqual(0);
+    expect(await page.locator(`${BOOK} .tw-window-body`).evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(
+      true,
+    );
+  });
+
+  test(`at ${width}x${height} the window opened last is drawn over the others`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await play(page, `front${width}`);
+    /** Whether a click on the middle of a window reaches it. */
+    const inSight = (selector: string) =>
+      page.locator(selector).evaluate((el) => {
+        const b = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2));
+      });
+    await page.keyboard.press('KeyU');
+    await expect(page.locator(`${BUILD} [data-buildable]`).first()).toBeVisible();
+    await lengthen(page, `${BUILD} [data-buildable]`);
+    await page.keyboard.press('KeyI');
+    await expect(page.locator(BAG)).toBeVisible();
+    await expect.poll(() => inSight(BAG)).toBe(true);
+    // Opened again, the long one is over the bag; closed, the bag is back.
+    await page.keyboard.press('KeyU');
+    await page.keyboard.press('KeyU');
+    await expect.poll(() => inSight(BUILD)).toBe(true);
+    await page.keyboard.press('KeyU');
+    await expect.poll(() => inSight(BAG)).toBe(true);
+  });
+}
+
 /** What a module does to style its own panel: it adds a class, or puts its own in place of the engine's. */
 const ownClass = (page: Page, selector: string, className: string): Promise<void> =>
   page.locator(selector).evaluate((el, name) => {

@@ -15,8 +15,8 @@ export interface Prediction {
   readonly durationMs: number;
 }
 
-/** Most predictions kept at once: a held key queues at most one step ahead. */
-const MAX_PENDING = 4;
+/** Most predictions kept at once: enough for a two-second round trip at 150 ms a tile. */
+const MAX_PENDING = 16;
 
 const same = (a: TilePoint, b: TilePoint): boolean => a.x === b.x && a.y === b.y;
 
@@ -39,6 +39,26 @@ export class MovePredictor {
   /** The last pending prediction: the next predicted step starts where and when it ends. */
   tail(): Prediction | undefined {
     return this.queue.at(-1);
+  }
+
+  /**
+   * Whether a held key sends its next step while the server's answers are still on their way. That takes a
+   * round trip as long as a step: waiting for each answer would then slow the walk down.
+   *
+   * The server queues one step behind the one it walks, and a second one would replace it. So a step is sent
+   * halfway through the last predicted one: the server walks the same steps later, and gets it halfway through
+   * its own. If the server falls behind by half a step more than the round trip explains, `wait` lets it catch up.
+   *
+   * `answers`: the round trip is short enough to go by the server's answers.
+   */
+  sendAhead(now: number, roundTripMs: number, tickMs: number): 'send' | 'wait' | 'answers' {
+    const oldest = this.queue[0];
+    const last = this.queue.at(-1);
+    if (oldest === undefined || last === undefined) return 'answers';
+    if (last.durationMs < 2 * tickMs || roundTripMs + tickMs <= last.durationMs) return 'answers';
+    const half = last.durationMs / 2;
+    if (this.queue.length >= MAX_PENDING || now - oldest.startAt > roundTripMs + half) return 'wait';
+    return now >= last.startAt + half ? 'send' : 'wait';
   }
 
   /** Adds a prediction. It must chain from the previous one (or from where the player is going). */

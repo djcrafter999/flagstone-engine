@@ -6,6 +6,37 @@ come with upgrade notes.
 
 ## Unreleased
 
+## 1.6.1 - 2027-01-02
+
+- Fixed (`ui`): on a small phone, or one held sideways, the chat and the hotbar lay
+  over the page where a new player creates a character, so its name field could not
+  be tapped (since 1.5.0). The login, character and message pages are now above the
+  game's windows and HUD, fit pages from 320 px wide, and scroll on a page that is too
+  short for them. **Upgrading:** a game's own rules against this, such as a `z-index`
+  for `.tw-ui` or `min-width: 0` for its fields, can go.
+- Fixed (`client`): a button clicked with the mouse got a focus ring at the next
+  key press, such as a step with W, and closing a window could give the focus
+  back to it. It now lets go of the focus then, to its window if it is in one. A
+  button reached with Tab keeps its focus and its ring.
+- Fixed (`client`, `chat`): on touch screens the text of the fields in windows and
+  of the chat's input is at least 16 px, so Safari does not zoom the page in when a
+  player taps one. In a narrow party window the Invite button goes under the name.
+  **Upgrading:** a field of your own with a font size of its own keeps it; give it
+  `max(16px, ...)` on touch screens.
+- Fixed (`client`): with a round trip of about 150 ms or more, a held walking key
+  walked slower than a click: 250 ms for a 200 ms tile at 200 ms, 450 ms at 400 ms.
+  It now walks at the player's own speed. Shorter round trips work as before.
+- Fixed (template): after a crash or restart of Caddy alone, every page answered
+  502 until both containers were restarted. `deploy/compose.yaml` now keeps the
+  network in a container of its own. `docs/deploy.md` also says how to limit
+  Docker's logs and clear its build cache. **Upgrading:** a game that is already
+  deployed copies the new file; `docs/deploy.md`, "Run it on the server with
+  Docker", has the steps.
+- Fixed (`client`): a tall window in the centre, such as the skill book with ten
+  skills, covered the hotbar. It now ends above it and scrolls.
+- Fixed (`client`): a window opened last could be hidden behind a long one that was
+  open already, such as the bag behind the build window. It is now drawn in front.
+
 ## 1.6.0 - 2026-12-31
 
 - Security (`server`): updated `ws` to 8.23.4, which fixes two published

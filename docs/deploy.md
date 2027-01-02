@@ -55,12 +55,14 @@ docker compose -f deploy/compose.yaml up -d --build
 
 This builds the game's image (`Dockerfile`: `npm ci`, `flagstone build`,
 then a small image that runs `flagstone start` as an unprivileged user)
-and starts two containers:
+and starts three containers:
 
 - **caddy** listens on ports 80 and 443, gets a TLS certificate for
   `DOMAIN` from Let's Encrypt, renews it, redirects HTTP to HTTPS and
   passes requests and WebSockets to the game.
-- **game** shares Caddy's network, so only Caddy can reach port 3000. It
+- **network** holds the network that the other two share, and only sleeps.
+  Caddy and the game can each crash or restart without cutting the other off.
+- **game** is on the same network as Caddy, so only Caddy can reach port 3000. It
   runs with `--trust-proxy`, so login limits, per-IP connection limits
   and bans see each player's address rather than Caddy's
   (`docs/10-security.md`).
@@ -68,7 +70,7 @@ and starts two containers:
 Open `https://play.example.com`. Useful commands, from the game folder:
 
 ```sh
-docker compose -f deploy/compose.yaml ps                  # both running, game "healthy"
+docker compose -f deploy/compose.yaml ps                  # all running, game "healthy"
 docker compose -f deploy/compose.yaml logs -f game        # one JSON object per line
 docker compose -f deploy/compose.yaml exec game npx flagstone admin setrole ann admin
 docker compose -f deploy/compose.yaml exec game npx flagstone inspect players
@@ -82,6 +84,29 @@ container), and Caddy's certificates in `caddy_data`. Both survive
 To make yourself an admin, register in the game, then run the `setrole`
 line above with your account name. Admins and moderators open the
 admin panel and live editor at `/editor/`.
+
+**Disk space.** Two things grow until you limit them:
+
+- Docker keeps every log line by default. To keep 30 MB per container, put this
+  in `/etc/docker/daemon.json`, run `systemctl restart docker`, and make the
+  containers anew with the `up` line above and `--force-recreate`:
+
+  ```json
+  { "log-driver": "json-file", "log-opts": { "max-size": "10m", "max-file": "3" } }
+  ```
+
+- Every `up --build` leaves build cache behind, about 1 GB each time for a small
+  game. `docker builder prune -f` deletes what is not in use, and
+  `docker image prune -f` the images of earlier versions. Neither touches the
+  volumes with your data.
+
+**A game made with Flagstone 1.6.0 or earlier** has two containers, and Caddy
+owns the network. When Caddy crashes or restarts by itself, every page then
+answers 502 until you run `docker compose -f deploy/compose.yaml restart`. To
+fix it for good, copy
+[`deploy/compose.yaml`](https://github.com/djcrafter999/flagstone-engine/blob/main/examples/template/deploy/compose.yaml)
+over yours, keep your own changes, and run the `up` line above. The data and the
+certificates stay.
 
 ## 3b. Or run it with systemd, without Docker
 
@@ -241,6 +266,7 @@ and restarts it on the same database each time.
 
 | Symptom | Check |
 |---------|-------|
+| Every page answers 502, and all containers are up | The containers no longer share a network: `docker compose -f deploy/compose.yaml restart`. With two containers instead of three, see "A game made with Flagstone 1.6.0 or earlier" above |
 | Browser shows a certificate error | DNS for `DOMAIN` points at this server, ports 80 and 443 are open; `docker compose logs caddy` |
 | `game` stays "starting" or restarts | `docker compose logs game`; problem codes are explained by `npx flagstone docs errors <code>` |
 | Players are disconnected with `flooding` | A client sends over 100 messages a second; a modified client or a bot |

@@ -152,6 +152,10 @@ const jobs: readonly Job[] = [
         compose('restart', 'game'),
         { name: 'wait 5 s', cmd: 'sleep', args: ['5'] },
         botCheck,
+        compose('kill', 'caddy'),
+        compose('start', 'caddy'),
+        { name: 'wait 5 s', cmd: 'sleep', args: ['5'] },
+        botCheck,
       ];
     },
   },

@@ -15,6 +15,35 @@ const p = (
   durationMs,
 });
 
+/** 200 ms steps east, one after another from 1000 ms on. */
+const walk = (steps: number, durationMs = 200): MovePredictor => {
+  const m = new MovePredictor();
+  for (let i = 0; i < steps; i++) m.add(p(i, [i, 5], [i + 1, 5], 1000 + i * durationMs, durationMs));
+  return m;
+};
+
+describe('sending held steps before the answers', () => {
+  it('goes by the answers when they come within a step', () => {
+    expect(new MovePredictor().sendAhead(1000, 400, 50)).toBe('answers');
+    expect(walk(1).sendAhead(1190, 150, 50)).toBe('answers');
+    // A step of one tick leaves no room for a step that comes a tick early.
+    expect(walk(1, 50).sendAhead(1040, 400, 50)).toBe('answers');
+  });
+
+  it('sends halfway through the last step when they take longer', () => {
+    expect(walk(1).sendAhead(1090, 200, 50)).toBe('wait');
+    expect(walk(1).sendAhead(1100, 200, 50)).toBe('send');
+    expect(walk(2).sendAhead(1290, 400, 50)).toBe('wait');
+    expect(walk(2).sendAhead(1300, 400, 50)).toBe('send');
+  });
+
+  it('waits for a server that fell behind, so that no step replaces another there', () => {
+    expect(walk(2).sendAhead(1300, 200, 50)).toBe('send');
+    expect(walk(2).sendAhead(1301, 200, 50)).toBe('wait');
+    expect(walk(16).sendAhead(4100, 5000, 50)).toBe('wait');
+  });
+});
+
 describe('MovePredictor', () => {
   it('draws a predicted step from the moment it was sent', () => {
     const m = new MovePredictor();

@@ -3,13 +3,23 @@
 #   docker compose -f deploy/compose.yaml up -d --build
 # docs/deploy.md in the Flagstone repository explains each part.
 services:
-  caddy:
+  # Holds the network that the other two share and does nothing else, so a crash
+  # or restart of either leaves the other reachable. It uses Caddy's image only
+  # because that is on the server anyway.
+  network:
     image: caddy:2
+    command: ["sleep", "infinity"]
+    init: true
     restart: unless-stopped
     ports:
       - "80:80"
       - "443:443"
       - "443:443/udp"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    network_mode: service:network
     environment:
       DOMAIN: ${DOMAIN:?Set DOMAIN in deploy/.env to the domain name players will use}
     volumes:
@@ -20,9 +30,9 @@ services:
   game:
     build: ..
     restart: unless-stopped
-    # Shares Caddy's network, so Caddy reaches the game on 127.0.0.1 and the
+    # On the same network as Caddy, so Caddy reaches the game on 127.0.0.1 and the
     # game trusts X-Forwarded-For from it (--trust-proxy). Port 3000 stays private.
-    network_mode: service:caddy
+    network_mode: service:network
     command:
       - node
       - node_modules/@flagstone-engine/cli/dist/bin.js

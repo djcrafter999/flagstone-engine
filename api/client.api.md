@@ -295,7 +295,9 @@ export declare class GameClient {
     private readonly drawn;
     private seq;
     private awaiting;
-    private awaitingSince;
+    private readonly sentAt;
+    private answeredAt;
+    private keyStep;
     private readonly roundTrips;
     private frameHandle;
     private keyTimer;
@@ -341,6 +343,7 @@ export declare class GameClient {
     private readonly drawnAt;
     private readonly eventListeners;
     private readonly bindings;
+    private readonly panelKeys;
     private readonly releases;
     private pointer;
     private readonly pending;
@@ -372,6 +375,7 @@ export declare class GameClient {
     clock(): number;
     private mapChanged;
     private selfName;
+    private bindsKey;
     private bindInput;
     private handleKeys;
     private selfTile;
@@ -500,6 +504,7 @@ export declare class PanelHost {
     private readonly buttonRow;
     private readonly buttons;
     private readonly opened;
+    private front;
     private readonly focus;
     private readonly defs;
     private readonly cleanups;
@@ -509,6 +514,7 @@ export declare class PanelHost {
     private dock;
     private hudOf;
     private layout;
+    private bringToFront;
     private show;
     add(def: PanelDef): PanelHandle;
     private addButton;
